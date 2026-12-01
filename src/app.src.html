@@ -393,8 +393,12 @@ function autoDetect(G) {
   const maxR = Math.min(G.rng.e.r, G.rng.s.r + 40);
   let best = {r: -1, score: 0, cols: []};
   for (let r = G.rng.s.r; r <= maxR; r++) { const sc = rowDateScore(G, r); if (sc.score > best.score && sc.cols.length >= 2) best = {r, ...sc}; }
+  // 항목 머리글 행은 날짜 머리글 행 근처(위쪽 3행 ~ 아래 1행)에서만 찾음.
+  // (데이터 행의 'WBS-24001', '감사1본부' 같은 값이 키워드에 걸려 머리글로 오인되는 것 방지)
   let keyRow = -1, keyBest = 0;
-  for (let r = G.rng.s.r; r <= maxR; r++) {
+  const kFrom = best.r >= 0 ? Math.max(G.rng.s.r, best.r - 3) : G.rng.s.r, kTo = best.r >= 0 ? Math.min(maxR, best.r + 1) : maxR;
+  for (let r = kFrom; r <= kTo; r++) {
+    if (best.r >= 0 && r > best.r && best.cols.some(c => { const x = G.raw(r, c); return x && x.t === 'n'; })) continue;
     let n = 0;
     for (let c = G.rng.s.c; c <= G.rng.e.c; c++) {
       const t = cellText(G.raw(r, c)); if (!t || t.length > 30) continue;

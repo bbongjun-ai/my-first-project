@@ -296,10 +296,18 @@ def build_subcols():
     for c in (1, 2, 3, 7):
         merge_blocks(ws, c, first_data)
     ws.freeze_panes = ws.cell(first_data, len(heads) + 1)
+    # 정규/연장 하위 열로 나뉘어 숫자 셀 수가 (직원,WBS,날짜) 쌍 수보다 많음 -> 실제 숫자 셀 수를 셈
+    n_cells = 0
+    for rr in range(first_data, first_data + len(LINES)):
+        for c2, kind, d in layout:
+            v = ws.cell(rr, c2).value
+            if kind != "w" and v is not None and v not in ("확인필요", "-"):
+                n_cells += 1
     path = os.path.join(OUT, "테스트_WBS투입시간_하위열양식.xlsx")
     wb.save(path)
     exp = expected(h, dates)
     exp["dates"] = len(dates)
+    exp["valueCells"] = n_cells
     exp["failures"] = 1
     exp["failureCell"] = {"line": bad_line, "date": bad_day.isoformat(), "text": "확인필요"}
     return path, exp
