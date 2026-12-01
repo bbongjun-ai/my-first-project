@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v8</title>
+<title>스케줄 중복 조정 v9</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px/1.5 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -77,7 +77,14 @@
   .tip { position: fixed; z-index: 60; background: #1a1a1a; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 12px; pointer-events: none; white-space: pre; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   td[data-tip] { cursor: help; }
   td.sel { background: #e3f1cc !important; outline: 1px solid #26890D; outline-offset: -1px; }
-  #body_all td[data-k^="d"] { user-select: none; }
+  .wk input.h { width: 62px; }
+  .wk td.c { padding: 2px 4px; }
+  .wk td.c.sel { background: #e3f1cc !important; }
+  .wk td.c.sel input { background: #e3f1cc; }
+  .wk td.c.cur, .wk th.cur { box-shadow: inset 0 0 0 2px #86BC25; }
+  .wk td.c.chg input { background: #c9e59a; }
+  .wk .tot.over { color: #c4232b; }
+  .wk .tot.okd { color: #26890D; }
   .focus { padding: 6px 12px; margin-bottom: 6px; background: #fff4dc; border: 1px solid #f2d08e; border-radius: 6px; }
   .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.4); z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding-top: 90px; }
   .modal { background: #fff; border-radius: 9px; min-width: 520px; max-width: 900px; box-shadow: 0 16px 40px rgba(0,0,0,.25); }
@@ -101,7 +108,7 @@
 </head>
 <body>
 <header>
-  <h1>스케줄 중복 조정 v8</h1>
+  <h1>스케줄 중복 조정 v9</h1>
   <span class="note">🔒 오프라인 · 데이터는 이 PC 브라우저에서만 처리</span>
   <span class="sp"></span>
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
@@ -373,30 +380,61 @@ function startEdit(td) {
   inp.onkeydown = e => { if (e.key === 'Enter') commit(true); else if (e.key === 'Escape') commit(false); };
   inp.onblur = () => commit(true);
 }
-// 중복 셀 클릭 → 어떤 업무와 중복인지 표시 (투입시간 바로 수정 가능)
-function openDupDetail(person, d, ls) {
-  ls = ls || S.R.byPerson.get(person).filter(l => l.days[d]);
-  const [grade, name] = person.split('|');
-  const tot = S.R.personDay.get(person)[d] || 0;
+// 중복 셀 클릭 → 해당 인원의 1주일(월~금) 업무별 시간표, 드래그로 여러 칸 한 번에 수정
+function openDupDetail(person, d) {
   const old = document.querySelector('.modal-bg'); if (old) old.remove();
+  const [grade, name] = person.split('|');
+  const ws = weekStart(d), days = [0, 1, 2, 3, 4].map(i => addDays(ws, i));
+  const all = S.R.byPerson.get(person);
+  const ls = all.filter(l => days.some(x => l.days[x]));           // 이번 주(월~금) 시간이 있는 업무
+  const dupWbs = new Set(all.filter(l => l.days[d]).map(l => l.wbs));
+  const inR = x => S.R.dates.includes(x);
   const m = document.createElement('div'); m.className = 'modal-bg';
-  m.innerHTML = `<div class="modal"><header>중복 어사인 내역 — ${esc(name)} (${esc(grade)}) · ${d} (${WD[wdi(d)]})</header>
-    <div class="body"><table><thead><tr><th>WBS Code</th><th>프로젝트명</th><th>부서</th><th style="text-align:right">계약금액</th><th style="text-align:right">투입시간 (수정 가능)</th><th>원본 행</th></tr></thead><tbody>
-    ${ls.map((l, i) => `<tr><td>${esc(l.wbs)}</td><td>${esc(l.proj)}</td><td>${esc(l.dept)}</td><td class="n">${won(l.amt)}</td>
-      <td class="n"><input class="h" data-i="${i}" value="${l.days[d] == null ? '' : l.days[d] / Q}">${S.edits.has(l.row + '|' + d) ? ' <span class="muted">(원본 ' + fmt(S.edits.get(l.row + '|' + d).orig) + ')</span>' : ''}</td><td>${l.row}</td></tr>`).join('')}
-    <tr><td colspan="4"><b>일 합계</b></td><td class="n" style="color:${tot > q(DUP) ? '#c4232b' : '#26890D'}"><b>${fmt(tot)}</b></td><td class="muted">${tot > q(DUP) ? DUP + '시간 초과 ' + fmt(tot - q(DUP)) : '✔ 중복 해소'}</td></tr></tbody></table></div>
-    <div class="ft"><button class="ghost" data-a="close">닫기</button><button data-a="me">중복 업무 보기</button><button data-a="all">중복 업무 전체 인원 보기</button></div></div>`;
+  m.innerHTML = `<div class="modal wk" style="max-width:1100px"><header>중복 어사인 — ${esc(name)} (${esc(grade)}) · ${days[0]} ~ ${days[4].slice(5)} (월~금)</header>
+    <div class="body"><p style="margin:0 0 8px">선택 칸 일괄 입력 <input class="h" id="wkAll" placeholder="시간"> <button class="ghost" id="wkApply">선택 칸에 적용</button> <button class="ghost" id="wkClr">선택 칸 비우기</button>
+      <span class="muted">· 칸을 드래그해 여러 칸 선택 · 숫자 수정 후 [저장]</span></p>
+    <table><thead><tr><th>WBS Code</th><th>프로젝트명</th>${days.map(x => `<th class="${x === d ? 'cur' : ''}" style="text-align:right">${x.slice(5).replace('-', '/')} (${WD[wdi(x)]})</th>`).join('')}<th style="text-align:right">주 합계</th></tr></thead><tbody>
+    ${ls.map((l, r) => `<tr><td>${dupWbs.has(l.wbs) ? '<b>' + esc(l.wbs) + '</b>' : esc(l.wbs)}</td><td>${esc(l.proj)}</td>
+      ${days.map((x, c) => `<td class="c n${x === d ? ' cur' : ''}" data-r="${r}" data-c="${c}">${inR(x) ? `<input class="h" data-r="${r}" data-c="${c}" value="${l.days[x] == null ? '' : l.days[x] / Q}">` : '<span class="muted">-</span>'}</td>`).join('')}
+      <td class="n" id="wkR${r}"></td></tr>`).join('')}
+    <tr><td colspan="2"><b>일 합계</b></td>${days.map((x, c) => `<td class="n tot" id="wkC${c}"></td>`).join('')}<td class="n tot" id="wkT"></td></tr></tbody></table></div>
+    <div class="ft"><button class="ghost" data-a="close">닫기</button><button class="ghost" data-a="me">중복 업무 보기</button><button class="ghost" data-a="all">중복 업무 전체 인원 보기</button><button data-a="save">저장</button></div></div>`;
   document.body.appendChild(m);
-  m.querySelectorAll('input.h').forEach(inp => inp.onchange = () => {
-    const p = parseIn(inp.value); if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); inp.value = ''; return; }
-    const l = ls[+inp.dataset.i]; if ((p.v == null ? null : q(p.v)) === (l.days[d] ?? null)) return;
-    setHours(l, d, p.v);
-    setTimeout(() => { renderAll(true); openDupDetail(person, d, ls); }, 0);   // 포커스 이동 중 DOM 교체 방지
-  });
+  const inputs = [...m.querySelectorAll('input.h[data-r]')];
+  const val = (r, c) => { const i = m.querySelector(`input.h[data-r="${r}"][data-c="${c}"]`); return i ? parseIn(i.value) : { v: null }; };
+  // 다른 업무(이번 주 시간 없는 업무)는 표에 없으므로 일 합계에 그대로 포함
+  const rest = days.map(x => all.filter(l => !ls.includes(l)).reduce((a, l) => a + (l.days[x] || 0), 0));
+  const upd = () => {
+    let wt = 0;
+    days.forEach((x, c) => { let t = rest[c]; ls.forEach((l, r) => { const p = val(r, c); if (!p.bad && p.v != null) t += q(p.v); });
+      const el = $('wkC' + c); el.textContent = fmt(t); el.className = 'n tot ' + (t > q(DUP) ? 'over' : 'okd'); wt += t; });
+    ls.forEach((l, r) => { let t = 0; days.forEach((x, c) => { const p = val(r, c); if (!p.bad && p.v != null) t += q(p.v); }); $('wkR' + r).textContent = fmt(t); });
+    $('wkT').textContent = fmt(wt);
+    inputs.forEach(i => { const l = ls[+i.dataset.r], x = days[+i.dataset.c], p = parseIn(i.value);
+      i.parentNode.classList.toggle('chg', !p.bad && (p.v == null ? null : q(p.v)) !== (l.days[x] ?? null)); });
+  };
+  inputs.forEach(i => i.oninput = upd); upd();
+  // 드래그 선택 (사각형)
+  let sel = null, dragging = false;
+  const mark = () => m.querySelectorAll('td.c').forEach(td => { const r = +td.dataset.r, c = +td.dataset.c;
+    td.classList.toggle('sel', !!sel && r >= Math.min(sel.r0, sel.r1) && r <= Math.max(sel.r0, sel.r1) && c >= Math.min(sel.c0, sel.c1) && c <= Math.max(sel.c0, sel.c1)); });
+  m.addEventListener('mousedown', e => { const td = e.target.closest('td.c'); if (!td) return; dragging = true; sel = { r0: +td.dataset.r, c0: +td.dataset.c, r1: +td.dataset.r, c1: +td.dataset.c }; mark(); });
+  m.addEventListener('mouseover', e => { if (!dragging) return; const td = e.target.closest('td.c'); if (!td) return; sel.r1 = +td.dataset.r; sel.c1 = +td.dataset.c; mark(); });
+  m.addEventListener('mouseup', () => { if (!dragging) return; dragging = false; if (sel && (sel.r0 !== sel.r1 || sel.c0 !== sel.c1)) { $('wkAll').focus(); } });
+  const selected = () => [...m.querySelectorAll('td.c.sel input')];
+  $('wkApply').onclick = () => { const p = parseIn($('wkAll').value); if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); return; } selected().forEach(i => i.value = $('wkAll').value.trim()); upd(); };
+  $('wkClr').onclick = () => { selected().forEach(i => i.value = ''); upd(); };
+  $('wkAll').onkeydown = e => { if (e.key === 'Enter') $('wkApply').click(); };
   m.onclick = e => {
     const a = e.target.dataset.a;
     if (e.target === m || a === 'close') m.remove();
-    if (a === 'me' || a === 'all') { m.remove(); S.focus = { mode: a, person, d, wbs: new Set(ls.map(l => l.wbs)), name, grade }; S.tab = 'all';
+    if (a === 'save') {
+      const bad = inputs.find(i => parseIn(i.value).bad); if (bad) { alert('0~24 사이 숫자를 입력하세요.'); bad.focus(); return; }
+      inputs.forEach(i => { const l = ls[+i.dataset.r], x = days[+i.dataset.c], p = parseIn(i.value);
+        if ((p.v == null ? null : q(p.v)) !== (l.days[x] ?? null)) setHours(l, x, p.v); });
+      m.remove(); renderAll(true);
+    }
+    if (a === 'me' || a === 'all') { m.remove(); S.focus = { mode: a, person, d, wbs: dupWbs, name, grade }; S.tab = 'all';
       document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'all')); renderAll(); }
   };
 }
@@ -520,7 +558,7 @@ function renderAll(keep) {
         cls: r => (r.days[d] && isDup(r.person, d) ? 'dup' : 'ed' + (isWE(d) ? ' we' : '')) + (S.edits.has(r.row + '|' + d) ? ' edt' : '') })),
     ], lines);
     h += `<div class="tool"><button id="dupBtn" class="${S.dupOnly ? 'dupon' : 'ghost'}">${S.dupOnly ? '✔ ' : ''}중복 어사인 인원만 보기 (${dupPeople.size}명)</button>
-      <p class="legend">행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 칸 클릭: 수정 · 붉은 칸 클릭: 중복 내역 · 여러 날 드래그: 일괄 수정<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과<i style="background:#c9e59a"></i>수정한 칸<i style="background:#f6f7f9"></i>주말</p></div>` + tableHtml('all');
+      <p class="legend">행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 칸 클릭: 수정 · 붉은 칸 클릭: 중복 내역<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과<i style="background:#c9e59a"></i>수정한 칸<i style="background:#f6f7f9"></i>주말</p></div>` + tableHtml('all');
   } else if (S.tab === 'w52') {
     makeTable('w52', [
       { key: 'w', label: '주간(월~일)', w: 160, get: r => r.w, text: r => `${r.w} ~ ${addDays(r.w, 6)}`, html: r => `${r.w} ~ ${addDays(r.w, 6).slice(5)}` },
@@ -540,17 +578,18 @@ function renderAll(keep) {
       { key: 'grade', label: '직급', w: 65, get: r => r.grade },
       { key: 'name', label: '성명', w: 75, get: r => r.name },
       { key: 'bw', label: '변경 전 업무', w: 330, get: r => r.bw },
-      { key: 'bh', label: '변경 전 시간', w: 95, num: 1, get: r => r.bh, text: r => fmt(r.bh), html: r => fmt(r.bh), cls: r => r.bh > q(DUP) ? 'dup' : '' },
+      { key: 'bh', label: '변경 전 시간', w: 95, num: 1, get: r => r.bh, text: r => fmt(r.bh), html: r => fmt(r.bh) },
       { key: 'aw', label: '변경 후 업무', w: 330, get: r => r.aw },
-      { key: 'ah', label: '변경 후 시간', w: 95, num: 1, get: r => r.ah, text: r => fmt(r.ah), html: r => fmt(r.ah), cls: r => r.ah > q(DUP) ? 'dup' : 'b' },
+      { key: 'ah', label: '변경 후 시간', w: 95, num: 1, get: r => r.ah, text: r => fmt(r.ah), html: r => fmt(r.ah), cls: () => 'b' },
     ], editRows());
-    h += `<p class="legend">수정 내역: 인원·일자별로 변경 전/후 업무 구성과 일 합계 · ${S.tables.edit.all.length}건 (수정 셀 ${S.edits.size}개) · 붉은 칸 = ${DUP}시간 초과</p>` + tableHtml('edit');
+    h += `<div class="tool"><button id="dlEdits">수정 내역 다운로드 (.xlsx)</button><p class="legend">인원·일자별로 직접 수정한 업무만 표시 · ${S.tables.edit.all.length}건 (수정 셀 ${S.edits.size}개)</p></div>` + tableHtml('edit');
   } else {
     h += renderNet(lines, dates);
   }
   const m = $('main');
   m.classList.toggle('scroll', S.tab === 'net');
   m.innerHTML = h + `<div class="bottom">${bottom}${check}</div>`;
+  if ($('dlEdits')) $('dlEdits').onclick = downloadEdits;
   if ($('unfocus')) $('unfocus').onclick = () => { S.focus = null; renderAll(); };
   if ($('undup')) $('undup').onclick = () => { S.dupOnly = false; renderAll(); };
   if ($('dupBtn')) $('dupBtn').onclick = () => { S.dupOnly = !S.dupOnly; renderAll(); };
@@ -564,16 +603,24 @@ function renderAll(keep) {
 }
 
 // 수정 내역: 인원·일자 단위로 변경 전/후 업무 구성
-function editRows() {
+function editRows() {   // 인원·일자별, 직접 수정한 업무만
   const g = new Map();
-  for (const e of S.edits.values()) { const k = e.line.person + '|' + e.d; if (!g.has(k)) g.set(k, { person: e.line.person, d: e.d, origs: new Map() }); g.get(k).origs.set(e.line, e.orig); }
+  for (const e of S.edits.values()) { const k = e.line.person + '|' + e.d; if (!g.has(k)) g.set(k, { person: e.line.person, d: e.d, es: [] }); g.get(k).es.push(e); }
+  const desc = arr => arr.map(([l, v]) => `${l.wbs}${l.proj ? ' ' + l.proj : ''} ${v == null ? '0' : fmt(v)}h`).join(' + ');
   return [...g.values()].map(x => {
-    const ls = S.R.byPerson.get(x.person), [grade, name] = x.person.split('|');
-    const before = ls.map(l => [l, x.origs.has(l) ? x.origs.get(l) : l.days[x.d]]).filter(([, v]) => v);
-    const after = ls.map(l => [l, l.days[x.d]]).filter(([, v]) => v);
-    const desc = arr => arr.map(([l, v]) => `${l.wbs}${l.proj ? ' ' + l.proj : ''} ${fmt(v)}h`).join(' + ') || '(없음)';
-    return { d: x.d, grade, name, dept: [...new Set(ls.map(l => l.dept))].join(', '), bw: desc(before), bh: before.reduce((a, [, v]) => a + v, 0), aw: desc(after), ah: after.reduce((a, [, v]) => a + v, 0) };
+    const [grade, name] = x.person.split('|');
+    const b = x.es.map(e => [e.line, e.orig]), a = x.es.map(e => [e.line, e.line.days[e.d]]);
+    return { d: x.d, grade, name, dept: [...new Set(x.es.map(e => e.line.dept))].join(', '), bw: desc(b), bh: b.reduce((s, [, v]) => s + (v || 0), 0), aw: desc(a), ah: a.reduce((s, [, v]) => s + (v || 0), 0) };
   });
+}
+function downloadEdits() {
+  const rows = editRows().sort((a, b) => a.d.localeCompare(b.d) || a.name.localeCompare(b.name, 'ko'));
+  if (!rows.length) { alert('수정 내역이 없습니다.'); return; }
+  const aoa = [['부서', '직급', '성명', '일자', '변경 전 업무', '변경 전 시간', '변경 후 업무', '변경 후 시간']]
+    .concat(rows.map(r => [r.dept, r.grade, r.name, r.d, r.bw, r.bh / Q, r.aw, r.ah / Q]));
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [12, 8, 9, 11, 50, 11, 50, 11].map(w => ({ wch: w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '수정 내역');
+  saveBlob(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), S.file.replace(/\.[^.]+$/, '') + '_수정내역.xlsx');
 }
 /* ───────── 어사인 분석: 함께 일한 인원 / 참여 업무 네트워크 ───────── */
 const pLabel = p => { const [g, n] = p.split('|'); return `${n} (${g})`; };
@@ -752,70 +799,10 @@ document.addEventListener('click', e => {
   const fb = e.target.closest('.fb');
   if (fb) { e.stopPropagation(); const th = fb.closest('th'); openFilter(th.dataset.t, fb.dataset.fb, fb); return; }
   if (!e.target.closest('.pop')) closePop();
-  if (S.dragged) { S.dragged = false; return; }
   const td = e.target.closest('td.dup');
   if (td && S.tab === 'all') { const r = S.tables.all.rows[+td.parentNode.dataset.i]; openDupDetail(r.person, td.dataset.k.slice(1)); return; }
   const ed = e.target.closest('td.ed'); if (ed && S.tab === 'all') startEdit(ed);
 });
-// ── 드래그로 연속 일자 선택 → 한 번에 수정 ──
-const dateKeysOf = () => S.tables.all.cols.filter(c => c.date).map(c => c.key);
-function markSel() {
-  const D = S.drag; if (!D) return;
-  document.querySelectorAll('#body_all td.sel').forEach(x => x.classList.remove('sel'));
-  const keys = dateKeysOf(), a = Math.min(D.a, D.b), b = Math.max(D.a, D.b);
-  const tr = document.querySelector(`#body_all tr[data-i="${D.i}"]`); if (!tr) return;
-  for (let k = a; k <= b; k++) { const c = tr.querySelector(`td[data-k="${keys[k]}"]`); if (c) c.classList.add('sel'); }
-}
-document.addEventListener('mousedown', e => {
-  const td = e.target.closest && e.target.closest('#body_all td[data-k^="d"]');
-  if (!td || e.button !== 0 || td.querySelector('input')) return;
-  S.drag = { i: +td.parentNode.dataset.i, a: dateKeysOf().indexOf(td.dataset.k), b: dateKeysOf().indexOf(td.dataset.k) };
-});
-document.addEventListener('mouseover', e => {
-  if (!S.drag || !(e.buttons & 1)) return;
-  const td = e.target.closest && e.target.closest('#body_all td[data-k^="d"]');
-  if (!td || +td.parentNode.dataset.i !== S.drag.i) return;
-  S.drag.b = dateKeysOf().indexOf(td.dataset.k); markSel();
-});
-document.addEventListener('mouseup', () => {
-  const D = S.drag; S.drag = null; if (!D) return;
-  if (D.a === D.b) return;                       // 한 칸 클릭은 기존 동작(수정/중복 내역)
-  S.dragged = true; setTimeout(() => { S.dragged = false; }, 50);
-  const keys = dateKeysOf(), a = Math.min(D.a, D.b), b = Math.max(D.a, D.b);
-  openRangeEdit(S.tables.all.rows[D.i], keys.slice(a, b + 1).map(k => k.slice(1)));
-});
-function openRangeEdit(l, ds) {
-  const old = document.querySelector('.modal-bg'); if (old) old.remove();
-  const pd = S.R.personDay.get(l.person);
-  const m = document.createElement('div'); m.className = 'modal-bg';
-  m.innerHTML = `<div class="modal"><header>기간 일괄 수정 — ${esc(l.name)} (${esc(l.grade)}) · ${esc(l.wbs)} ${esc(l.proj)}</header>
-    <div class="body"><p style="margin:0 0 8px">일괄 입력 <input class="h" id="rgAll" placeholder="시간"> <button class="ghost" id="rgFill">선택 일자에 모두 적용</button> <button class="ghost" id="rgClear">모두 비우기</button></p>
-    <table><thead><tr><th>날짜</th><th>같은 날 다른 업무 (중복 업무)</th><th style="text-align:right">현재 (이 업무)</th><th style="text-align:right">일 합계 (전체 업무)</th><th style="text-align:right">변경</th><th style="text-align:right">변경 후 일 합계</th></tr></thead><tbody>
-    ${ds.map((d, i) => `<tr><td>${d} (${WD[wdi(d)]})</td><td style="white-space:normal;max-width:330px;${(pd[d] || 0) > q(DUP) ? 'color:#c4232b' : ''}">${S.R.byPerson.get(l.person).filter(x => x !== l && x.days[d]).map(x => `${esc(x.wbs)} ${esc(x.proj)} <b>${fmt(x.days[d])}h</b>`).join('<br>') || '<span class="muted">-</span>'}</td><td class="n">${fmt(l.days[d])}</td><td class="n" style="${(pd[d] || 0) > q(DUP) ? 'color:#c4232b;font-weight:bold' : ''}">${fmt(pd[d] || null)}</td>
-      <td class="n"><input class="h" data-i="${i}" value="${l.days[d] == null ? '' : l.days[d] / Q}"></td><td class="n" id="rgAfter${i}"></td></tr>`).join('')}
-    </tbody></table></div>
-    <div class="ft"><button class="ghost" data-a="close">취소</button><button data-a="save">저장</button></div></div>`;
-  document.body.appendChild(m);
-  const ins = [...m.querySelectorAll('input.h[data-i]')];
-  const upd = () => ins.forEach((inp, i) => { const d = ds[i], p = parseIn(inp.value); const cell = $('rgAfter' + i);
-    if (p.bad) { cell.innerHTML = '<span style="color:#c4232b">숫자 오류</span>'; return; }
-    const v = (pd[d] || 0) - (l.days[d] || 0) + (p.v == null ? 0 : q(p.v));
-    cell.innerHTML = `<b style="color:${v > q(DUP) ? '#c4232b' : '#26890D'}">${fmt(v)}</b>${v > q(DUP) ? ' 중복' : ''}`; });
-  ins.forEach(i => i.oninput = upd); upd();
-  $('rgFill').onclick = () => { ins.forEach(i => i.value = $('rgAll').value); upd(); };
-  $('rgClear').onclick = () => { ins.forEach(i => i.value = ''); upd(); };
-  m.onclick = e => {
-    const a = e.target.dataset.a;
-    if (e.target === m || a === 'close') m.remove();
-    if (a === 'save') {
-      const ps = ins.map(i => parseIn(i.value));
-      if (ps.some(p => p.bad)) { alert('0~24 사이 숫자를 입력하세요.'); return; }
-      ps.forEach((p, i) => { if ((p.v == null ? null : q(p.v)) !== (l.days[ds[i]] ?? null)) setHours(l, ds[i], p.v); });
-      m.remove(); renderAll(true);
-    }
-  };
-  ins[0].focus();
-}
 window.addEventListener('resize', () => { if (S.R && S.tables[S.tab]) { S.tables[S.tab].drawn = null; drawBody(S.tab); } });
 window.__app = { analyze, openWb, S, buildPatchedXlsx, setHours };   // 동작 확인용
 </script>
