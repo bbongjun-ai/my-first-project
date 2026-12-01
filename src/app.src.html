@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 외부 통신 차단: 스크립트/스타일은 이 파일 내부 것만 허용, 네트워크 요청(connect) 금지 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>스케줄 중복 조정 v2</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --line:#dfe3ea; --line2:#eef1f5; --text:#1f2733; --muted:#6b7585; --head:#eef2f8;
+  --accent:#2457c5; --accent-weak:#e8efff; --ok:#1d7a46; --ok-bg:#e5f5ec; --warn:#a86200; --warn-bg:#fff4dc;
+  --err:#c4232b; --err-bg:#fde8e8; --o8:#ffe8a8; --o12:#ff9f9a; --o12t:#7d0d12; --wk:#f3f4f7; --chg:#2f6fed;
+  --bar:#4a78d6; --bar2:#a9bde8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:13px/1.45 "Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 11px}
+button:hover{border-color:#b8c2d3;background:#f8fafd}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#1c48a8}
+button.danger{color:var(--err);border-color:#f0c4c6}
+button:disabled{opacity:.45;cursor:default}
+input[type=text],input[type=number],input[type=date],select,textarea{border:1px solid var(--line);border-radius:5px;padding:4px 7px;background:#fff;min-height:28px}
+input[type=number]{width:80px}
+label{white-space:nowrap}
+.app-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:#16233b;color:#fff}
+.app-head h1{font-size:16px;margin:0 8px 0 0;font-weight:700;letter-spacing:-.2px}
+.app-head .chip{font-size:11.5px;background:rgba(255,255,255,.12);padding:3px 9px;border-radius:20px;color:#d8e2f5}
+.app-head .sp{flex:1}
+.app-head button{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)}
+.app-head button:hover{background:rgba(255,255,255,.2)}
+.app-head button.primary{background:#3b6fe0;border-color:#3b6fe0}
+.tabs{display:flex;gap:2px;padding:0 12px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 14px;color:var(--muted);font-weight:600;white-space:nowrap}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tabs button .badge{margin-left:5px}
+#banner{padding:0 16px}
+.alert{margin:10px 0 0;padding:9px 13px;border-radius:7px;border:1px solid;display:flex;gap:10px;align-items:flex-start}
+.alert.err{background:var(--err-bg);border-color:#f3b8bb;color:#7c1218}
+.alert.warn{background:var(--warn-bg);border-color:#f2d08e;color:#6b4100}
+.alert.ok{background:var(--ok-bg);border-color:#a9dcbf;color:#0f4f2b}
+.alert.info{background:var(--accent-weak);border-color:#c5d5f7;color:#173b85}
+.alert b{white-space:nowrap}
+main{padding:12px 16px 40px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px 16px;margin-bottom:12px}
+.panel h2{font-size:14.5px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.panel h3{font-size:13.5px;margin:14px 0 8px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:1100px){.grid2{grid-template-columns:1fr}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}
+.kpi .k{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:21px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:12px;font-weight:500;color:var(--muted);margin-left:2px}
+.kpi.err{border-color:#f0b9bc;background:#fff7f7}.kpi.err .v{color:var(--err)}
+.kpi.warn{border-color:#f2d08e;background:#fffaf0}.kpi.warn .v{color:var(--warn)}
+.kpi.ok .v{color:var(--ok)}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;font-weight:600;background:var(--line2);color:var(--muted)}
+.badge.err{background:var(--err-bg);color:var(--err)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.o12{background:var(--o12);color:var(--o12t)}
+.badge.o8{background:var(--o8);color:#6b4b00}
+table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+table.t th,table.t td{border-bottom:1px solid var(--line2);padding:5px 8px;text-align:left;vertical-align:top}
+table.t th{background:var(--head);font-weight:600;font-size:12px;color:#3b4557;position:sticky;top:0;z-index:1}
+table.t td.n,table.t th.n{text-align:right}
+table.t tr:hover td{background:#fafbfd}
+.scroll{overflow:auto;max-height:480px;border:1px solid var(--line);border-radius:7px}
+.filters{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;padding:9px 16px;background:#fff;border-bottom:1px solid var(--line)}
+.filters .f{display:flex;gap:5px;align-items:center}
+.filters .f span{font-size:12px;color:var(--muted)}
+.hidden{display:none!important}
+/* schedule grid */
+.sgwrap{overflow:auto;max-height:calc(100vh - 235px);min-height:300px;border:1px solid var(--line);border-radius:7px;background:#fff;position:relative}
+table.sg{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:12px}
+table.sg th,table.sg td{border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:0 4px;height:26px;white-space:nowrap}
+table.sg thead th{position:sticky;top:0;background:var(--head);z-index:3;font-weight:600;text-align:center;height:38px;line-height:1.15}
+table.sg thead th.we{background:#e4e7ee;color:#a33}
+table.sg thead th .wd{display:block;font-size:10.5px;font-weight:500;color:var(--muted)}
+table.sg thead th.we .wd{color:#c44}
+table.sg .st{position:sticky;background:#fff;z-index:2}
+table.sg thead .st{z-index:4;background:var(--head)}
+table.sg td.c{min-width:44px;max-width:52px;width:46px;text-align:right}
+table.sg td.c.we{background:var(--wk)}
+table.sg td.c.ed{cursor:cell}
+table.sg td.c.ed:hover,table.sg td.c.clk:hover{outline:2px solid var(--accent);outline-offset:-2px}
+table.sg td.c.clk{cursor:pointer}
+table.sg td.c.o8{background:var(--o8)}
+table.sg td.c.o12{background:var(--o12);color:var(--o12t);font-weight:700}
+table.sg td.c.z{color:#a5adba}
+table.sg td.c.chg{box-shadow:inset 0 0 0 2px var(--chg)}
+table.sg td.wkc{background:#f6f8fc;font-weight:600;text-align:right;min-width:50px;border-left:1px solid var(--line)}
+table.sg td.wkc.o52{background:var(--o12);color:var(--o12t)}
+table.sg tr.grp td{background:#f1f5fc;font-weight:700}
+table.sg tr.grp td.st{background:#f1f5fc}
+table.sg tr.grp td.c.we{background:#e8edf6}
+table.sg tr.grp td.c.o8{background:var(--o8)}
+table.sg tr.grp td.c.o12{background:var(--o12)}
+table.sg tr.sub td.st.l1{padding-left:18px;color:#344}
+table.sg tfoot td{position:sticky;bottom:0;background:#e9eef7;font-weight:700;z-index:2}
+table.sg tfoot td.st{z-index:3}
+table.sg td.tot{text-align:right;font-weight:700;background:#fafbfe}
+table.sg td input{width:100%;border:0;outline:2px solid var(--accent);text-align:right;height:24px;padding:0 3px;min-height:0;border-radius:0}
+.legend{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:4px;border:1px solid #ddd}
+/* charts */
+.bars .b{display:grid;grid-template-columns:150px 1fr 70px;gap:8px;align-items:center;margin:3px 0;font-size:12px}
+.bars .b .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .b .tr{background:var(--line2);border-radius:3px;height:14px;position:relative;overflow:hidden}
+.bars .b .fl{background:var(--bar);height:100%;border-radius:3px}
+.bars .b .fl.hot{background:#d9534f}
+.bars .b .vv{text-align:right;font-variant-numeric:tabular-nums}
+svg text{font-size:10.5px;fill:#6b7585}
+.heat td.h{text-align:center;font-size:11.5px;min-width:56px}
+/* mapping */
+.mapgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 16px}
+.mapgrid .mf{display:flex;flex-direction:column;gap:3px}
+.mapgrid .mf > span{font-size:12px;color:var(--muted)}
+.mapgrid .mf select{width:100%}
+.req{color:var(--err)}
+table.raw{border-collapse:collapse;font-size:11.5px}
+table.raw td,table.raw th{border:1px solid var(--line2);padding:2px 5px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+table.raw th{background:var(--head);position:sticky;top:0}
+table.raw td.rn{background:var(--head);color:var(--muted);text-align:right;position:sticky;left:0}
+table.raw td.mh{background:#fff8d8}
+table.raw td.mf{background:#e3edff}
+table.raw td.mt{background:#e6f6ea}
+table.raw td.mx{background:#f4f4f4;color:#999}
+table.raw th.mf{background:#c9dafd}
+table.raw th.mt{background:#c4ebcf}
+.tag{display:inline-block;font-size:10.5px;padding:0 5px;border-radius:4px;background:#2457c5;color:#fff;margin-right:3px}
+/* modal & toast */
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.42);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding:60px 16px;overflow:auto}
+.modal{background:#fff;border-radius:10px;min-width:min(560px,100%);max-width:900px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.modal header{padding:12px 16px;border-bottom:1px solid var(--line);font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.modal .body{padding:14px 16px}
+.modal footer{padding:10px 16px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+#toast{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:6px;z-index:60}
+#toast div{background:#1f2733;color:#fff;padding:9px 14px;border-radius:7px;box-shadow:0 6px 18px rgba(0,0,0,.2);max-width:420px}
+#toast div.error{background:var(--err)}
+#toast div.ok{background:var(--ok)}
+.drop{border:2px dashed #b9c4d8;border-radius:12px;padding:38px 20px;text-align:center;background:#fbfcfe}
+.drop.over{border-color:var(--accent);background:var(--accent-weak)}
+.drop h2{justify-content:center;font-size:17px}
+ul.issues{margin:0;padding-left:18px}
+ul.issues li{margin:2px 0}
+.ok-t{color:var(--ok);font-weight:700}.err-t{color:var(--err);font-weight:700}.warn-t{color:var(--warn);font-weight:700}
+.menu{position:relative;display:inline-block}
+.menu .dd{position:absolute;right:0;top:110%;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.15);min-width:230px;z-index:20;padding:5px;display:none}
+.menu.open .dd{display:block}
+.menu .dd button{display:block;width:100%;text-align:left;border:0;color:var(--text);background:none;padding:7px 10px}
+.menu .dd button:hover{background:var(--accent-weak)}
+.pos{color:var(--ok)}.neg{color:var(--err)}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:11px;background:#fff}
+</style>
+</head>
+<body>
+<div class="app-head">
+  <h1>스케줄 중복 조정 v2</h1>
+  <span class="chip" title="이 프로그램은 네트워크 통신을 하지 않습니다 (CSP connect-src 'none')">🔒 오프라인 · 브라우저 내 처리</span>
+  <span class="chip hidden" id="fileChip"></span>
+  <span class="sp"></span>
+  <input type="file" id="fileInput" accept=".xlsx,.xlsm,.xls" class="hidden">
+  <button class="primary" id="btnOpen">엑셀 열기</button>
+  <button id="btnSample" title="가상 데이터로 체험">샘플 데이터</button>
+  <button id="btnUndo" disabled title="실행취소 (Ctrl+Z)">↶ 실행취소</button>
+  <button id="btnRedo" disabled title="다시실행 (Ctrl+Y)">↷ 다시실행</button>
+  <div class="menu" id="dlMenu">
+    <button id="btnDl" disabled>엑셀 다운로드 ▾</button>
+    <div class="dd">
+      <button data-dl="schedule">수정된 스케줄 (.xlsx)</button>
+      <button data-dl="log">조정 내역 (.xlsx)</button>
+      <button data-dl="summary">직원별/WBS별 집계 (.xlsx)</button>
+    </div>
+  </div>
+</div>
+<nav class="tabs" id="tabs">
+  <button data-tab="validate" class="on">① 데이터 검증</button>
+  <button data-tab="mapping">② 엑셀 열 매핑 설정</button>
+  <button data-tab="dash">③ 분석 대시보드</button>
+  <button data-tab="sched">④ 스케줄 현황</button>
+  <button data-tab="overlap">⑤ 중복 투입 확인</button>
+  <button data-tab="adjust">⑥ 스케줄 조정</button>
+  <button data-tab="history">⑦ 변경 비교·내역</button>
+</nav>
+<div id="filterBar" class="filters hidden">
+  <div class="f"><span>부서</span><select id="fDept"></select></div>
+  <div class="f"><span>직원</span><select id="fEmp"></select></div>
+  <div class="f"><span>WBS</span><select id="fWbs"></select></div>
+  <div class="f"><span>기간</span><input type="date" id="fFrom"> ~ <input type="date" id="fTo">
+    <button id="fThisWeek" class="small" title="기간 전체로 초기화">전체</button></div>
+  <div class="f"><label><input type="checkbox" id="fOver"> 초과 직원만</label></div>
+  <div class="f"><span>정렬</span><select id="fSort">
+    <option value="name">이름순</option><option value="dept">부서순</option>
+    <option value="total">총 투입시간 많은 순</option><option value="over">초과일수 많은 순</option></select></div>
+  <div class="f sOnly"><span>보기</span><select id="fMode">
+    <option value="detail">직원·WBS 상세 (편집)</option><option value="emp">직원별 일 합계</option><option value="wbs">WBS별 (편집)</option></select></div>
+  <div class="f sOnly"><label><input type="checkbox" id="fWeekCols" checked> 주간 합계 열</label></div>
+  <div class="f"><button id="fReset">필터 초기화</button></div>
+</div>
+<div id="banner"></div>
+<main id="main"></main>
+<div id="modalRoot"></div>
+<div id="toast"></div>
+
+<script>
+/*@@XLSX_LIBRARY@@*/
+</script>
+<script>
+'use strict';
+/* =====================================================================
+   스케줄 중복 조정 v2  —  단일 HTML, 오프라인, 브라우저 내 처리
+   ===================================================================== */
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Q = 10000, q = n => Math.round(n * Q), uq = n => n / Q;
+const fmt = n => (n == null || n === '' || isNaN(n)) ? '' : Number(n).toLocaleString('ko-KR', {maximumFractionDigits: 4});
+const fmtQ = n => fmt(uq(n));
+const pad = n => String(n).padStart(2, '0');
+const dk = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const dkDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const dateDk = t => dk(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+const addDays = (k, n) => { const t = dkDate(k); t.setUTCDate(t.getUTCDate() + n); return dateDk(t); };
+const dayDiff = (a, b) => Math.round((dkDate(b) - dkDate(a)) / 86400000);
+const WD = '일월화수목금토';
+const wdi = k => dkDate(k).getUTCDay();
+const isWE = k => { const w = wdi(k); return w === 0 || w === 6; };
+const weekStart = k => { const w = wdi(k); return addDays(k, w === 0 ? -6 : 1 - w); };
+const md = k => { const p = k.split('-'); return `${+p[1]}/${+p[2]}`; };
+const mdw = k => `${md(k)}(${WD[wdi(k)]})`;
+const validYMD = (y, m, d) => { if (!(y > 1900 && y < 2200 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return false; const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
+const dateRange = (a, b) => { const r = []; if (!a || !b) return r; for (let k = a; k <= b; k = addDays(k, 1)) r.push(k); return r; };
+const colL = c => XLSX.utils.encode_col(c);
+const colN = L => XLSX.utils.decode_col(String(L).toUpperCase());
+const addr = (r, c) => XLSX.utils.encode_cell({r, c});
+const nowStr = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`; };
+const stamp = () => { const t = new Date(); return `${t.getFullYear()}${pad(t.getMonth()+1)}${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}`; };
+function toast(msg, kind) { const d = document.createElement('div'); d.className = kind || ''; d.textContent = msg; $('#toast').appendChild(d); setTimeout(() => d.remove(), kind === 'error' ? 7000 : 3500); }
+
+const FIELDS = [
+  {k: 'wbs', label: 'WBS 코드', req: true},
+  {k: 'client', label: '고객사'},
+  {k: 'task', label: '업무명'},
+  {k: 'dept', label: '부서'},
+  {k: 'grade', label: '직급'},
+  {k: 'name', label: '성명', req: true},
+  {k: 'eng', label: 'Engagement'},
+  {k: 'empno', label: '사번 (선택)'},
+  {k: 'rowTotal', label: '행 합계 열 (검증용, 선택)'},
+];
+const ATTR = ['wbs', 'client', 'task', 'dept', 'grade', 'name', 'eng', 'empno'];
+const FIELD_RX = {
+  wbsStrong: /wbs/i,
+  wbsWeak: /(프로젝트|project|과제)\s*(코드|code|no|번호)|^\s*코드\s*$|^\s*code\s*$/i,
+  name: /성\s*명|이\s*름|직원\s*명|^\s*name\s*$|담당자|인\s*원\s*명|employee\s*name/i,
+  empno: /사\s*번|직원\s*번호|employee\s*(id|no)|emp\s*(id|no)/i,
+  dept: /부\s*서|본\s*부|소\s*속|^\s*팀\s*$|팀\s*명|dept|department|division/i,
+  grade: /직\s*급|직\s*위|직\s*책|rank|grade|position|level|title/i,
+  eng: /engagement|^\s*eng\.?\s*$|eng\s*(코드|code|no)/i,
+  client: /고객|client|customer|거래처/i,
+  task: /업무|task|프로젝트\s*명|project\s*name|과업|용역/i,
+  rowTotal: /^\s*(합\s*계|총\s*계|계|total|sum|총\s*시간|합계\s*\(.*\))\s*$/i,
+};
+const DEFAULT_TOTAL_KW = '합계,총계,소계,누계,계,total,subtotal,grandtotal,sum';
+
+/* ------------------------------ 상태 ------------------------------ */
+const S = {
+  wb: null, fileName: '', G: null, M: null, A: null,   // workbook, grid, mapping, analysis result
+  lines: [], h: {}, h0: {}, dates: [], wbsInfo: new Map(), emps: new Map(),
+  log: [], redo: [], seq: 0, lineSeq: 0,
+  th: {d8: 8, d12: 12, w52: 52},
+  ui: {tab: 'validate', mode: 'detail', weekCols: true, sort: 'name', dept: '', emp: '', wbs: '', from: '', to: '', over: false},
+  idx: null, mapNotes: [], profileApplied: '',
+};
+
+/* ------------------------------ 셀 / 숫자 해석 ------------------------------ */
+function cellText(cell) {
+  if (!cell || cell.v == null) return '';
+  if (cell.w != null && cell.w !== '') return String(cell.w).trim();
+  return String(cell.v).trim();
+}
+function isTimeFmt(z) {
+  if (!z) return false;
+  const f = String(z).replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, m => /^\[h+\]$/i.test(m) ? 'h' : '');
+  return /h/i.test(f) && !/[dy]/i.test(f);
+}
+/** 투입시간 셀 해석: {s:'empty'|'num'|'dash'|'fail', v, raw, reason} */
+function parseHour(cell) {
+  if (!cell) return {s: 'empty'};
+  if (cell.v == null || cell.v === '' || cell.t === 'z') {
+    if (cell.f) return {s: 'fail', reason: '수식의 계산 결과값이 저장되어 있지 않음 (엑셀에서 열어 저장 후 다시 업로드)', raw: '=' + cell.f};
+    return {s: 'empty'};
+  }
+  if (cell.t === 'n') {
+    const v = cell.v;
+    if (!isFinite(v)) return {s: 'fail', reason: '유효하지 않은 숫자', raw: String(v)};
+    if (isTimeFmt(cell.z)) return {s: 'num', v: Math.round(v * 24 * Q) / Q, raw: cell.w, time: true};
+    return {s: 'num', v};
+  }
+  if (cell.t === 'e') return {s: 'fail', reason: '엑셀 오류값', raw: cell.w || '#ERROR'};
+  if (cell.t === 'b') return {s: 'fail', reason: '논리값(TRUE/FALSE)', raw: String(cell.v)};
+  if (cell.t === 'd') return {s: 'fail', reason: '날짜값이 입력됨', raw: String(cell.w || cell.v)};
+  const s0 = String(cell.v).normalize('NFKC').replace(/ /g, ' ').trim();
+  if (s0 === '') return {s: 'empty'};
+  if (/^[-–—―─_]+$/.test(s0)) return {s: 'dash', raw: s0};
+  const t = s0.replace(/,/g, '').replace(/\s+/g, '').replace(/(hours?|hrs?|h|시간)$/i, '');
+  if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(t)) return {s: 'num', v: parseFloat(t), raw: s0, text: true};
+  const tm = t.match(/^(\d{1,2}):([0-5]\d)$/);
+  if (tm) return {s: 'num', v: Math.round((+tm[1] + tm[2] / 60) * Q) / Q, raw: s0, text: true, time: true};
+  return {s: 'fail', reason: '숫자로 인식할 수 없는 문자', raw: s0};
+}
+/** 헤더 셀에서 날짜 정보 추출: {full, y, m, d, wd} */
+function headerDateInfo(cell, d1904) {
+  const o = {};
+  if (!cell || cell.v == null || cell.v === '') return o;
+  if (cell.t === 'n') {
+    const v = cell.v;
+    const isD = cell.z && XLSX.SSF.is_date(cell.z);
+    if (isD || (Number.isInteger(v) && v >= 20000 && v <= 80000)) {
+      const p = XLSX.SSF.parse_date_code(v, {date1904: !!d1904});
+      if (p && validYMD(p.y, p.m, p.d)) o.full = dk(p.y, p.m, p.d);
+    } else if (Number.isInteger(v) && v >= 1 && v <= 31) o.d = v;
+    return o;
+  }
+  if (cell.t === 'd' && cell.v instanceof Date) { const t = cell.v; o.full = dk(t.getFullYear(), t.getMonth() + 1, t.getDate()); return o; }
+  const s = String(cell.v).normalize('NFKC').trim();
+  const w = s.match(/[(\[]\s*([월화수목금토일]|mon|tue|wed|thu|fri|sat|sun)[a-z요일]*\s*[)\]]/i);
+  if (w) { const k = w[1].toLowerCase(); o.wd = '일월화수목금토'.indexOf(k) >= 0 ? '일월화수목금토'.indexOf(k) : ['sun','mon','tue','wed','thu','fri','sat'].indexOf(k); }
+  let m;
+  if ((m = s.match(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/)) && validYMD(+m[1], +m[2], +m[3])) o.full = dk(+m[1], +m[2], +m[3]);
+  else if ((m = s.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/))) { o.m = +m[1]; o.d = +m[2]; }
+  else if ((m = s.match(/^(\d{1,2})\s*[./-]\s*(\d{1,2})\s*\.?\s*([(\[].*)?$/))) { o.m = +m[1]; o.d = +m[2]; }
+  else if ((m = s.match(/^(\d{1,2})\s*일?\s*([(\[].*)?$/))) { o.d = +m[1]; }
+  else {
+    if ((m = s.match(/(\d{4})\s*년\s*(\d{1,2})\s*월/)) || (m = s.match(/^(\d{4})\s*[-./]\s*(\d{1,2})\s*\.?$/))) { o.y = +m[1]; o.m = +m[2]; }
+    else if ((m = s.match(/^(\d{1,2})\s*월$/))) o.m = +m[1];
+    else if ((m = s.match(/(\d{4})\s*년/))) o.y = +m[1];
+  }
+  if (o.m && (o.m < 1 || o.m > 12)) { delete o.m; delete o.d; }
+  if (o.d && (o.d < 1 || o.d > 31)) delete o.d;
+  return o;
+}
+
+/* ------------------------------ 시트 그리드 (병합 반영) ------------------------------ */
+function makeGrid(wb, sheetName) {
+  const ws = wb.Sheets[sheetName];
+  if (!ws || !ws['!ref']) return null;
+  const rng = XLSX.utils.decode_range(ws['!ref']);
+  const mm = new Map();
+  const merges = (ws['!merges'] || []).map(m => ({s: {r: m.s.r, c: m.s.c}, e: {r: Math.min(m.e.r, rng.e.r), c: Math.min(m.e.c, rng.e.c)}}));
+  for (const m of merges) for (let r = m.s.r; r <= m.e.r; r++) for (let c = m.s.c; c <= m.e.c; c++) mm.set(r * 20000 + c, m);
+  const d1904 = !!(wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904);
+  return {
+    ws, rng, merges, d1904, sheetName,
+    raw(r, c) { return ws[addr(r, c)]; },
+    mergeOf(r, c) { return mm.get(r * 20000 + c) || null; },
+    filled(r, c) { const m = mm.get(r * 20000 + c); return m ? ws[addr(m.s.r, m.s.c)] : ws[addr(r, c)]; },
+  };
+}
+function headerText(G, M, c) {
+  const out = [];
+  for (let r = M.headerStart; r <= M.headerEnd; r++) { const t = cellText(G.filled(r, c)); if (t && out[out.length - 1] !== t) out.push(t); }
+  return out.join(' / ');
+}
+
+/* ------------------------------ 자동 인식 ------------------------------ */
+function rowDateScore(G, r) {
+  let score = 0, cols = [], prevD = null, prevMerge = null;
+  for (let c = G.rng.s.c; c <= G.rng.e.c; c++) {
+    const cell = G.filled(r, c);
+    const hi = headerDateInfo(cell, G.d1904);
+    const mg = G.mergeOf(r, c);
+    if (hi.full || (hi.m && hi.d)) { score += 2; cols.push(c); prevD = null; }
+    else if (hi.d) {
+      const sameMerge = mg && prevMerge && mg === prevMerge;
+      if (prevD == null || hi.d === prevD + 1 || sameMerge || (hi.d < prevD - 20)) { score += 1; cols.push(c); }
+      prevD = hi.d;
+    }
+    prevMerge = mg;
+  }
+  return {score, cols};
+}
+function autoDetect(G) {
+  const notes = [];
+  const maxR = Math.min(G.rng.e.r, G.rng.s.r + 40);
+  let best = {r: -1, score: 0, cols: []};
+  for (let r = G.rng.s.r; r <= maxR; r++) { const sc = rowDateScore(G, r); if (sc.score > best.score && sc.cols.length >= 2) best = {r, ...sc}; }
+  let keyRow = -1, keyBest = 0;
+  for (let r = G.rng.s.r; r <= maxR; r++) {
+    let n = 0;
+    for (let c = G.rng.s.c; c <= G.rng.e.c; c++) {
+      const t = cellText(G.raw(r, c)); if (!t || t.length > 30) continue;
+      if (FIELD_RX.wbsStrong.test(t) || FIELD_RX.name.test(t) || FIELD_RX.dept.test(t) || FIELD_RX.grade.test(t) || FIELD_RX.client.test(t) || FIELD_RX.task.test(t) || FIELD_RX.eng.test(t)) n++;
+    }
+    if (n > keyBest) { keyBest = n; keyRow = r; }
+  }
+  const M = {
+    sheet: G.sheetName, headerStart: 0, headerEnd: 0, dataStart: 1, dataEnd: 0,
+    fields: {}, hourStart: -1, hourEnd: -1, hourMode: 'auto', baseYear: new Date().getFullYear(), baseMonth: new Date().getMonth() + 1,
+    subInclude: {}, colOverrides: {}, fillDown: {wbs: true, client: true, task: true, eng: true, dept: false, grade: false, name: false, empno: false},
+    totalKw: DEFAULT_TOTAL_KW,
+  };
+  FIELDS.forEach(f => M.fields[f.k] = -1);
+  if (best.r < 0) notes.push({lv: 'err', t: '날짜 형식의 열 머리글을 찾지 못했습니다. [열 매핑 설정]에서 헤더 행과 투입시간 열 범위를 직접 지정하세요.'});
+  if (keyRow < 0) notes.push({lv: 'err', t: 'WBS/성명 등 열 머리글을 찾지 못했습니다. [열 매핑 설정]에서 열을 직접 지정하세요.'});
+  const dateRow = best.r >= 0 ? best.r : keyRow;
+  const kr = keyRow >= 0 ? keyRow : dateRow;
+  if (dateRow < 0) { M.headerStart = M.headerEnd = 0; M.dataStart = 1; return {M, notes}; }
+  M.headerStart = Math.min(dateRow, kr); M.headerEnd = Math.max(dateRow, kr);
+  let dMin = Math.min(...best.cols), dMax = Math.max(...best.cols);
+  { const mg = G.mergeOf(dateRow, dMax); if (mg) dMax = Math.max(dMax, mg.e.c); }
+  // 위쪽 연/월 행
+  for (let k = 0; k < 2 && M.headerStart > G.rng.s.r; k++) {
+    const r = M.headerStart - 1; let hit = 0;
+    for (let c = dMin; c <= dMax; c++) { const hi = headerDateInfo(G.filled(r, c), G.d1904); if ((hi.y || hi.m) && !hi.d && !hi.full) hit++; }
+    if (hit) M.headerStart = r; else break;
+  }
+  // 아래쪽 하위 열 행
+  let subRow = -1;
+  if (dateRow + 1 <= G.rng.e.r) {
+    const r = dateRow + 1; let txt = 0, tot = 0;
+    for (let c = dMin; c <= dMax; c++) {
+      tot++; const cell = G.filled(r, c); const t = cellText(cell);
+      if (t && cell.t === 's' && !/^[\d.\s]+$/.test(t)) { const hi = headerDateInfo(cell, G.d1904); if (!hi.full && !hi.d) txt++; }
+    }
+    if (txt >= 2 && txt >= tot * 0.3) { subRow = r; M.headerEnd = Math.max(M.headerEnd, r); }
+  }
+  // 세로 병합된 머리글 셀이 아래로 이어지면 헤더 끝 확장
+  for (let c = G.rng.s.c; c <= G.rng.e.c; c++) { const mg = G.mergeOf(M.headerStart, c); if (mg && mg.s.r <= M.headerEnd && mg.e.r > M.headerEnd && mg.e.r - M.headerEnd <= 3) M.headerEnd = mg.e.r; }
+  if (subRow >= 0) {
+    while (dMax + 1 <= G.rng.e.c && !cellText(G.filled(dateRow, dMax + 1)) && cellText(G.filled(subRow, dMax + 1))) dMax++;
+  }
+  M.hourStart = dMin; M.hourEnd = dMax; M.dataStart = M.headerEnd + 1;
+  // 기준 연/월
+  let by = null, bm = null;
+  outer: for (let r = G.rng.s.r; r <= M.headerEnd; r++) for (let c = G.rng.s.c; c <= Math.min(G.rng.e.c, dMax); c++) {
+    const hi = headerDateInfo(G.filled(r, c), G.d1904);
+    if (hi.full) { by = +hi.full.slice(0, 4); bm = +hi.full.slice(5, 7); break outer; }
+    if (hi.y && by == null) by = hi.y;
+    if (hi.y && hi.m && bm == null) bm = hi.m;
+  }
+  if (by) M.baseYear = by; if (bm) M.baseMonth = bm;
+  // 필드 열
+  const used = new Set();
+  const cand = [];
+  for (let c = G.rng.s.c; c <= G.rng.e.c; c++) if (c < M.hourStart || c > M.hourEnd) cand.push(c);
+  const pick = (k, rx) => { if (M.fields[k] >= 0) return; for (const c of cand) { if (used.has(c)) continue; const t = headerText(G, M, c); if (t && rx.test(t)) { M.fields[k] = c; used.add(c); return; } } };
+  pick('wbs', FIELD_RX.wbsStrong); pick('name', FIELD_RX.name); pick('empno', FIELD_RX.empno); pick('eng', FIELD_RX.eng);
+  pick('dept', FIELD_RX.dept); pick('grade', FIELD_RX.grade); pick('client', FIELD_RX.client); pick('task', FIELD_RX.task);
+  pick('wbs', FIELD_RX.wbsWeak);
+  { const right = cand.filter(c => c > M.hourEnd); for (const c of right) { const t = headerText(G, M, c); if (FIELD_RX.rowTotal.test(t.split(' / ').pop())) { M.fields.rowTotal = c; break; } } }
+  if (M.fields.wbs < 0) notes.push({lv: 'err', t: 'WBS 코드 열을 자동으로 찾지 못했습니다.'});
+  if (M.fields.name < 0) notes.push({lv: 'err', t: '성명 열을 자동으로 찾지 못했습니다.'});
+  // 하위 열 기본 포함 규칙
+  const cols = buildHourColumns(G, M);
+  M.subInclude = defaultSubInclude(cols);
+  return {M, notes};
+}
+function defaultSubInclude(cols, prev) {
+  const labels = [...new Set(cols.filter(c => c.autoDate || c.date).map(c => c.sub))];
+  const EXC = /비고|메모|note|remark|comment|코멘트|요일|구분|계획|plan|예정|budget|예산|목표/i;
+  const TOT = /^(합\s*계|소\s*계|계|total|sum|일\s*계|일\s*합계)$/i;
+  const out = {};
+  const nonEx = labels.filter(l => l && !EXC.test(l) && !TOT.test(l));
+  for (const l of labels) {
+    if (prev && l in prev) { out[l] = prev[l]; continue; }
+    if (!l) out[l] = true;
+    else if (TOT.test(l)) out[l] = labels.length === 1;
+    else if (EXC.test(l)) out[l] = nonEx.length === 0;
+    else out[l] = true;
+  }
+  return out;
+}
+/** 투입시간 영역의 각 열: 날짜·하위 열 구조를 먼저 파악 */
+function buildHourColumns(G, M) {
+  const cols = [];
+  if (M.hourStart < 0 || M.hourEnd < M.hourStart) return cols;
+  let curY = M.baseYear, curM = M.baseMonth, prev = null, prevDay = null, lastDate = null;
+  for (let c = M.hourStart; c <= M.hourEnd; c++) {
+    const texts = []; let y = null, mo = null, d = null, full = null, wd = null, dayRow = -1;
+    for (let r = M.headerStart; r <= M.headerEnd; r++) {
+      const cell = G.filled(r, c); texts.push(cellText(cell));
+      const hi = headerDateInfo(cell, G.d1904);
+      if (hi.full) { full = hi.full; dayRow = r; }
+      else { if (hi.y) y = hi.y; if (hi.m && !hi.d) mo = hi.m; if (hi.d) { d = hi.d; if (hi.m) mo = hi.m; dayRow = r; } }
+      if (hi.wd != null && hi.wd >= 0) wd = hi.wd;
+    }
+    let date = full, how = full ? '날짜값' : '';
+    if (!date && d != null) {
+      let yy = y != null ? y : curY, mm = mo != null ? mo : curM;
+      if (mo == null && prevDay != null && d < prevDay) { mm++; if (mm > 12) { mm = 1; yy++; } }
+      if (y == null && lastDate) { let cand = dk(yy, mm, Math.min(d, 28)); if (dayDiff(lastDate, cand) < -180) yy++; }
+      if (validYMD(yy, mm, d)) { date = dk(yy, mm, d); how = (mo != null ? '월/일' : '일자') + (y != null ? '+연도' : '+기준연월'); }
+    }
+    let sub = '';
+    const n = M.headerEnd - M.headerStart + 1;
+    if (!date && prev && prev.autoDate && n > 1 && prev.dayRow >= 0 && !texts[prev.dayRow - M.headerStart]) {
+      date = prev.autoDate; dayRow = prev.dayRow; how = '왼쪽 날짜 이어받음(하위 열)';
+    }
+    if (dayRow >= 0) sub = texts.slice(dayRow - M.headerStart + 1).filter(Boolean).filter((t, i, a) => a.indexOf(t) === i).join(' / ');
+    if (date) { curY = +date.slice(0, 4); curM = +date.slice(5, 7); if (d != null || full) prevDay = +date.slice(8); lastDate = date; }
+    const L = colL(c);
+    const ov = M.colOverrides[L] || {};
+    const fin = ov.date !== undefined ? (ov.date || null) : date;
+    const col = {c, L, texts, header: texts.filter(Boolean).filter((t, i, a) => a.indexOf(t) === i).join(' / '), autoDate: date, date: fin, sub, wd, dayRow, how, ov};
+    col.wdMismatch = !!(fin && wd != null && wd !== wdi(fin));
+    cols.push(col); prev = col;
+  }
+  for (const col of cols) {
+    let use = !!col.date, why = '';
+    if (!col.date) why = col.header ? '날짜로 인식되지 않음' : '머리글 없음';
+    else if (col.sub && M.subInclude[col.sub] === false) { use = false; why = `하위 열 '${col.sub}' 제외 설정`; }
+    if (col.ov.use === false) { use = false; why = '사용자가 제외'; }
+    if (col.ov.use === true && col.date) { use = true; why = ''; }
+    col.use = use; col.why = why;
+  }
+  return cols;
+}
+
+/* ------------------------------ 분석 (데이터 읽기 + 검증) ------------------------------ */
+function totalRx(M) {
+  const kws = String(M.totalKw || '').split(/[,\n]/).map(s => s.trim().replace(/\s+/g, '').toLowerCase()).filter(Boolean).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return kws.length ? new RegExp('^(' + kws.join('|') + ')$', 'i') : null;
+}
+function lastDataRow(G) {
+  for (let r = G.rng.e.r; r >= G.rng.s.r; r--) for (let c = G.rng.s.c; c <= G.rng.e.c; c++) { const cell = G.raw(r, c); if (cell && cell.v != null && cell.v !== '') return r; }
+  return G.rng.s.r;
+}
+function analyze(G, M) {
+  const errors = [], warns = [], infos = [];
+  const cols = buildHourColumns(G, M);
+  const used = cols.filter(c => c.use);
+  if (M.fields.name < 0) errors.push('성명 열이 지정되지 않았습니다.');
+  if (M.fields.wbs < 0) errors.push('WBS 코드 열이 지정되지 않았습니다.');
+  if (!used.length) errors.push('투입시간(날짜) 열이 하나도 인식되지 않았습니다. 헤더 행/투입시간 열 범위를 확인하세요.');
+  if (errors.length) return {fatal: true, errors, warns, infos, cols};
+  const dEnd = M.dataEnd > 0 ? M.dataEnd : lastDataRow(G);
+  const TRX = totalRx(M);
+  const lines = [], entries = [], failures = [], totalRows = [], noNameRows = [], rowTotalMismatch = [];
+  const fillCnt = {}, mergeCnt = {}; ATTR.forEach(k => { fillCnt[k] = 0; mergeCnt[k] = 0; });
+  const last = {};
+  let blankRows = 0, dashCells = 0, textNums = 0, timeCells = 0, negCells = [], bigCells = [], mergedHour = [];
+  const seenMerge = new Set();
+  const labelCols = []; for (let c = G.rng.s.c; c < M.hourStart; c++) labelCols.push(c);
+  ATTR.forEach(k => { const c = M.fields[k]; if (c >= 0 && !labelCols.includes(c)) labelCols.push(c); });
+  for (let r = M.dataStart; r <= dEnd; r++) {
+    // 1) 속성값 (세로 병합 반영)
+    const a = {};
+    for (const k of ATTR) {
+      const c = M.fields[k]; if (c == null || c < 0) { a[k] = ''; continue; }
+      let cell = G.raw(r, c), t = cellText(cell);
+      if (!t) { const mg = G.mergeOf(r, c); if (mg && mg.s.r < r && mg.s.r >= M.dataStart) { t = cellText(G.raw(mg.s.r, mg.s.c)); if (t) mergeCnt[k]++; } }
+      a[k] = t.normalize('NFKC').replace(/\s+/g, ' ').trim();
+    }
+    // 2) 합계/소계 행 판별
+    let isTotal = false, totalLabel = '';
+    if (TRX) for (const c of labelCols) {
+      const mg = G.mergeOf(r, c); if (mg && mg.s.r !== r) continue;
+      const t = cellText(G.raw(r, c)).replace(/\s+/g, '');
+      if (t && TRX.test(t)) { isTotal = true; totalLabel = cellText(G.raw(r, c)); break; }
+    }
+    if (isTotal) {
+      const vals = {}; let any = false;
+      for (const col of used) { const p = parseHour(G.raw(r, col.c)); if (p.s === 'num') { vals[col.date] = (vals[col.date] || 0) + q(p.v); any = true; } }
+      let rt = null; if (M.fields.rowTotal >= 0) { const p = parseHour(G.raw(r, M.fields.rowTotal)); if (p.s === 'num') rt = q(p.v); }
+      totalRows.push({r, label: totalLabel, vals, any, rt});
+      continue;
+    }
+    // 3) 투입시간 셀 직접 읽기 (헤더 구조 기반, 이름 검색 아님)
+    const vals = []; let nonEmpty = false, rowFails = [];
+    for (const col of used) {
+      const mg = G.mergeOf(r, col.c);
+      if (mg && (mg.s.r !== r || mg.s.c !== col.c)) continue;
+      if (mg && !seenMerge.has(mg)) { seenMerge.add(mg); mergedHour.push(addr(mg.s.r, mg.s.c) + ':' + addr(mg.e.r, mg.e.c)); }
+      const cell = G.raw(r, col.c);
+      const p = parseHour(cell);
+      if (p.s === 'empty') continue;
+      nonEmpty = true;
+      if (p.s === 'dash') { dashCells++; continue; }
+      if (p.s === 'fail') { rowFails.push({a: addr(r, col.c), r, c: col.c, date: col.date, raw: p.raw, reason: p.reason}); continue; }
+      if (p.text) textNums++;
+      if (p.time) timeCells++;
+      if (p.v < 0) negCells.push(addr(r, col.c));
+      if (p.v > 24) bigCells.push(addr(r, col.c));
+      vals.push({a: addr(r, col.c), r, c: col.c, date: col.date, v: p.v});
+    }
+    const anyAttr = ATTR.some(k => a[k]);
+    if (!anyAttr && !nonEmpty) { blankRows++; continue; }
+    // 4) 빈칸 위값 채우기 (사용자 설정)
+    for (const k of ATTR) {
+      if (!a[k] && M.fillDown[k] && last[k]) { a[k] = last[k]; fillCnt[k]++; }
+      if (a[k]) last[k] = a[k];
+    }
+    for (const f of rowFails) { f.name = a.name; f.wbs = a.wbs; failures.push(f); }
+    if (!a.name) {
+      if (vals.length) {
+        const sQ = vals.reduce((s, v) => s + q(v.v), 0);
+        noNameRows.push({r, sumQ: sQ, cells: vals.length});
+        errors.push(`${r + 1}행: 성명이 비어 있어 투입시간 ${fmtQ(sQ)}시간(${vals.length}셀)을 분석에 반영하지 못했습니다.`);
+      } else if (nonEmpty) warns.push(`${r + 1}행: 성명이 비어 있는 행 (숫자 없음, 건너뜀)`);
+      continue;
+    }
+    if (!a.wbs) { a.wbs = '(WBS 미지정)'; warns.push(`${r + 1}행 ${a.name}: WBS 코드가 비어 있어 '(WBS 미지정)'으로 처리했습니다.`); }
+    const line = {id: ++S.lineSeq, srcRow: r + 1, ...a};
+    line.emp = a.empno ? 'ID:' + a.empno : 'N:' + a.name;
+    const hh = {};
+    for (const v of vals) { hh[v.date] = uq((hh[v.date] != null ? q(hh[v.date]) : 0) + q(v.v)); entries.push({...v, lineId: line.id}); }
+    line.h = hh;
+    lines.push(line);
+    if (M.fields.rowTotal >= 0) {
+      const p = parseHour(G.raw(r, M.fields.rowTotal));
+      const sQ = vals.reduce((s, v) => s + q(v.v), 0);
+      if (p.s === 'num' && q(p.v) !== sQ) rowTotalMismatch.push({r, excel: q(p.v), calc: sQ, name: a.name, wbs: a.wbs});
+    }
+  }
+  // ---- 독립 원본 스캔: 시트 객체(ws)에서 직접, 합계행만 제외하고 모든 데이터 행 × 사용 열 ----
+  const totalSet = new Set(totalRows.map(t => t.r));
+  const raw = {sumQ: 0, numCells: 0, nonEmpty: 0, dash: 0, fail: 0, addrs: new Map()};
+  for (let r = M.dataStart; r <= dEnd; r++) {
+    if (totalSet.has(r)) continue;
+    for (const col of used) {
+      const A = addr(r, col.c); const cell = G.ws[A];
+      if (!cell || cell.v == null || cell.v === '') { if (cell && cell.f) { raw.nonEmpty++; raw.fail++; } continue; }
+      if (typeof cell.v === 'string' && !cell.v.trim()) continue;
+      raw.nonEmpty++;
+      const p = parseHour(cell);
+      if (p.s === 'num') { raw.sumQ += q(p.v); raw.numCells++; raw.addrs.set(A, q(p.v)); }
+      else if (p.s === 'dash') raw.dash++;
+      else if (p.s === 'fail') raw.fail++;
+    }
+  }
+  // ---- 집계 (각각 독립 루프) ----
+  const lineById = new Map(lines.map(l => [l.id, l]));
+  let recQ = 0; for (const e of entries) recQ += q(e.v);
+  const byEmp = new Map(), byWbs = new Map(), byDate = new Map(), byLine = new Map();
+  for (const l of lines) for (const d in l.h) byEmp.set(l.emp, (byEmp.get(l.emp) || 0) + q(l.h[d]));
+  for (const l of lines) for (const d in l.h) byWbs.set(l.wbs, (byWbs.get(l.wbs) || 0) + q(l.h[d]));
+  for (const l of lines) for (const d in l.h) byDate.set(d, (byDate.get(d) || 0) + q(l.h[d]));
+  for (const l of lines) { let s = 0; for (const d in l.h) s += q(l.h[d]); byLine.set(l.id, s); }
+  const sumMap = m => [...m.values()].reduce((a, b) => a + b, 0);
+  // ---- 셀 단위 누락/중복 ----
+  const entAddr = new Map(); const dupAddr = [];
+  for (const e of entries) { if (entAddr.has(e.a)) dupAddr.push(e.a); entAddr.set(e.a, e); }
+  const missing = [];
+  for (const [A, v] of raw.addrs) if (!entAddr.has(A)) missing.push(A);
+  const extra = []; for (const A of entAddr.keys()) if (!raw.addrs.has(A)) extra.push(A);
+  // 직원 × WBS × 날짜 키: 여러 행에서 온 값
+  const keyRows = new Map();
+  for (const e of entries) { const l = lineById.get(e.lineId); const k = l.emp + '|' + l.wbs + '|' + e.date; if (!keyRows.has(k)) keyRows.set(k, new Set()); keyRows.get(k).add(e.r); }
+  const multiKey = []; for (const [k, set] of keyRows) if (set.size > 1) { const [emp, wbs, date] = k.split('|'); multiKey.push({emp, wbs, date, rows: [...set].map(r => r + 1)}); }
+  // 같은 직원+WBS 라인이 여러 행
+  const lk = new Map(); for (const l of lines) { const k = l.emp + '|' + l.wbs; lk.set(k, (lk.get(k) || []).concat(l.srcRow)); }
+  const dupLines = [...lk].filter(([k, v]) => v.length > 1).map(([k, v]) => ({k, rows: v}));
+  // 동명이인 가능성
+  const nameDept = new Map(); for (const l of lines) { if (!nameDept.has(l.emp)) nameDept.set(l.emp, new Set()); if (l.dept) nameDept.get(l.emp).add(l.dept); }
+  for (const [e, s] of nameDept) if (s.size > 1) warns.push(`'${e.slice(2)}' 직원이 여러 부서(${[...s].join(', ')})로 입력되어 있습니다. 동명이인이라면 '사번' 열을 매핑하세요. (현재는 동일인으로 합산)`);
+  // 매핑 밖 숫자 열 (누락 위험)
+  const fieldCols = new Set(Object.values(M.fields).filter(c => c >= 0));
+  const usedSet = new Set(used.map(c => c.c));
+  const outside = [];
+  for (let c = G.rng.s.c; c <= G.rng.e.c; c++) {
+    if (usedSet.has(c) || fieldCols.has(c)) continue;
+    let n = 0, sQ = 0;
+    for (let r = M.dataStart; r <= dEnd; r++) { if (totalSet.has(r)) continue; const p = parseHour(G.raw(r, c)); if (p.s === 'num') { n++; sQ += q(p.v); } }
+    if (!n) continue;
+    const col = cols.find(x => x.c === c);
+    const ht = headerText(G, M, c);
+    let hi = {}; for (let r = M.headerStart; r <= M.headerEnd; r++) { const h = headerDateInfo(G.filled(r, c), G.d1904); if (h.full || h.d) hi = h; }
+    outside.push({c, L: colL(c), header: ht, n, sQ, inRange: !!col, why: col ? col.why : '투입시간 범위 밖', dateLike: !!(hi.full || hi.d)});
+  }
+  // 합계행 비교
+  const totalChecks = [];
+  const grand = totalRows.filter(t => t.any && !/소\s*계|sub/i.test(t.label));
+  if (grand.length === 1) {
+    const g = grand[0]; let bad = [];
+    const ds = new Set([...Object.keys(g.vals), ...byDate.keys()]);
+    for (const d of ds) { const a = g.vals[d] || 0, b = byDate.get(d) || 0; if (a !== b) bad.push({d, a, b}); }
+    totalChecks.push({row: g.r + 1, bad, rt: g.rt});
+  } else if (grand.length > 1) infos.push(`합계 행이 ${grand.length}개 있어 합계 행 비교는 생략했습니다. (행: ${grand.map(g => g.r + 1).join(', ')})`);
+  // ---- 메시지 ----
+  if (failures.length) errors.push(`숫자 인식 실패 ${failures.length}건 — 해당 셀은 투입시간에 반영되지 않았습니다. 아래 목록에서 셀 주소를 확인하세요.`);
+  if (missing.length) errors.push(`원본에는 숫자가 있으나 분석에 반영되지 않은 셀 ${missing.length}개: ${missing.slice(0, 20).join(', ')}${missing.length > 20 ? ' …' : ''}`);
+  if (dupAddr.length) errors.push(`동일 셀이 중복 반영됨 ${dupAddr.length}건: ${dupAddr.slice(0, 20).join(', ')}`);
+  if (extra.length) errors.push(`원본 스캔에 없는 셀이 분석에 포함됨 ${extra.length}건: ${extra.slice(0, 20).join(', ')}`);
+  for (const o of outside) {
+    if (o.dateLike && !o.inRange) warns.push(`${o.L}열 '${o.header}'은 날짜처럼 보이지만 투입시간 범위 밖이라 제외되었습니다 (숫자 ${o.n}셀, ${fmtQ(o.sQ)}시간). 누락이라면 [열 매핑 설정]에서 범위를 넓히세요.`);
+    else if (o.inRange && o.why.indexOf('하위 열') >= 0) infos.push(`${o.L}열 '${o.header}' — ${o.why} (숫자 ${o.n}셀, ${fmtQ(o.sQ)}시간 미반영)`);
+    else if (o.inRange) infos.push(`${o.L}열 '${o.header}' — 날짜 열이 아니어서 제외 (소계/주계 등으로 판단, 숫자 ${o.n}셀, ${fmtQ(o.sQ)}시간)`);
+    else if (o.c !== M.fields.rowTotal) infos.push(`${o.L}열 '${o.header || '(머리글 없음)'}' — 매핑되지 않은 숫자 열 (숫자 ${o.n}셀)`);
+  }
+  const wdBad = used.filter(c => c.wdMismatch);
+  if (wdBad.length) warns.push(`머리글의 요일과 계산된 날짜의 요일이 다른 열 ${wdBad.length}개: ${wdBad.slice(0, 8).map(c => c.L + '(' + c.header + '→' + mdw(c.date) + ')').join(', ')} — 기준 연도/월을 확인하세요.`);
+  if (mergedHour.length) warns.push(`투입시간 영역에 병합된 셀 ${mergedHour.length}개: ${mergedHour.slice(0, 10).join(', ')} — 병합 범위의 좌상단 값만 1회 반영했습니다.`);
+  if (negCells.length) warns.push(`음수 투입시간 ${negCells.length}셀: ${negCells.slice(0, 10).join(', ')}`);
+  if (bigCells.length) warns.push(`한 셀에 24시간 초과 입력 ${bigCells.length}셀: ${bigCells.slice(0, 10).join(', ')}`);
+  if (rowTotalMismatch.length) warns.push(`엑셀 '행 합계' 열 값과 날짜별 합계가 다른 행 ${rowTotalMismatch.length}개: ${rowTotalMismatch.slice(0, 10).map(x => (x.r + 1) + '행(' + fmtQ(x.excel) + '≠' + fmtQ(x.calc) + ')').join(', ')}`);
+  if (multiKey.length) warns.push(`동일 직원·WBS·날짜 값이 여러 행에 있음 ${multiKey.length}건 (합산 처리됨): ${multiKey.slice(0, 6).map(m => m.emp.slice(2) + '/' + m.wbs + '/' + md(m.date) + ' 행' + m.rows.join('·')).join(', ')}`);
+  if (dupLines.length) infos.push(`같은 직원·WBS가 여러 행에 입력됨 ${dupLines.length}건 (각 행을 별도 라인으로 유지): ${dupLines.slice(0, 6).map(d => d.k.split('|')[0].slice(2) + '/' + d.k.split('|')[1] + ' 행' + d.rows.join('·')).join(', ')}`);
+  if (dashCells) infos.push(`'-' 입력 셀 ${dashCells}개는 0시간(투입 없음)으로 처리했습니다.`);
+  if (textNums) infos.push(`문자 형식 숫자 셀 ${textNums}개를 숫자로 변환했습니다.`);
+  if (timeCells) infos.push(`시간 형식(h:mm) 셀 ${timeCells}개를 시간 단위 숫자로 변환했습니다.`);
+  const mc = ATTR.filter(k => mergeCnt[k]).map(k => FIELDS.find(f => f.k === k).label + ' ' + mergeCnt[k]);
+  if (mc.length) infos.push(`세로 병합 셀 값을 하위 행에 연결: ${mc.join(', ')}행`);
+  const fc = ATTR.filter(k => fillCnt[k]).map(k => FIELDS.find(f => f.k === k).label + ' ' + fillCnt[k]);
+  if (fc.length) infos.push(`빈칸을 위 행 값으로 채움: ${fc.join(', ')}행`);
+  if (totalRows.length) infos.push(`합계/소계 행 ${totalRows.length}개를 데이터에서 제외: ${totalRows.map(t => (t.r + 1) + '행(' + t.label + ')').join(', ')}`);
+  if (blankRows) infos.push(`빈 행 ${blankRows}개를 건너뜀`);
+  // ---- 검증표 ----
+  const checks = [];
+  const ck = (name, a, b, lv, note) => checks.push({name, a, b, ok: a === b, lv: lv || 'err', note: note || ''});
+  ck('원본 셀 직접 합계 = 분석 셀 합계', raw.sumQ, recQ, 'err', noNameRows.length ? '성명 없는 행의 시간은 반영되지 않음' : '');
+  ck('원본 합계 = 직원별 합계의 합', raw.sumQ, sumMap(byEmp));
+  ck('원본 합계 = WBS별 합계의 합', raw.sumQ, sumMap(byWbs));
+  ck('원본 합계 = 날짜별 합계의 합', raw.sumQ, sumMap(byDate));
+  ck('원본 합계 = 행(라인)별 합계의 합', raw.sumQ, sumMap(byLine));
+  checks.push({name: '원본 숫자 셀 수 = 분석 반영 셀 수', a: raw.numCells, b: entries.length, ok: raw.numCells === entries.length, lv: 'err', cnt: true});
+  checks.push({name: '셀 주소 단위 누락 / 중복', a: missing.length + extra.length, b: dupAddr.length, ok: !missing.length && !extra.length && !dupAddr.length, lv: 'err', cnt: true, txt: `누락 ${missing.length + extra.length} / 중복 ${dupAddr.length}`});
+  checks.push({name: '비어있지 않은 셀 = 숫자 + 하이픈 + 인식실패', a: raw.nonEmpty, b: raw.numCells + raw.dash + raw.fail, ok: raw.nonEmpty === raw.numCells + raw.dash + raw.fail, lv: 'err', cnt: true});
+  checks.push({name: '숫자 인식 실패', a: failures.length, b: 0, ok: failures.length === 0, lv: 'err', cnt: true, txt: failures.length + '건'});
+  for (const t of totalChecks) {
+    checks.push({name: `엑셀 합계 행(${t.row}행) = 날짜별 합계`, a: t.bad.length, b: 0, ok: !t.bad.length, lv: 'warn', cnt: true, txt: t.bad.length ? `불일치 ${t.bad.length}일: ` + t.bad.slice(0, 5).map(x => md(x.d) + ' ' + fmtQ(x.a) + '≠' + fmtQ(x.b)).join(', ') : '모든 날짜 일치'});
+    if (t.rt != null) ck(`엑셀 합계 행 총계 = 원본 합계`, t.rt, raw.sumQ, 'warn');
+  }
+  if (M.fields.rowTotal >= 0) checks.push({name: '엑셀 행 합계 열 = 행별 날짜 합계', a: rowTotalMismatch.length, b: 0, ok: !rowTotalMismatch.length, lv: 'warn', cnt: true, txt: rowTotalMismatch.length ? rowTotalMismatch.length + '행 불일치' : '모든 행 일치'});
+  checks.push({name: '직원×WBS×날짜 키 중복(여러 행)', a: multiKey.length, b: 0, ok: !multiKey.length, lv: 'warn', cnt: true, txt: multiKey.length + '건'});
+  const dates = [...new Set(used.map(c => c.date))].sort();
+  const stats = {
+    employees: new Set(lines.map(l => l.emp)).size, wbs: new Set(lines.map(l => l.wbs)).size, dates: dates.length,
+    valueCells: entries.length, nonZeroCells: entries.filter(e => e.v !== 0).length, totalQ: recQ, rawQ: raw.sumQ, failures: failures.length,
+    lines: lines.length, hourCols: used.length, dataRows: dEnd - M.dataStart + 1, dEnd,
+  };
+  return {fatal: false, errors, warns, infos, cols, used, lines, entries, failures, checks, stats, dates, raw, outside, totalRows, noNameRows};
+}
+
+/* ------------------------------ 로딩 ------------------------------ */
+function loadWorkbookFromArray(buf, name) {
+  let wb;
+  try { wb = XLSX.read(buf, {type: 'array', cellNF: true, cellText: true, cellDates: false, cellFormula: true, cellStyles: false}); }
+  catch (e) { showFatal('엑셀 파일을 읽을 수 없습니다: ' + e.message + ' — 암호가 걸린 파일이거나 손상된 파일일 수 있습니다. (DRM/보안 적용 파일은 해제 후 사용하세요)'); return; }
+  if (!wb.SheetNames.length) { showFatal('시트가 없는 파일입니다.'); return; }
+  S.wb = wb; S.fileName = name;
+  // 시트 선택: 날짜 머리글 점수가 가장 높은 시트
+  let bestSheet = wb.SheetNames[0], bestScore = -1;
+  for (const sn of wb.SheetNames) { const G = makeGrid(wb, sn); if (!G) continue; let sc = 0; for (let r = G.rng.s.r; r <= Math.min(G.rng.e.r, G.rng.s.r + 40); r++) sc = Math.max(sc, rowDateScore(G, r).score); if (sc > bestScore) { bestScore = sc; bestSheet = sn; } }
+  const prof = findMatchingProfile(wb);
+  if (prof) { const sn = wb.SheetNames.includes(prof.p.sheet) ? prof.p.sheet : bestSheet; setupSheet(sn, prof); }
+  else setupSheet(bestSheet, null);
+  $('#fileChip').textContent = '📄 ' + name; $('#fileChip').classList.remove('hidden');
+}
+function setupSheet(sheetName, prof) {
+  S.G = makeGrid(S.wb, sheetName);
+  if (!S.G) { showFatal(`'${sheetName}' 시트가 비어 있습니다.`); return; }
+  const det = autoDetect(S.G);
+  S.M = det.M; S.mapNotes = det.notes; S.profileApplied = '';
+  if (prof) { const r = applyProfile(prof.p, S.G, S.M); S.mapNotes = r.notes; S.profileApplied = prof.name; }
+  runAnalysis(true);
+}
+function runAnalysis(fromLoad) {
+  S.lineSeq = 0;
+  const A = analyze(S.G, S.M);
+  S.A = A;
+  if (A.fatal) {
+    S.lines = []; S.h = {}; S.h0 = {}; S.dates = []; S.log = []; S.redo = [];
+    renderAll(); switchTab('mapping');
+    return;
+  }
+  S.lines = A.lines; S.h = {}; S.h0 = {};
+  for (const l of A.lines) { S.h[l.id] = {...l.h}; S.h0[l.id] = {...l.h}; delete l.h; }
+  S.log = []; S.redo = []; S.seq = 0;
+  S.dates = dateRange(A.dates[0], A.dates[A.dates.length - 1]);
+  S.wbsInfo = new Map();
+  for (const l of S.lines) if (!S.wbsInfo.has(l.wbs)) S.wbsInfo.set(l.wbs, {wbs: l.wbs, client: l.client, task: l.task, eng: l.eng});
+  rebuildEmps();
+  Object.assign(S.ui, {dept: '', emp: '', wbs: '', from: S.dates[0], to: S.dates[S.dates.length - 1], over: false});
+  renderAll();
+  if (fromLoad) switchTab('validate');
+  const bad = A.errors.length;
+  toast(bad ? `분석 완료 — 오류/경고 ${bad}건을 확인하세요.` : `분석 완료 — ${A.stats.employees}명, ${A.stats.wbs}개 WBS, 합계 ${fmtQ(A.stats.totalQ)}시간`, bad ? 'error' : 'ok');
+}
+function rebuildEmps() {
+  S.emps = new Map();
+  for (const l of S.lines) if (!S.emps.has(l.emp)) S.emps.set(l.emp, {key: l.emp, name: l.name, dept: l.dept, grade: l.grade, empno: l.empno});
+}
+function showFatal(msg) { toast(msg, 'error'); $('#banner').innerHTML = `<div class="alert err"><b>오류</b><div>${esc(msg)}</div></div>`; }
+
+/* ------------------------------ 집계 인덱스 ------------------------------ */
+function compute() {
+  const empDay = new Map(), empWeek = new Map(), lineTot = new Map(), empTot = new Map(), wbsTot = new Map(), dateTot = new Map(), empDayLines = new Map();
+  for (const l of S.lines) {
+    const hh = S.h[l.id] || {}; let t = 0;
+    if (!empDay.has(l.emp)) { empDay.set(l.emp, {}); empWeek.set(l.emp, {}); empDayLines.set(l.emp, {}); }
+    const ed = empDay.get(l.emp), ew = empWeek.get(l.emp), edl = empDayLines.get(l.emp);
+    for (const d in hh) {
+      const v = q(hh[d]); t += v;
+      ed[d] = (ed[d] || 0) + v;
+      const w = weekStart(d); ew[w] = (ew[w] || 0) + v;
+      if (v > 0) edl[d] = (edl[d] || 0) + 1;
+      wbsTot.set(l.wbs, (wbsTot.get(l.wbs) || 0) + v);
+      dateTot.set(d, (dateTot.get(d) || 0) + v);
+    }
+    lineTot.set(l.id, t); empTot.set(l.emp, (empTot.get(l.emp) || 0) + t);
+  }
+  S.idx = {empDay, empWeek, lineTot, empTot, wbsTot, dateTot, empDayLines};
+  return S.idx;
+}
+function lvl(vQ) { if (vQ > q(S.th.d12)) return 'o12'; if (vQ > q(S.th.d8)) return 'o8'; return ''; }
+/** 현재 필터 적용 결과 */
+function view() {
+  const I = S.idx || compute(); const u = S.ui;
+  const from = u.from || S.dates[0], to = u.to || S.dates[S.dates.length - 1];
+  const dates = S.dates.filter(d => d >= from && d <= to);
+  const dset = new Set(dates);
+  let emps = [...S.emps.values()].filter(e => (!u.dept || e.dept === u.dept) && (!u.emp || e.key === u.emp));
+  if (u.wbs) { const s = new Set(S.lines.filter(l => l.wbs === u.wbs).map(l => l.emp)); emps = emps.filter(e => s.has(e.key)); }
+  const overDays = e => { const ed = I.empDay.get(e.key) || {}; let n = 0; for (const d of dates) if ((ed[d] || 0) > q(S.th.d8)) n++; return n; };
+  const overWeeks = e => { const ew = I.empWeek.get(e.key) || {}; let n = 0; const ws = new Set(dates.map(weekStart)); for (const w of ws) if ((ew[w] || 0) > q(S.th.w52)) n++; return n; };
+  if (u.over) emps = emps.filter(e => overDays(e) + overWeeks(e) > 0);
+  const tot = e => { const ed = I.empDay.get(e.key) || {}; let s = 0; for (const d of dates) s += ed[d] || 0; return s; };
+  const cmpName = (a, b) => a.name.localeCompare(b.name, 'ko');
+  const sorters = {
+    name: cmpName, dept: (a, b) => (a.dept || '').localeCompare(b.dept || '', 'ko') || cmpName(a, b),
+    total: (a, b) => tot(b) - tot(a) || cmpName(a, b), over: (a, b) => (overDays(b) + overWeeks(b)) - (overDays(a) + overWeeks(a)) || tot(b) - tot(a),
+  };
+  emps.sort(sorters[u.sort] || cmpName);
+  const empSet = new Set(emps.map(e => e.key));
+  const lines = S.lines.filter(l => empSet.has(l.emp) && (!u.wbs || l.wbs === u.wbs));
+  return {dates, dset, emps, lines, tot, overDays, overWeeks, from, to};
+}
+
+/* ------------------------------ 변경 / Undo ------------------------------ */
+function getH(lineId, d) { const hh = S.h[lineId]; return hh && d in hh ? hh[d] : null; }
+function setH(lineId, d, v) { if (!S.h[lineId]) S.h[lineId] = {}; if (v == null) delete S.h[lineId][d]; else S.h[lineId][d] = v; }
+function ensureDate(d) {
+  if (!S.dates.length) return;
+  if (d < S.dates[0]) S.dates = dateRange(d, S.dates[S.dates.length - 1]);
+  else if (d > S.dates[S.dates.length - 1]) S.dates = dateRange(S.dates[0], d);
+}
+/** op: {type, desc, memo, changes:[{lineId,date,after}], addLines:[line]} */
+function applyOp(op) {
+  const changes = [];
+  const merged = new Map();
+  for (const c of op.changes) merged.set(c.lineId + '|' + c.date, c);
+  for (const l of (op.addLines || [])) { S.lines.push(l); S.h[l.id] = {}; S.h0[l.id] = S.h0[l.id] || {}; }
+  for (const c of merged.values()) {
+    const before = getH(c.lineId, c.date);
+    let after = c.after == null ? null : Math.round(c.after * Q) / Q;
+    if (before === after) continue;
+    changes.push({lineId: c.lineId, date: c.date, before, after});
+    setH(c.lineId, c.date, after); ensureDate(c.date);
+  }
+  if (!changes.length && !(op.addLines || []).length) { toast('변경된 값이 없습니다.'); return false; }
+  const ent = {no: ++S.seq, time: nowStr(), type: op.type, desc: op.desc || '', memo: op.memo || '', changes, addLines: op.addLines || []};
+  S.log.push(ent); S.redo = [];
+  rebuildEmps(); refresh();
+  return ent;
+}
+function undo() {
+  const e = S.log.pop(); if (!e) return;
+  for (const c of [...e.changes].reverse()) setH(c.lineId, c.date, c.before);
+  for (const l of e.addLines) { S.lines = S.lines.filter(x => x !== l); delete S.h[l.id]; }
+  S.redo.push(e); rebuildEmps(); refresh(); toast(`실행취소: #${e.no} ${e.type}`);
+}
+function redo() {
+  const e = S.redo.pop(); if (!e) return;
+  for (const l of e.addLines) { S.lines.push(l); S.h[l.id] = {}; }
+  for (const c of e.changes) { setH(c.lineId, c.date, c.after); ensureDate(c.date); }
+  S.log.push(e); rebuildEmps(); refresh(); toast(`다시실행: #${e.no} ${e.type}`);
+}
+function lineById(id) { return S.lines.find(l => l.id === id); }
+function lineLabel(l) { return l ? `${l.name} · ${l.wbs}${l.task ? ' ' + l.task : ''}` : '?'; }
+function newLineFor(empKey, wbs) {
+  const e = S.emps.get(empKey), w = S.wbsInfo.get(wbs) || {wbs};
+  return {id: ++S.lineSeq, srcRow: '추가', wbs, client: w.client || '', task: w.task || '', eng: w.eng || '', dept: e.dept, grade: e.grade, name: e.name, empno: e.empno, emp: empKey, added: true};
+}
+function changedCells() {
+  const out = [];
+  const ids = new Set([...Object.keys(S.h), ...Object.keys(S.h0)].map(Number));
+  for (const id of ids) {
+    const a = S.h0[id] || {}, b = S.h[id] || {};
+    for (const d of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const x = d in a ? a[d] : null, y = d in b ? b[d] : null;
+      if ((x == null) !== (y == null) || (x != null && q(x) !== q(y))) out.push({lineId: id, date: d, before: x, after: y});
+    }
+  }
+  return out;
+}
+
+/* ------------------------------ 렌더링 ------------------------------ */
+function refresh() { compute(); renderBanner(); renderMain(); updateHeaderButtons(); }
+function renderAll() { fillFilters(); refresh(); }
+function updateHeaderButtons() {
+  $('#btnUndo').disabled = !S.log.length; $('#btnRedo').disabled = !S.redo.length;
+  $('#btnDl').disabled = !S.lines.length;
+  const t = $('#tabs button[data-tab=history]'); const n = S.log.length;
+  t.innerHTML = '⑦ 변경 비교·내역' + (n ? ` <span class="badge warn">${n}</span>` : '');
+  const v = $('#tabs button[data-tab=validate]');
+  if (S.A && !S.A.fatal) { const e = S.A.errors.length; v.innerHTML = '① 데이터 검증 ' + (e ? `<span class="badge err">${e}</span>` : '<span class="badge ok">OK</span>'); }
+  else if (S.A && S.A.fatal) v.innerHTML = '① 데이터 검증 <span class="badge err">!</span>';
+}
+function renderBanner() {
+  const b = $('#banner'); const A = S.A;
+  if (!A) { b.innerHTML = ''; return; }
+  if (A.fatal) { b.innerHTML = `<div class="alert err"><b>분석 불가</b><div>${A.errors.map(esc).join('<br>')}<br>→ <b>② 엑셀 열 매핑 설정</b>에서 헤더 행, WBS/성명 열, 투입시간 열 범위를 지정한 뒤 [적용하여 분석]을 누르세요.</div></div>`; return; }
+  const badChecks = A.checks.filter(c => !c.ok && c.lv === 'err');
+  let h = '';
+  if (A.errors.length || badChecks.length) h += `<div class="alert err"><b>⚠ 데이터 인식 오류</b><div>${A.errors.slice(0, 4).map(esc).join('<br>')}${A.errors.length > 4 ? `<br>외 ${A.errors.length - 4}건` : ''}${badChecks.length && !A.errors.length ? '합계 검증 불일치가 있습니다.' : ''} — <a href="#" data-go="validate">검증 결과 보기</a></div></div>`;
+  if (S.profileApplied && S.ui.tab === 'validate') h += `<div class="alert info"><b>매핑</b><div>저장된 매핑 설정 '${esc(S.profileApplied)}'을(를) 자동 적용했습니다. ${S.mapNotes.filter(n => n.lv !== 'info').map(n => esc(n.t)).join(' ')}</div></div>`;
+  b.innerHTML = h;
+}
+function switchTab(t) {
+  S.ui.tab = t;
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  const fb = ['dash', 'sched', 'overlap'].includes(t) && S.lines.length;
+  $('#filterBar').classList.toggle('hidden', !fb);
+  $$('#filterBar .sOnly').forEach(x => x.classList.toggle('hidden', t !== 'sched'));
+  renderBanner(); renderMain();
+}
+function renderMain() {
+  const m = $('#main');
+  if (!S.wb) { m.innerHTML = renderWelcome(); bindDrop(); return; }
+  const t = S.ui.tab;
+  if (t === 'mapping') { m.innerHTML = renderMapping(); return; }
+  if (t === 'validate') { m.innerHTML = renderValidate(); return; }
+  if (!S.lines.length) { m.innerHTML = `<div class="panel"><p>분석된 데이터가 없습니다. <a href="#" data-go="mapping">② 엑셀 열 매핑 설정</a>을 확인하세요.</p></div>`; return; }
+  if (t === 'dash') m.innerHTML = renderDash();
+  else if (t === 'sched') { const w = $('.sgwrap'); const sl = w ? w.scrollLeft : 0, st = w ? w.scrollTop : 0; m.innerHTML = renderSchedule(); const w2 = $('.sgwrap'); if (w2) { w2.scrollLeft = sl; w2.scrollTop = st; } }
+  else if (t === 'overlap') m.innerHTML = renderOverlap();
+  else if (t === 'adjust') { m.innerHTML = renderAdjust(); updateMovePreview(); }
+  else if (t === 'history') m.innerHTML = renderHistory();
+}
+function renderWelcome() {
+  return `<div class="panel"><div class="drop" id="drop">
+    <h2>📂 WBS별 투입시간 엑셀 파일을 끌어 놓거나 [엑셀 열기]를 누르세요</h2>
+    <p class="muted">지원 형식: .xlsx / .xlsm / .xls · 데이터는 이 PC의 브라우저 안에서만 처리되며 어떤 서버로도 전송되지 않습니다.<br>원본 엑셀 파일은 읽기만 하며 변경하지 않습니다.</p>
+    <p><button class="primary" data-act="open">엑셀 열기</button> <button data-act="sample">샘플(가상) 데이터로 체험</button></p></div></div>
+  <div class="grid2">
+  <div class="panel"><h2>인식 가능한 엑셀 구조</h2><ul class="issues">
+    <li>열: WBS 코드, 고객사, 업무명, 부서, 직급, 성명, Engagement + 날짜별 투입시간 열</li>
+    <li>날짜 머리글: 실제 날짜값, <code>2026-12-01</code>, <code>12/1</code>, <code>12월 1일</code>, <code>1(화)</code> + 위쪽 <code>2026년 12월</code> 행 등</li>
+    <li>날짜 아래 하위 열(예: 정규/연장, 계획/실적) — 사용할 하위 열을 선택 가능</li>
+    <li>WBS 코드·고객사 등이 세로 병합된 경우 하위 행에 자동 연결</li>
+    <li>숫자 셀, 숫자 형태 문자열("3.5"), 0, 소수점, 빈 셀, '-' 모두 처리</li>
+    <li>자동 인식이 맞지 않으면 <b>② 엑셀 열 매핑 설정</b>에서 열 위치를 직접 지정·저장</li></ul></div>
+  <div class="panel"><h2>처리 원칙</h2><ul class="issues">
+    <li>날짜 열과 하위 열 구조를 먼저 파악한 뒤, 각 행의 시간 셀 숫자를 직접 읽습니다.</li>
+    <li>원본 셀 직접 합계 = 직원별 = WBS별 = 날짜별 합계를 자동 대조합니다.</li>
+    <li>셀 주소 단위로 누락·중복을 검사하고, 인식 실패 셀은 주소와 함께 경고합니다.</li>
+    <li>네트워크 통신 기능이 없으며(CSP로 차단), 데이터는 브라우저 저장소에도 저장하지 않습니다. (열 매핑 설정만 저장)</li></ul></div></div>`;
+}
+function bindDrop() {
+  const d = $('#drop'); if (!d) return;
+  d.ondragover = e => { e.preventDefault(); d.classList.add('over'); };
+  d.ondragleave = () => d.classList.remove('over');
+  d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) readFile(f); };
+}
+
+/* ---------- ① 검증 ---------- */
+function renderValidate() {
+  const A = S.A;
+  if (!A) return '';
+  if (A.fatal) return `<div class="panel"><h2>분석할 수 없습니다</h2><ul class="issues">${A.errors.map(e => `<li class="err-t">${esc(e)}</li>`).join('')}</ul>
+    <p>${S.mapNotes.map(n => esc(n.t)).join('<br>')}</p><p><button class="primary" data-go="mapping">엑셀 열 매핑 설정으로 이동</button></p></div>`;
+  const st = A.stats; const allOk = !A.errors.length && A.checks.every(c => c.ok || c.lv !== 'err');
+  const kp = (k, v, cls, unit) => `<div class="kpi ${cls || ''}"><div class="k">${k}</div><div class="v">${v}${unit ? `<small>${unit}</small>` : ''}</div></div>`;
+  let h = `<div class="panel"><h2>업로드 데이터 인식 결과 ${allOk ? '<span class="badge ok">검증 통과</span>' : '<span class="badge err">확인 필요</span>'}</h2>
+  <p class="muted small">파일: ${esc(S.fileName)} · 시트: ${esc(S.M.sheet)} · 헤더 ${S.M.headerStart + 1}~${S.M.headerEnd + 1}행 · 데이터 ${S.M.dataStart + 1}~${st.dEnd + 1}행 · 투입시간 열 ${colL(S.M.hourStart)}~${colL(S.M.hourEnd)} (사용 ${st.hourCols}열) · 기간 ${A.dates[0] ? mdw(A.dates[0]) + ' ~ ' + mdw(A.dates[A.dates.length - 1]) : '-'}</p>
+  <div class="kpis">${kp('인식된 직원 수', st.employees, '', '명')}${kp('인식된 WBS 수', st.wbs, '', '개')}${kp('인식된 날짜 수', st.dates, '', '일')}
+  ${kp('투입시간 셀 수', st.valueCells.toLocaleString(), '', '셀')}${kp('전체 투입시간 합계', fmtQ(st.totalQ), 'ok', '시간')}
+  ${kp('숫자 인식 실패', st.failures, st.failures ? 'err' : 'ok', '건')}${kp('데이터 라인(행)', st.lines, '', '행')}${kp('원본 셀 직접 합계', fmtQ(st.rawQ), st.rawQ === st.totalQ ? 'ok' : 'err', '시간')}</div></div>`;
+  h += `<div class="panel"><h2>합계 대조 검증</h2><table class="t"><thead><tr><th>검증 항목</th><th class="n">기준값</th><th class="n">비교값</th><th>결과</th><th>비고</th></tr></thead><tbody>`;
+  for (const c of A.checks) {
+    const f = x => c.cnt ? x.toLocaleString() : fmtQ(x);
+    h += `<tr><td>${esc(c.name)}</td><td class="n">${c.txt ? '' : f(c.a)}</td><td class="n">${c.txt ? '' : f(c.b)}</td>
+    <td>${c.ok ? '<span class="ok-t">✔ 일치</span>' : (c.lv === 'err' ? '<span class="err-t">✖ 불일치</span>' : '<span class="warn-t">△ 확인</span>')}</td><td class="small">${esc(c.txt || '')}${c.note && !c.ok ? ' ' + esc(c.note) : ''}${!c.txt && !c.ok && !c.cnt ? ` (차이 ${fmtQ(c.a - c.b)}시간)` : ''}</td></tr>`;
+  }
+  h += `</tbody></table></div>`;
+  if (A.failures.length) {
+    h += `<div class="panel"><h2><span class="err-t">숫자 인식 실패 셀 ${A.failures.length}건</span></h2><p class="small muted">아래 셀은 투입시간에 반영되지 않았습니다. 원본 엑셀을 수정하여 다시 업로드하거나, 스케줄 조정에서 직접 입력하세요.</p>
+    <div class="scroll" style="max-height:300px"><table class="t"><thead><tr><th>셀</th><th>행</th><th>성명</th><th>WBS</th><th>날짜</th><th>원본 값</th><th>사유</th></tr></thead><tbody>
+    ${A.failures.map(f => `<tr><td><b>${f.a}</b></td><td>${f.r + 1}</td><td>${esc(f.name || '(없음)')}</td><td>${esc(f.wbs || '')}</td><td>${f.date ? mdw(f.date) : ''}</td><td>${esc(f.raw)}</td><td>${esc(f.reason)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }
+  const lst = (arr, cls) => arr.length ? `<ul class="issues">${arr.map(x => `<li class="${cls}">${esc(x)}</li>`).join('')}</ul>` : '<p class="muted small">없음</p>';
+  h += `<div class="grid2"><div class="panel"><h2>오류 <span class="badge ${A.errors.length ? 'err' : 'ok'}">${A.errors.length}</span></h2>${lst(A.errors, 'err-t')}
+     <h3>경고 <span class="badge ${A.warns.length ? 'warn' : 'ok'}">${A.warns.length}</span></h3>${lst(A.warns, '')}</div>
+     <div class="panel"><h2>처리 정보</h2>${lst(A.infos, 'muted')}${S.mapNotes.length ? '<h3>열 매핑 메모</h3>' + lst(S.mapNotes.map(n => n.t), '') : ''}</div></div>`;
+  // 날짜 열 인식표
+  h += `<div class="panel"><h2>투입시간 열 인식 결과 <span class="muted small">(헤더 구조를 먼저 파악한 결과)</span></h2><div class="scroll" style="max-height:300px"><table class="t small"><thead><tr><th>열</th><th>머리글</th><th>인식 날짜</th><th>인식 방법</th><th>하위 열</th><th>사용</th></tr></thead><tbody>
+  ${A.cols.map(c => `<tr><td>${c.L}</td><td>${esc(c.header)}</td><td>${c.date ? mdw(c.date) + ' <span class="muted">' + c.date + '</span>' : '-'}${c.wdMismatch ? ' <span class="badge warn">요일 불일치</span>' : ''}</td><td class="muted">${esc(c.ov.date !== undefined ? '사용자 지정' : c.how)}</td><td>${esc(c.sub)}</td><td>${c.use ? '<span class="ok-t">사용</span>' : '<span class="muted">제외 – ' + esc(c.why) + '</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+  // 직원/WBS/날짜 합계 요약
+  const I = S.idx;
+  const empRows = [...S.emps.values()].map(e => ({e, v: I.empTot.get(e.key) || 0})).sort((a, b) => b.v - a.v);
+  h += `<div class="grid2"><div class="panel"><h2>직원별 합계 (원본 기준)</h2><div class="scroll" style="max-height:280px"><table class="t"><thead><tr><th>성명</th><th>부서</th><th class="n">합계(시간)</th></tr></thead><tbody>
+  ${empRows.map(x => `<tr><td>${esc(x.e.name)}</td><td>${esc(x.e.dept)}</td><td class="n">${fmtQ(sumOrig('emp', x.e.key))}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="panel"><h2>WBS별 합계 (원본 기준)</h2><div class="scroll" style="max-height:280px"><table class="t"><thead><tr><th>WBS</th><th>고객사</th><th>업무명</th><th class="n">합계(시간)</th></tr></thead><tbody>
+  ${[...S.wbsInfo.values()].map(w => `<tr><td>${esc(w.wbs)}</td><td>${esc(w.client)}</td><td>${esc(w.task)}</td><td class="n">${fmtQ(sumOrig('wbs', w.wbs))}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+  return h;
+}
+function sumOrig(kind, key) { let s = 0; for (const l of S.lines) { if (kind === 'emp' && l.emp !== key) continue; if (kind === 'wbs' && l.wbs !== key) continue; const hh = S.h0[l.id] || {}; for (const d in hh) s += q(hh[d]); } return s; }
+
+/* ---------- ② 열 매핑 설정 ---------- */
+function colOptions(sel, allowNone) {
+  const G = S.G, M = S.M; let o = allowNone ? `<option value="-1">(없음)</option>` : '';
+  for (let c = G.rng.s.c; c <= G.rng.e.c; c++) { const t = headerText(G, M, c); o += `<option value="${c}" ${c === sel ? 'selected' : ''}>${colL(c)}열${t ? ' · ' + esc(t.slice(0, 28)) : ''}</option>`; }
+  return o;
+}
+function renderMapping() {
+  const G = S.G, M = S.M; if (!G) return '';
+  const cols = buildHourColumns(G, M);
+  const subs = [...new Set(cols.filter(c => c.date).map(c => c.sub))];
+  const sample = c => { const out = []; for (let r = M.dataStart; r <= Math.min(G.rng.e.r, M.dataStart + 40) && out.length < 3; r++) { const t = cellText(G.filled(r, c)); if (t) out.push(t); } return out.join(', '); };
+  const profs = lsGet();
+  let h = `<div class="panel"><h2>엑셀 열 매핑 설정 <span class="muted small">엑셀 양식이 바뀌어도 열 위치를 지정·저장하여 프로그램 수정 없이 사용</span></h2>
+  ${S.mapNotes.length ? `<div class="alert ${S.mapNotes.some(n => n.lv === 'err') ? 'err' : 'info'}" style="margin:0 0 10px"><b>안내</b><div>${S.mapNotes.map(n => esc(n.t)).join('<br>')}</div></div>` : ''}
+  <h3>1. 시트 및 행 구조</h3><div class="mapgrid">
+   <label class="mf"><span>시트</span><select data-m="sheet">${S.wb.SheetNames.map(s => `<option ${s === M.sheet ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+   <label class="mf"><span>헤더 시작 행 (날짜/연월 머리글 포함)</span><input type="number" min="1" data-m="headerStart" value="${M.headerStart + 1}"></label>
+   <label class="mf"><span>헤더 끝 행 (하위 열 머리글 포함)</span><input type="number" min="1" data-m="headerEnd" value="${M.headerEnd + 1}"></label>
+   <label class="mf"><span>데이터 시작 행</span><input type="number" min="1" data-m="dataStart" value="${M.dataStart + 1}"></label>
+   <label class="mf"><span>데이터 끝 행 (0 = 자동: 마지막 값이 있는 행)</span><input type="number" min="0" data-m="dataEnd" value="${M.dataEnd > 0 ? M.dataEnd + 1 : 0}"></label>
+   <label class="mf"><span>합계/소계 행 판별 단어 (쉼표 구분, 해당 행은 데이터에서 제외 후 대조)</span><input type="text" data-m="totalKw" value="${esc(M.totalKw)}"></label>
+  </div>
+  <h3>2. 항목별 열 위치</h3><div class="mapgrid">
+  ${FIELDS.map(f => `<label class="mf"><span>${f.label}${f.req ? ' <b class="req">*</b>' : ''} ${M.fields[f.k] >= 0 ? `<span class="muted">예: ${esc(sample(M.fields[f.k]).slice(0, 40))}</span>` : ''}</span><select data-field="${f.k}">${colOptions(M.fields[f.k], true)}</select></label>`).join('')}
+  </div>
+  <p class="small"><b>빈칸을 위 행 값으로 채우기</b> (병합 셀은 항상 자동 연결됨):
+  ${ATTR.map(k => `<label><input type="checkbox" data-fill="${k}" ${M.fillDown[k] ? 'checked' : ''}> ${FIELDS.find(f => f.k === k).label}</label>`).join(' &nbsp;')}</p>
+  <h3>3. 날짜별 투입시간 영역</h3><div class="mapgrid">
+   <label class="mf"><span>투입시간 시작 열</span><select data-m="hourStart">${colOptions(M.hourStart)}</select></label>
+   <label class="mf"><span>투입시간 끝 열</span><select data-m="hourEnd">${colOptions(M.hourEnd)}</select></label>
+   <label class="mf"><span>범위 결정 방식 (매핑 저장 시)</span><select data-m="hourMode"><option value="auto" ${M.hourMode === 'auto' ? 'selected' : ''}>파일마다 날짜 머리글로 자동 탐지</option><option value="fixed" ${M.hourMode === 'fixed' ? 'selected' : ''}>지정한 열 위치 고정</option></select></label>
+   <label class="mf"><span>기준 연도 / 월 (머리글에 '일'만 있을 때 사용)</span><span class="row"><input type="number" data-m="baseYear" value="${M.baseYear}" style="width:90px"> 년 <input type="number" min="1" max="12" data-m="baseMonth" value="${M.baseMonth}" style="width:60px"> 월</span></label>
+  </div>
+  ${subs.filter(Boolean).length ? `<p><b>하위 열 사용 여부</b> <span class="muted small">(체크한 하위 열의 숫자를 합산하여 해당 날짜 투입시간으로 사용)</span><br>${subs.filter(Boolean).map(s => `<label style="margin-right:14px"><input type="checkbox" data-sub="${esc(s)}" ${M.subInclude[s] !== false ? 'checked' : ''}> ${esc(s)} <span class="muted small">(${cols.filter(c => c.sub === s && c.date).length}열)</span></label>`).join('')}</p>` : '<p class="muted small">하위 열 없음 (날짜당 1개 열)</p>'}
+  <p class="row"><button class="primary" data-act="applyMap">적용하여 분석</button><button data-act="redetect">자동 인식 다시 실행</button>
+   <span class="muted small">설정 변경은 [적용하여 분석]을 눌러야 반영됩니다. (적용 시 스케줄 조정 내역은 초기화됨)</span></p></div>`;
+  // 열 상세
+  const nums = {}; const dEnd = M.dataEnd > 0 ? M.dataEnd : lastDataRow(G);
+  for (const c of cols) { let n = 0, s = 0; for (let r = M.dataStart; r <= dEnd; r++) { const p = parseHour(G.raw(r, c.c)); if (p.s === 'num') { n++; s += q(p.v); } } nums[c.c] = {n, s}; }
+  h += `<div class="panel"><h2>투입시간 열 상세 <span class="muted small">인식 날짜를 직접 수정하거나 열을 제외할 수 있습니다 (총 ${cols.length}열, 사용 ${cols.filter(c => c.use).length}열)</span></h2>
+  <div class="scroll" style="max-height:340px"><table class="t small"><thead><tr><th>열</th><th>머리글</th><th>인식 날짜 (수정 가능)</th><th>요일</th><th>하위 열</th><th>사용</th><th class="n">숫자 셀</th><th class="n">합계(합계행 포함)</th></tr></thead><tbody>
+  ${cols.slice(0, 600).map(c => `<tr><td>${c.L}</td><td>${esc(c.header)}</td><td><input type="date" data-cdate="${c.L}" value="${c.date || ''}"> ${c.ov.date !== undefined ? `<button class="small" data-cdreset="${c.L}" title="자동 인식값으로">↺</button>` : ''}</td>
+   <td>${c.date ? WD[wdi(c.date)] : ''}${c.wdMismatch ? ' <span class="badge warn">불일치</span>' : ''}</td><td>${esc(c.sub)}</td>
+   <td><label><input type="checkbox" data-cuse="${c.L}" ${c.use ? 'checked' : ''} ${c.date ? '' : 'disabled'}> ${c.use ? '' : '<span class="muted">' + esc(c.why) + '</span>'}</label></td>
+   <td class="n">${nums[c.c].n}</td><td class="n">${fmtQ(nums[c.c].s)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  // 원본 미리보기
+  const fieldOf = {}; for (const f of FIELDS) if (M.fields[f.k] >= 0) fieldOf[M.fields[f.k]] = f.label;
+  const useSet = new Set(cols.filter(c => c.use).map(c => c.c));
+  const maxC = Math.min(G.rng.e.c, Math.max(M.hourStart + 16, ...Object.keys(fieldOf).map(Number)));
+  const maxR = Math.min(G.rng.e.r, M.dataStart + 12);
+  h += `<div class="panel"><h2>원본 미리보기 <span class="muted small">노란색=헤더, 파란색=항목 열, 초록색=사용하는 투입시간 열 (원본은 변경하지 않음)</span></h2><div class="scroll" style="max-height:360px"><table class="raw"><thead><tr><th></th>`;
+  for (let c = G.rng.s.c; c <= maxC; c++) h += `<th class="${fieldOf[c] ? 'mf' : useSet.has(c) ? 'mt' : ''}">${colL(c)}${fieldOf[c] ? `<br><span class="tag">${esc(fieldOf[c])}</span>` : ''}</th>`;
+  h += `</tr></thead><tbody>`;
+  for (let r = G.rng.s.r; r <= maxR; r++) {
+    h += `<tr><td class="rn">${r + 1}</td>`;
+    for (let c = G.rng.s.c; c <= maxC; c++) {
+      const mg = G.mergeOf(r, c); const isTop = !mg || (mg.s.r === r && mg.s.c === c);
+      const t = isTop ? cellText(G.raw(r, c)) : '';
+      const cls = r >= M.headerStart && r <= M.headerEnd ? 'mh' : r < M.dataStart ? 'mx' : fieldOf[c] ? 'mf' : useSet.has(c) ? 'mt' : '';
+      h += `<td class="${cls}" title="${addr(r, c)}${mg ? ' (병합 ' + addr(mg.s.r, mg.s.c) + ':' + addr(mg.e.r, mg.e.c) + ')' : ''}">${isTop ? esc(t) : '<span class="muted">⤷</span>'}</td>`;
+    }
+    h += `</tr>`;
+  }
+  h += `</tbody></table></div></div>`;
+  // 저장/불러오기
+  h += `<div class="panel"><h2>매핑 설정 저장 / 불러오기</h2>
+  <p class="small muted">열 매핑 설정만 이 브라우저에 저장됩니다 (엑셀 데이터는 저장하지 않음). 같은 양식의 파일을 열면 머리글을 비교하여 자동 적용합니다. 다른 PC로 옮길 때는 JSON 내보내기를 이용하세요.</p>
+  <div class="row"><input type="text" id="profName" placeholder="설정 이름 (예: 본부 WBS 양식)" value="${esc(S.profileApplied || '')}" style="width:240px"><button class="primary" data-act="saveProf">현재 매핑 저장</button>
+   <select id="profSel"><option value="">저장된 설정 선택…</option>${Object.keys(profs).map(n => `<option>${esc(n)}</option>`).join('')}</select>
+   <button data-act="loadProf">불러와 적용</button><button class="danger" data-act="delProf">삭제</button>
+   <button data-act="expProf">JSON 내보내기</button><button data-act="impProf">JSON 가져오기</button><input type="file" id="profFile" accept=".json" class="hidden"></div></div>`;
+  return h;
+}
+/* 매핑 프로필 */
+const LS_KEY = 'scheduleOverlapV2.mappingProfiles';
+function lsGet() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function lsSet(o) { try { localStorage.setItem(LS_KEY, JSON.stringify(o)); return true; } catch (e) { toast('브라우저 저장소를 사용할 수 없습니다. [JSON 내보내기]로 설정 파일을 보관하세요.', 'error'); return false; } }
+function serializeMapping(G, M) {
+  const f = {}; for (const x of FIELDS) { const c = M.fields[x.k]; f[x.k] = c >= 0 ? {col: colL(c), header: headerText(G, M, c)} : null; }
+  return {app: 'schedule-overlap-v2', version: 2, sheet: M.sheet, headerStart: M.headerStart + 1, headerEnd: M.headerEnd + 1, dataStart: M.dataStart + 1, dataEnd: M.dataEnd > 0 ? M.dataEnd + 1 : 0,
+    fields: f, hourMode: M.hourMode, hourStart: colL(M.hourStart), hourEnd: colL(M.hourEnd), baseYear: M.baseYear, baseMonth: M.baseMonth,
+    subInclude: M.subInclude, colOverrides: M.hourMode === 'fixed' ? M.colOverrides : {}, fillDown: M.fillDown, totalKw: M.totalKw, savedAt: nowStr()};
+}
+function applyProfile(P, G, M) {
+  const notes = [];
+  M.headerStart = Math.max(0, (P.headerStart || 1) - 1); M.headerEnd = Math.max(M.headerStart, (P.headerEnd || 1) - 1);
+  M.dataStart = Math.max(M.headerEnd + 1, (P.dataStart || 2) - 1); M.dataEnd = P.dataEnd > 0 ? P.dataEnd - 1 : 0;
+  for (const x of FIELDS) {
+    const s = P.fields && P.fields[x.k];
+    if (!s) { M.fields[x.k] = -1; continue; }
+    let c = colN(s.col);
+    const cur = headerText(G, M, c);
+    if (s.header && cur !== s.header) {
+      let found = -1; for (let cc = G.rng.s.c; cc <= G.rng.e.c; cc++) if (headerText(G, M, cc) === s.header) { found = cc; break; }
+      if (found >= 0) { notes.push({lv: 'info', t: `'${x.label}' 열 위치가 ${s.col} → ${colL(found)}(으)로 바뀌어 머리글 '${s.header}'로 찾았습니다.`}); c = found; }
+      else notes.push({lv: 'warn', t: `'${x.label}': 저장된 머리글 '${s.header}'을(를) 찾지 못해 ${s.col}열(현재 머리글 '${cur}')을 사용합니다. 확인하세요.`});
+    }
+    M.fields[x.k] = c;
+  }
+  M.hourMode = P.hourMode || 'auto';
+  if (M.hourMode === 'fixed') { M.hourStart = colN(P.hourStart); M.hourEnd = colN(P.hourEnd); M.colOverrides = P.colOverrides || {}; }
+  if (P.baseYear) M.baseYear = P.baseYear; if (P.baseMonth) M.baseMonth = P.baseMonth;
+  M.fillDown = Object.assign({}, M.fillDown, P.fillDown || {});
+  M.totalKw = P.totalKw || M.totalKw;
+  M.subInclude = defaultSubInclude(buildHourColumns(G, M), P.subInclude || {});
+  return {notes};
+}
+function findMatchingProfile(wb) {
+  const profs = lsGet(); let best = null;
+  for (const [name, P] of Object.entries(profs)) {
+    const sn = wb.SheetNames.includes(P.sheet) ? P.sheet : wb.SheetNames[0];
+    const G = makeGrid(wb, sn); if (!G) continue;
+    const M = {headerStart: (P.headerStart || 1) - 1, headerEnd: (P.headerEnd || 1) - 1};
+    let ok = true, n = 0;
+    for (const k of ['wbs', 'name']) { const s = P.fields && P.fields[k]; if (!s) { ok = false; break; } let hit = false; for (let c = G.rng.s.c; c <= G.rng.e.c; c++) if (headerText(G, M, c) === s.header) { hit = true; break; } if (!hit) { ok = false; break; } n++; }
+    if (ok && (!best || (P.savedAt || '') > (best.p.savedAt || ''))) best = {name, p: P};
+  }
+  return best;
+}
+
+/* ---------- ③ 대시보드 ---------- */
+function renderDash() {
+  const V = view(), I = S.idx;
+  const dset = V.dset; const lines = V.lines;
+  let tot = 0; const wbsT = new Map(), dateT = new Map(), empT = new Map();
+  for (const l of lines) { const hh = S.h[l.id] || {}; for (const d in hh) { if (!dset.has(d)) continue; const v = q(hh[d]); tot += v; wbsT.set(l.wbs, (wbsT.get(l.wbs) || 0) + v); dateT.set(d, (dateT.get(d) || 0) + v); empT.set(l.emp, (empT.get(l.emp) || 0) + v); } }
+  let o8 = 0, o12 = 0, multi = 0, o52 = 0; const weeks = [...new Set(V.dates.map(weekStart))];
+  const empOver = new Map();
+  for (const e of V.emps) {
+    const ed = I.empDay.get(e.key) || {}, edl = I.empDayLines.get(e.key) || {}, ew = I.empWeek.get(e.key) || {};
+    let a = 0, b = 0, c = 0;
+    for (const d of V.dates) { const v = ed[d] || 0; if (v > q(S.th.d12)) { o12++; b++; } if (v > q(S.th.d8)) { o8++; a++; } if ((edl[d] || 0) > 1) multi++; }
+    for (const w of weeks) if ((ew[w] || 0) > q(S.th.w52)) { o52++; c++; }
+    empOver.set(e.key, {a, b, c});
+  }
+  const kp = (k, v, cls, unit, sub) => `<div class="kpi ${cls || ''}"><div class="k">${k}</div><div class="v">${v}${unit ? `<small>${unit}</small>` : ''}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div>`;
+  let h = `<div class="panel"><h2>요약 <span class="muted small">${mdw(V.from)} ~ ${mdw(V.to)} · 필터 적용</span></h2><div class="kpis">
+   ${kp('총 투입시간', fmtQ(tot), '', '시간')}${kp('인원', V.emps.length, '', '명')}${kp('WBS', wbsT.size, '', '개')}${kp('기간', V.dates.length, '', '일')}
+   ${kp(`일 ${S.th.d8}h 초과`, o8, o8 ? 'warn' : 'ok', '건', '직원·일 기준')}${kp(`일 ${S.th.d12}h 초과`, o12, o12 ? 'err' : 'ok', '건', '직원·일 기준')}
+   ${kp(`주 ${S.th.w52}h 초과`, o52, o52 ? 'err' : 'ok', '건', '직원·주 기준')}${kp('복수 WBS 동시 투입', multi, '', '건', '직원·일 기준')}${kp('조정된 셀', changedCells().length, '', '셀')}</div></div>`;
+  // 날짜별 막대 (SVG)
+  const W = Math.max(600, V.dates.length * 22), H = 200, pl = 40, pb = 34, pt = 10;
+  const maxD = Math.max(q(8), ...V.dates.map(d => dateT.get(d) || 0));
+  const step = niceStep(uq(maxD));
+  const yMax = Math.ceil(uq(maxD) / step) * step;
+  const bw = (W - pl - 10) / Math.max(1, V.dates.length);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:${Math.min(W, 900)}px" role="img" aria-label="날짜별 총 투입시간">`;
+  for (let y = 0; y <= yMax + 1e-9; y += step) { const yy = pt + (H - pt - pb) * (1 - y / yMax); svg += `<line x1="${pl}" x2="${W - 10}" y1="${yy}" y2="${yy}" stroke="#e6e9ef"/><text x="${pl - 5}" y="${yy + 3}" text-anchor="end">${fmt(y)}</text>`; }
+  V.dates.forEach((d, i) => {
+    const v = uq(dateT.get(d) || 0); const bh = (H - pt - pb) * v / yMax; const x = pl + i * bw + bw * 0.15;
+    svg += `<rect x="${x}" y="${H - pb - bh}" width="${bw * 0.7}" height="${bh}" rx="2" fill="${isWE(d) ? 'var(--bar2)' : 'var(--bar)'}"><title>${mdw(d)}: ${fmt(v)}시간</title></rect>`;
+    if (V.dates.length <= 45 || wdi(d) === 1) svg += `<text x="${x + bw * 0.35}" y="${H - pb + 13}" text-anchor="middle" ${isWE(d) ? 'style="fill:#c44"' : ''}>${md(d)}</text>`;
+    if (V.dates.length <= 45) svg += `<text x="${x + bw * 0.35}" y="${H - pb + 25}" text-anchor="middle" ${isWE(d) ? 'style="fill:#c44"' : ''}>${WD[wdi(d)]}</text>`;
+  });
+  svg += `</svg>`;
+  h += `<div class="panel"><h2>날짜별 총 투입시간</h2><div style="overflow-x:auto">${svg}</div><div class="legend"><span><i style="background:var(--bar)"></i>평일</span><span><i style="background:var(--bar2)"></i>주말</span></div></div>`;
+  // 직원별 / WBS별
+  const bars = (arr, maxv, hot) => `<div class="bars">${arr.map(x => `<div class="b"><div class="nm" title="${esc(x.t)}">${esc(x.n)}</div><div class="tr"><div class="fl ${hot && hot(x) ? 'hot' : ''}" style="width:${maxv ? (x.v / maxv * 100).toFixed(1) : 0}%"></div></div><div class="vv">${fmtQ(x.v)}</div></div>`).join('')}</div>`;
+  const empArr = V.emps.map(e => ({n: e.name + (e.dept ? ' · ' + e.dept : ''), t: e.name, v: empT.get(e.key) || 0, k: e.key})).sort((a, b) => b.v - a.v);
+  const wbsArr = [...wbsT].map(([w, v]) => { const i = S.wbsInfo.get(w) || {}; return {n: w + (i.client ? ' · ' + i.client : ''), t: `${w} ${i.client || ''} ${i.task || ''}`, v}; }).sort((a, b) => b.v - a.v);
+  const mx1 = Math.max(0, ...empArr.map(x => x.v)), mx2 = Math.max(0, ...wbsArr.map(x => x.v));
+  h += `<div class="grid2"><div class="panel"><h2>직원별 총 투입시간 <span class="muted small">빨간 막대 = 주 ${S.th.w52}h 초과 주가 있는 직원</span></h2>${bars(empArr, mx1, x => (empOver.get(x.k) || {}).c > 0)}</div>
+   <div class="panel"><h2>WBS별 총 투입시간</h2>${bars(wbsArr, mx2)}</div></div>`;
+  // 주간 히트맵
+  h += `<div class="panel"><h2>주간 투입시간 (직원 × 주) <span class="muted small">주 = 월~일, 해당 주 전체 합계</span></h2><div class="scroll"><table class="t heat"><thead><tr><th>성명</th><th>부서</th>${weeks.map(w => `<th class="n">${md(w)}~${md(addDays(w, 6))}</th>`).join('')}<th class="n">최대</th></tr></thead><tbody>
+  ${V.emps.map(e => { const ew = I.empWeek.get(e.key) || {}; let mx = 0; const cells = weeks.map(w => { const v = ew[w] || 0; mx = Math.max(mx, v); const r = Math.min(1, uq(v) / (S.th.w52 * 1.2)); const over = v > q(S.th.w52); return `<td class="h" style="background:${over ? 'var(--o12)' : `rgba(74,120,214,${(r * 0.55).toFixed(2)})`};${over ? 'color:var(--o12t);font-weight:700' : ''}">${v ? fmtQ(v) : ''}</td>`; }).join('');
+     return `<tr><td>${esc(e.name)}</td><td>${esc(e.dept)}</td>${cells}<td class="n ${mx > q(S.th.w52) ? 'err-t' : ''}">${fmtQ(mx)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  // 중복 현황
+  h += `<div class="panel"><h2>투입시간 중복·초과 현황 (직원별)</h2><div class="scroll" style="max-height:360px"><table class="t"><thead><tr><th>성명</th><th>부서</th><th>직급</th><th class="n">기간 합계</th><th class="n">복수 WBS 투입일</th><th class="n">${S.th.d8}h 초과일</th><th class="n">${S.th.d12}h 초과일</th><th class="n">${S.th.w52}h 초과 주</th></tr></thead><tbody>
+  ${V.emps.map(e => { const o = empOver.get(e.key); const edl = I.empDayLines.get(e.key) || {}; const m = V.dates.filter(d => (edl[d] || 0) > 1).length;
+    return `<tr><td>${esc(e.name)}</td><td>${esc(e.dept)}</td><td>${esc(e.grade)}</td><td class="n">${fmtQ(empT.get(e.key) || 0)}</td><td class="n">${m}</td><td class="n">${o.a ? `<span class="badge o8">${o.a}</span>` : 0}</td><td class="n">${o.b ? `<span class="badge o12">${o.b}</span>` : 0}</td><td class="n">${o.c ? `<span class="badge err">${o.c}</span>` : 0}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  return h;
+}
+function niceStep(mx) { const raw = mx / 5; const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); for (const m of [1, 2, 2.5, 5, 10]) if (raw <= m * p) return m * p; return 10 * p; }
+
+/* ---------- ④ 스케줄 현황 ---------- */
+function colDefs(dates) {
+  const out = []; let wk = [];
+  for (const d of dates) { out.push({t: 'd', d}); wk.push(d); if (S.ui.weekCols && wdi(d) === 0) { out.push({t: 'w', ds: wk}); wk = []; } }
+  if (S.ui.weekCols && wk.length) out.push({t: 'w', ds: wk});
+  return out;
+}
+function renderSchedule() {
+  const V = view(), I = S.idx, mode = S.ui.mode;
+  const C = colDefs(V.dates);
+  const changed = new Set(changedCells().map(c => c.lineId + '|' + c.date));
+  const left = mode === 'emp' ? [['성명', 90], ['부서', 90], ['직급', 60]] : mode === 'detail' ? [['성명 / WBS', 170], ['업무명 / 부서', 150]] : [['WBS / 성명', 160], ['업무명 / 부서', 150]];
+  let off = 0; const lpos = left.map(([, w]) => { const p = off; off += w; return p; });
+  const stc = (i, extra) => `class="st ${extra || ''}" style="left:${lpos[i]}px;min-width:${left[i][1]}px;max-width:${left[i][1]}px;overflow:hidden;text-overflow:ellipsis"`;
+  const totLeft = off;
+  let h = `<div class="panel" style="padding:10px 12px"><div class="row" style="justify-content:space-between;margin-bottom:8px">
+  <div class="legend"><span><i style="background:var(--o8)"></i>일 ${S.th.d8}h 초과</span><span><i style="background:var(--o12)"></i>일 ${S.th.d12}h 초과</span><span><i style="background:var(--wk)"></i>주말</span><span><i style="box-shadow:inset 0 0 0 2px var(--chg);background:#fff"></i>조정된 셀</span><span><i style="background:var(--o12)"></i>주계 ${S.th.w52}h 초과</span></div>
+  <div class="small muted">${mode === 'emp' ? '셀을 클릭하면 해당 일의 WBS별 시간을 수정/이동할 수 있습니다.' : '시간 셀을 클릭하여 직접 수정 (Enter 저장 · Esc 취소 · Tab 다음 칸). 직원 합계 행의 셀을 클릭하면 일자별 편집 창이 열립니다.'}</div></div>
+  <div class="sgwrap"><table class="sg"><thead><tr>${left.map((x, i) => `<th ${stc(i)}>${x[0]}</th>`).join('')}<th class="st" style="left:${totLeft}px;min-width:60px">합계</th>`;
+  for (const c of C) h += c.t === 'd' ? `<th class="${isWE(c.d) ? 'we' : ''}">${md(c.d)}<span class="wd">${WD[wdi(c.d)]}</span></th>` : `<th style="min-width:52px">주계<span class="wd">${md(weekStart(c.ds[0]))}~</span></th>`;
+  h += `</tr></thead><tbody>`;
+  const cellDay = (vQ, d, attrs, cls) => `<td class="c ${isWE(d) ? 'we' : ''} ${cls || ''}" ${attrs || ''}>${vQ == null ? '' : fmtQ(vQ)}</td>`;
+  const empRow = (e, grp) => {
+    const ed = I.empDay.get(e.key) || {}, ew = I.empWeek.get(e.key) || {};
+    let s = 0; for (const d of V.dates) s += ed[d] || 0;
+    let r = `<tr class="${grp ? 'grp' : ''}">`;
+    if (mode === 'emp') r += `<td ${stc(0)} title="${esc(e.name)}">${esc(e.name)}</td><td ${stc(1)}>${esc(e.dept)}</td><td ${stc(2)}>${esc(e.grade)}</td>`;
+    else r += `<td ${stc(0)} title="${esc(e.name)}">${esc(e.name)} <span class="muted small" style="font-weight:400">${esc(e.grade)}</span></td><td ${stc(1)}><span class="small" style="font-weight:400">${esc(e.dept)}</span></td>`;
+    r += `<td class="st tot" style="left:${totLeft}px">${fmtQ(s)}</td>`;
+    for (const c of C) {
+      if (c.t === 'd') { const v = ed[c.d]; r += cellDay(v == null ? null : v, c.d, `data-emp="${esc(e.key)}" data-date="${c.d}"`, 'clk ' + (v != null ? lvl(v) : '')); }
+      else { const w = weekStart(c.ds[0]); const v = ew[w] || 0; r += `<td class="wkc ${v > q(S.th.w52) ? 'o52' : ''}" title="${md(w)}~${md(addDays(w, 6))} 주간 합계 (전체 WBS)">${v ? fmtQ(v) : ''}</td>`; }
+    }
+    return r + '</tr>';
+  };
+  const lineRow = (l, labelA, labelB) => {
+    const hh = S.h[l.id] || {}; let s = 0; for (const d of V.dates) if (d in hh) s += q(hh[d]);
+    let r = `<tr class="sub"><td ${stc(0, 'l1')} title="${esc(labelA)}">${esc(labelA)}${l.added ? ' <span class="badge warn">추가</span>' : ''}</td><td ${stc(1)} title="${esc(labelB)}"><span class="small">${esc(labelB)}</span></td><td class="st tot" style="left:${totLeft}px;font-weight:500">${fmtQ(s)}</td>`;
+    for (const c of C) {
+      if (c.t === 'd') { const v = c.d in hh ? hh[c.d] : null; r += `<td class="c ed ${isWE(c.d) ? 'we' : ''} ${v === 0 ? 'z' : ''} ${changed.has(l.id + '|' + c.d) ? 'chg' : ''}" data-line="${l.id}" data-date="${c.d}" ${changed.has(l.id + '|' + c.d) ? `title="원본: ${(S.h0[l.id] || {})[c.d] ?? '(빈칸)'}"` : ''}>${v == null ? '' : fmt(v)}</td>`; }
+      else { let w = 0; for (const d of c.ds) if (d in hh) w += q(hh[d]); r += `<td class="wkc" style="font-weight:400">${w ? fmtQ(w) : ''}</td>`; }
+    }
+    return r + '</tr>';
+  };
+  let rows = 0;
+  if (mode === 'emp') { for (const e of V.emps) { h += empRow(e, false); rows++; } }
+  else if (mode === 'detail') {
+    for (const e of V.emps) {
+      h += empRow(e, true); rows++;
+      for (const l of V.lines.filter(x => x.emp === e.key)) { h += lineRow(l, l.wbs + (l.client ? ' · ' + l.client : ''), l.task || l.eng || ''); rows++; }
+    }
+  } else {
+    const ws = [...new Set(V.lines.map(l => l.wbs))];
+    const wt = w => { let s = 0; for (const l of V.lines) if (l.wbs === w) { const hh = S.h[l.id] || {}; for (const d of V.dates) if (d in hh) s += q(hh[d]); } return s; };
+    if (S.ui.sort === 'total' || S.ui.sort === 'over') ws.sort((a, b) => wt(b) - wt(a)); else ws.sort((a, b) => a.localeCompare(b, 'ko'));
+    for (const w of ws) {
+      const info = S.wbsInfo.get(w) || {}; const ls = V.lines.filter(l => l.wbs === w);
+      const dt = {}; for (const l of ls) { const hh = S.h[l.id] || {}; for (const d in hh) dt[d] = (dt[d] || 0) + q(hh[d]); }
+      let s = 0; for (const d of V.dates) s += dt[d] || 0;
+      h += `<tr class="grp"><td ${stc(0)} title="${esc(w)}">${esc(w)}</td><td ${stc(1)} title="${esc(info.client + ' ' + info.task)}"><span class="small">${esc(info.client || '')} ${esc(info.task || '')}</span></td><td class="st tot" style="left:${totLeft}px">${fmtQ(s)}</td>`;
+      for (const c of C) { if (c.t === 'd') h += cellDay(dt[c.d] == null ? null : dt[c.d], c.d, '', ''); else { let x = 0; for (const d of c.ds) x += dt[d] || 0; h += `<td class="wkc">${x ? fmtQ(x) : ''}</td>`; } }
+      h += '</tr>'; rows++;
+      for (const l of ls) { h += lineRow(l, l.name + ' (' + (l.grade || '') + ')', l.dept); rows++; }
+    }
+  }
+  // footer
+  const ft = {}; for (const l of V.lines) { const hh = S.h[l.id] || {}; for (const d in hh) ft[d] = (ft[d] || 0) + q(hh[d]); }
+  let fs = 0; for (const d of V.dates) fs += ft[d] || 0;
+  h += `</tbody><tfoot><tr>${left.map((x, i) => `<td ${stc(i)}>${i === 0 ? '일 합계' : ''}</td>`).join('')}<td class="st tot" style="left:${totLeft}px">${fmtQ(fs)}</td>`;
+  for (const c of C) { if (c.t === 'd') h += `<td class="c">${ft[c.d] ? fmtQ(ft[c.d]) : ''}</td>`; else { let x = 0; for (const d of c.ds) x += ft[d] || 0; h += `<td class="wkc">${x ? fmtQ(x) : ''}</td>`; } }
+  h += `</tr></tfoot></table>${rows ? '' : '<p class="muted" style="padding:16px">조건에 맞는 데이터가 없습니다.</p>'}</div>
+  <p class="small muted" style="margin:6px 0 0">※ 직원 합계 행의 일/주 합계는 WBS 필터와 관계없이 해당 직원의 전체 WBS 기준입니다. WBS 필터 시 '일 합계' 행은 표시 중인 라인만 합산합니다.</p></div>`;
+  return h;
+}
+function startEdit(td) {
+  if (td.querySelector('input')) return;
+  const id = +td.dataset.line, d = td.dataset.date;
+  const v = getH(id, d);
+  td.innerHTML = `<input type="text" inputmode="decimal" value="${v == null ? '' : v}">`;
+  const inp = td.querySelector('input'); inp.focus(); inp.select();
+  let done = false;
+  const commit = (move) => {
+    if (done) return; done = true;
+    const p = parseHour({t: 's', v: inp.value});
+    if (p.s === 'fail') { toast(`'${inp.value}'은(는) 숫자가 아닙니다.`, 'error'); refresh(); return; }
+    const after = p.s === 'num' ? p.v : null;
+    if (after != null && (after < 0 || after > 24)) { toast('0~24 사이 값을 입력하세요.', 'error'); refresh(); return; }
+    const l = lineById(id);
+    if (after !== v) applyOp({type: '직접 수정', desc: `${lineLabel(l)} ${mdw(d)}: ${v ?? '빈칸'} → ${after ?? '빈칸'}`, changes: [{lineId: id, date: d, after}]});
+    else refresh();
+    if (move) { const next = $(`td.ed[data-line="${id}"][data-date="${addDays(d, 1)}"]`); if (next) startEdit(next); }
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commit(false); } else if (e.key === 'Escape') { done = true; refresh(); } else if (e.key === 'Tab') { e.preventDefault(); commit(true); } };
+  inp.onblur = () => commit(false);
+}
+
+/* ---------- 일자 편집 창 ---------- */
+function openDayEditor(empKey, d) {
+  const e = S.emps.get(empKey); if (!e) return;
+  const lines = S.lines.filter(l => l.emp === empKey);
+  const wk = weekStart(d);
+  const allW = [...S.wbsInfo.keys()].filter(w => !lines.some(l => l.wbs === w));
+  const body = `<p><b>${esc(e.name)}</b> <span class="muted">${esc(e.dept)} · ${esc(e.grade)}</span> — <b>${mdw(d)}</b> ${d}</p>
+  <table class="t"><thead><tr><th>WBS</th><th>고객사 / 업무명</th><th class="n">원본</th><th class="n">현재</th><th class="n" style="width:110px">변경</th></tr></thead><tbody>
+  ${lines.map(l => { const v = getH(l.id, d), o = (S.h0[l.id] || {})[d]; return `<tr><td>${esc(l.wbs)}${l.added ? ' <span class="badge warn">추가</span>' : ''}</td><td class="small">${esc(l.client)} / ${esc(l.task)}</td><td class="n muted">${o == null ? '' : fmt(o)}</td><td class="n">${v == null ? '' : fmt(v)}</td>
+   <td><input type="text" inputmode="decimal" data-dl="${l.id}" value="${v == null ? '' : v}" style="width:100%;text-align:right"></td></tr>`; }).join('')}
+  ${allW.length ? `<tr><td colspan="4"><select id="deNewW"><option value="">+ 다른 WBS에 시간 추가…</option>${allW.map(w => `<option value="${esc(w)}">${esc(w)} ${esc((S.wbsInfo.get(w) || {}).task || '')}</option>`).join('')}</select></td><td><input type="text" id="deNewV" inputmode="decimal" style="width:100%;text-align:right"></td></tr>` : ''}
+  </tbody><tfoot><tr><td colspan="3"><b>일 합계</b> / 주간 합계 (${md(wk)}~${md(addDays(wk, 6))})</td><td class="n" id="deSum"></td><td class="n" id="deWeek"></td></tr></tfoot></table>
+  <p><input type="text" id="deMemo" placeholder="변경 사유 메모 (선택)" style="width:100%"></p>
+  <p class="small muted">시간 이동(다른 날짜/WBS로 옮기기)은 <a href="#" id="deMove">스케줄 조정 → 시간 이동</a>에서 할 수 있습니다.</p>`;
+  openModal(`일자별 투입시간 편집`, body, [{t: '취소'}, {t: '변경 적용', primary: true, fn: () => {
+    const changes = [], addLines = [];
+    let bad = false;
+    $$('#modalRoot input[data-dl]').forEach(inp => { const p = parseHour({t: 's', v: inp.value}); if (p.s === 'fail') bad = true; changes.push({lineId: +inp.dataset.dl, date: d, after: p.s === 'num' ? p.v : null}); });
+    const nw = $('#deNewW') && $('#deNewW').value, nv = $('#deNewV') && $('#deNewV').value;
+    if (nw && nv) { const p = parseHour({t: 's', v: nv}); if (p.s !== 'num') bad = true; else { const nl = newLineFor(empKey, nw); addLines.push(nl); changes.push({lineId: nl.id, date: d, after: p.v}); } }
+    if (bad) { toast('숫자가 아닌 값이 있습니다.', 'error'); return false; }
+    applyOp({type: addLines.length ? 'WBS 추가/수정' : '일자 수정', desc: `${e.name} ${mdw(d)} WBS별 시간 수정`, memo: $('#deMemo').value, changes, addLines});
+  }}]);
+  const upd = () => {
+    let s = 0; $$('#modalRoot input[data-dl]').forEach(i => { const p = parseHour({t: 's', v: i.value}); if (p.s === 'num') s += q(p.v); });
+    const nv = $('#deNewV'); if (nv && $('#deNewW').value) { const p = parseHour({t: 's', v: nv.value}); if (p.s === 'num') s += q(p.v); }
+    const ew = (S.idx.empWeek.get(empKey) || {})[wk] || 0, cur = (S.idx.empDay.get(empKey) || {})[d] || 0;
+    const wv = ew - cur + s;
+    $('#deSum').innerHTML = `<span class="${s > q(S.th.d12) ? 'err-t' : s > q(S.th.d8) ? 'warn-t' : ''}">${fmtQ(s)}</span>`;
+    $('#deWeek').innerHTML = `<span class="${wv > q(S.th.w52) ? 'err-t' : ''}">${fmtQ(wv)}</span>`;
+  };
+  $$('#modalRoot input').forEach(i => i.addEventListener('input', upd)); if ($('#deNewW')) $('#deNewW').onchange = upd; upd();
+  $('#deMove').onclick = ev => { ev.preventDefault(); closeModal(); S.moveInit = {emp: empKey, date: d}; switchTab('adjust'); };
+}
+function openModal(title, body, buttons) {
+  const root = $('#modalRoot');
+  root.innerHTML = `<div class="modal-bg"><div class="modal"><header><span>${esc(title)}</span><button data-x>✕</button></header><div class="body">${body}</div><footer>${buttons.map((b, i) => `<button data-b="${i}" class="${b.primary ? 'primary' : ''}">${esc(b.t)}</button>`).join('')}</footer></div></div>`;
+  root.querySelector('[data-x]').onclick = closeModal;
+  root.querySelector('.modal-bg').onmousedown = e => { if (e.target.classList.contains('modal-bg')) closeModal(); };
+  root.querySelectorAll('[data-b]').forEach(el => el.onclick = () => { const b = buttons[+el.dataset.b]; if (b.fn && b.fn() === false) return; closeModal(); });
+  const first = root.querySelector('.body input'); if (first) first.focus();
+}
+function closeModal() { $('#modalRoot').innerHTML = ''; }
+
+/* ---------- ⑤ 중복 투입 확인 ---------- */
+function overlapData(V) {
+  const I = S.idx; const days = [], weeks = [];
+  const wks = [...new Set(V.dates.map(weekStart))];
+  for (const e of V.emps) {
+    const ed = I.empDay.get(e.key) || {}, ew = I.empWeek.get(e.key) || {};
+    const lines = S.lines.filter(l => l.emp === e.key);
+    for (const d of V.dates) {
+      const v = ed[d] || 0;
+      const parts = lines.map(l => ({l, v: q(getH(l.id, d) || 0)})).filter(x => x.v > 0);
+      if (v > q(S.th.d8) || parts.length > 1) days.push({e, d, v, parts, lv: lvl(v)});
+    }
+    for (const w of wks) { const v = ew[w] || 0; if (v > q(S.th.w52)) { const per = []; for (let i = 0; i < 7; i++) { const d = addDays(w, i); per.push({d, v: ed[d] || 0}); } weeks.push({e, w, v, per}); } }
+  }
+  return {days, weeks};
+}
+function renderOverlap() {
+  const V = view(); const O = overlapData(V);
+  const over = O.days.filter(x => x.lv); const o12 = over.filter(x => x.lv === 'o12');
+  const multi = O.days.filter(x => x.parts.length > 1);
+  let h = `<div class="panel"><h2>기준 설정</h2><div class="row">
+   <label>일 경고 기준 <input type="number" step="0.5" data-th="d8" value="${S.th.d8}"> 시간 초과</label>
+   <label>일 강조 기준 <input type="number" step="0.5" data-th="d12" value="${S.th.d12}"> 시간 초과</label>
+   <label>주간 기준 <input type="number" step="1" data-th="w52" value="${S.th.w52}"> 시간 초과 (월~일)</label></div>
+   <div class="kpis" style="margin-top:12px">
+   <div class="kpi ${over.length ? 'warn' : 'ok'}"><div class="k">일 ${S.th.d8}h 초과 (직원·일)</div><div class="v">${over.length}<small>건</small></div></div>
+   <div class="kpi ${o12.length ? 'err' : 'ok'}"><div class="k">일 ${S.th.d12}h 초과 (직원·일)</div><div class="v">${o12.length}<small>건</small></div></div>
+   <div class="kpi ${O.weeks.length ? 'err' : 'ok'}"><div class="k">주 ${S.th.w52}h 초과 (직원·주)</div><div class="v">${O.weeks.length}<small>건</small></div></div>
+   <div class="kpi"><div class="k">동일 날짜 복수 WBS 투입</div><div class="v">${multi.length}<small>건</small></div></div></div></div>`;
+  h += `<div class="panel"><h2>일별 중복·초과 투입 <span class="muted small">동일 직원의 동일 날짜 투입시간 합산 (전체 WBS)</span>
+   <label class="small" style="margin-left:auto;font-weight:400"><input type="checkbox" id="ovOnly" ${S.ui.ovOnly !== false ? 'checked' : ''}> 초과 건만 보기</label></h2>
+   <div class="scroll"><table class="t"><thead><tr><th>상태</th><th>성명</th><th>부서</th><th>날짜</th><th class="n">일 합계</th><th class="n">초과</th><th>WBS별 투입 내역</th><th></th></tr></thead><tbody>`;
+  const rowsD = (S.ui.ovOnly !== false ? over : O.days).slice().sort((a, b) => b.v - a.v || a.d.localeCompare(b.d));
+  for (const x of rowsD.slice(0, 1000)) {
+    h += `<tr><td>${x.lv === 'o12' ? `<span class="badge o12">${S.th.d12}h 초과</span>` : x.lv === 'o8' ? `<span class="badge o8">${S.th.d8}h 초과</span>` : '<span class="badge">복수 WBS</span>'}</td>
+    <td>${esc(x.e.name)}</td><td>${esc(x.e.dept)}</td><td>${mdw(x.d)}</td><td class="n"><b>${fmtQ(x.v)}</b></td><td class="n">${x.v > q(S.th.d8) ? fmtQ(x.v - q(S.th.d8)) : ''}</td>
+    <td class="small">${x.parts.map(p => `${esc(p.l.wbs)} <b>${fmtQ(p.v)}</b>`).join(' + ')}</td><td><button class="small" data-day="${esc(x.e.key)}|${x.d}">조정</button></td></tr>`;
+  }
+  if (!rowsD.length) h += `<tr><td colspan="8" class="muted">해당 건이 없습니다.</td></tr>`;
+  h += `</tbody></table></div>${rowsD.length > 1000 ? '<p class="small muted">상위 1,000건만 표시</p>' : ''}</div>`;
+  h += `<div class="panel"><h2>주간 ${S.th.w52}시간 초과 <span class="muted small">월~일 기준, 필터 기간과 겹치는 주의 전체 합계</span></h2><div class="scroll"><table class="t"><thead><tr><th>성명</th><th>부서</th><th>주간</th><th class="n">주간 합계</th><th class="n">초과</th>${['월', '화', '수', '목', '금', '토', '일'].map(x => `<th class="n">${x}</th>`).join('')}</tr></thead><tbody>
+  ${O.weeks.sort((a, b) => b.v - a.v).map(x => `<tr><td>${esc(x.e.name)}</td><td>${esc(x.e.dept)}</td><td>${md(x.w)} ~ ${md(addDays(x.w, 6))}</td><td class="n err-t">${fmtQ(x.v)}</td><td class="n">${fmtQ(x.v - q(S.th.w52))}</td>${x.per.map(p => `<td class="n ${lvl(p.v) === 'o12' ? 'err-t' : lvl(p.v) === 'o8' ? 'warn-t' : ''}">${p.v ? fmtQ(p.v) : ''}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="12" class="muted">해당 건이 없습니다.</td></tr>`}
+  </tbody></table></div></div>`;
+  return h;
+}
+
+/* ---------- ⑥ 스케줄 조정 ---------- */
+function renderAdjust() {
+  const emps = [...S.emps.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const init = S.moveInit || {}; S.moveInit = null;
+  const e0 = init.emp || (S.ui.emp || (emps[0] && emps[0].key));
+  let h = `<div class="grid2"><div class="panel"><h2>시간 이동 / WBS 간 조정</h2>
+  <p class="small muted">같은 직원의 투입시간을 다른 날짜 또는 다른 WBS로 옮깁니다. (출발 셀에서 빼고 도착 셀에 더함)</p>
+  <div class="mapgrid" style="grid-template-columns:1fr 1fr">
+   <label class="mf" style="grid-column:1/3"><span>직원</span><select id="mvEmp">${emps.map(e => `<option value="${esc(e.key)}" ${e.key === e0 ? 'selected' : ''}>${esc(e.name)} (${esc(e.dept)} ${esc(e.grade)})</option>`).join('')}</select></label>
+   <label class="mf"><span>출발 WBS</span><select id="mvFromL"></select></label>
+   <label class="mf"><span>출발 날짜</span><input type="date" id="mvFromD" value="${init.date || S.ui.from || S.dates[0]}" min="${S.dates[0]}" max="${S.dates[S.dates.length - 1]}"></label>
+   <label class="mf"><span>이동할 시간</span><span class="row"><input type="number" id="mvHours" step="0.25" min="0"> <button class="small" id="mvAll">전체</button><button class="small" id="mvExcess">초과분</button></span></label>
+   <label class="mf"><span>도착 날짜</span><input type="date" id="mvToD" value="${init.date || S.ui.from || S.dates[0]}"></label>
+   <label class="mf" style="grid-column:1/3"><span>도착 WBS (다른 WBS 선택 시 해당 WBS로 이관 / 미투입 WBS는 라인 추가)</span><select id="mvToL"></select></label>
+   <label class="mf" style="grid-column:1/3"><span>메모</span><input type="text" id="mvMemo" placeholder="조정 사유 (선택)"></label>
+  </div>
+  <div id="mvPrev" style="margin:10px 0"></div>
+  <button class="primary" id="mvGo">이동 실행</button></div>`;
+  // 자동 제안
+  h += `<div class="panel"><h2>자동 조정안 (일 ${S.th.d8}h 초과분 분산)</h2>
+  <p class="small muted">필터 조건의 직원·기간에서 일 ${S.th.d8}시간 초과분을, 같은 WBS로 여유가 있는 가까운 평일(같은 주 우선, 주 ${S.th.w52}h 이내)로 옮기는 안을 만듭니다. 검토 후 선택 적용하세요.</p>
+  <button id="sugGo">조정안 생성</button> <button class="primary" id="sugApply" ${S.sug && S.sug.length ? '' : 'disabled'}>선택 항목 적용</button>
+  <div id="sugList" style="margin-top:10px">${renderSuggest()}</div></div></div>`;
+  h += `<div class="panel"><h2>최근 조정 내역</h2>${renderLogTable(S.log.slice(-8).reverse())}<p><button data-go="history">전체 내역·변경 비교 보기</button></p></div>`;
+  return h;
+}
+function fillMoveSelects() {
+  const ek = $('#mvEmp').value; const lines = S.lines.filter(l => l.emp === ek);
+  const prevFrom = $('#mvFromL').value, prevTo = $('#mvToL').value;
+  $('#mvFromL').innerHTML = lines.map(l => `<option value="${l.id}">${esc(l.wbs)} ${esc(l.task || '')} (${l.srcRow}행)</option>`).join('');
+  const others = [...S.wbsInfo.keys()].filter(w => !lines.some(l => l.wbs === w));
+  $('#mvToL').innerHTML = lines.map(l => `<option value="${l.id}">${esc(l.wbs)} ${esc(l.task || '')} (${l.srcRow}행)</option>`).join('') + (others.length ? `<optgroup label="미투입 WBS (라인 추가)">${others.map(w => `<option value="new:${esc(w)}">${esc(w)} ${esc((S.wbsInfo.get(w) || {}).task || '')}</option>`).join('')}</optgroup>` : '');
+  if ([...$('#mvFromL').options].some(o => o.value === prevFrom)) $('#mvFromL').value = prevFrom;
+  if ([...$('#mvToL').options].some(o => o.value === prevTo)) $('#mvToL').value = prevTo;
+  else if (S.moveFromLine) { $('#mvFromL').value = S.moveFromLine; }
+}
+function updateMovePreview() {
+  if (!$('#mvEmp')) return;
+  if (!$('#mvFromL').options.length) fillMoveSelects();
+  const ek = $('#mvEmp').value, fl = +$('#mvFromL').value, fd = $('#mvFromD').value, td = $('#mvToD').value, tl = $('#mvToL').value;
+  const hrs = parseFloat($('#mvHours').value);
+  const ed = S.idx.empDay.get(ek) || {};
+  const cur = getH(fl, fd);
+  const P = $('#mvPrev');
+  if (!fd || !td) { P.innerHTML = ''; return; }
+  const toLine = tl.startsWith('new:') ? null : +tl;
+  const toCur = toLine ? getH(toLine, td) : null;
+  const same = toLine === fl && fd === td;
+  const valid = isFinite(hrs) && hrs > 0 && cur != null && q(hrs) <= q(cur) && !same;
+  const dayF = ed[fd] || 0, dayT = ed[td] || 0, h = q(isFinite(hrs) ? hrs : 0);
+  const afterF = fd === td ? dayF : dayF - h, afterT = fd === td ? dayT : dayT + h;
+  const wF = weekStart(fd), wT = weekStart(td), ew = S.idx.empWeek.get(ek) || {};
+  const wkF = wF === wT ? ew[wF] || 0 : (ew[wF] || 0) - h, wkT = wF === wT ? ew[wT] || 0 : (ew[wT] || 0) + h;
+  const cls = v => v > q(S.th.d12) ? 'err-t' : v > q(S.th.d8) ? 'warn-t' : '';
+  P.innerHTML = `<table class="t small"><thead><tr><th></th><th class="n">셀 (전→후)</th><th class="n">일 합계 (전→후)</th><th class="n">주간 합계 (전→후)</th></tr></thead><tbody>
+   <tr><td>출발 ${mdw(fd)}</td><td class="n">${cur == null ? '빈칸' : fmt(cur)} → ${cur == null ? '-' : fmt(Math.max(0, uq(q(cur) - h)))}</td><td class="n"><span class="${cls(dayF)}">${fmtQ(dayF)}</span> → <span class="${cls(afterF)}">${fmtQ(afterF)}</span></td><td class="n">${fmtQ(ew[wF] || 0)} → <span class="${wkF > q(S.th.w52) ? 'err-t' : ''}">${fmtQ(wkF)}</span></td></tr>
+   <tr><td>도착 ${mdw(td)}</td><td class="n">${toCur == null ? '빈칸' : fmt(toCur)} → ${fmt(uq(q(toCur || 0) + h))}</td><td class="n"><span class="${cls(dayT)}">${fmtQ(dayT)}</span> → <span class="${cls(afterT)}">${fmtQ(afterT)}</span></td><td class="n">${fmtQ(ew[wT] || 0)} → <span class="${wkT > q(S.th.w52) ? 'err-t' : ''}">${fmtQ(wkT)}</span></td></tr></tbody></table>
+   ${cur == null ? '<p class="warn-t small">출발 셀에 시간이 없습니다.</p>' : ''}${isFinite(hrs) && cur != null && q(hrs) > q(cur) ? '<p class="err-t small">이동 시간이 출발 셀 시간보다 큽니다.</p>' : ''}${same ? '<p class="warn-t small">출발과 도착이 같습니다.</p>' : ''}`;
+  $('#mvGo').disabled = !valid;
+}
+function doMove() {
+  const ek = $('#mvEmp').value, fl = +$('#mvFromL').value, fd = $('#mvFromD').value, td = $('#mvToD').value, tl = $('#mvToL').value;
+  const hrs = parseFloat($('#mvHours').value);
+  return moveHours(ek, fl, fd, tl, td, hrs, $('#mvMemo').value);
+}
+function moveHours(ek, fl, fd, tl, td, hrs, memo) {
+  const cur = getH(fl, fd);
+  if (!(hrs > 0) || cur == null || q(hrs) > q(cur)) { toast('이동할 시간을 확인하세요.', 'error'); return false; }
+  const addLines = []; let toLine;
+  if (String(tl).startsWith('new:')) { const nl = newLineFor(ek, String(tl).slice(4)); addLines.push(nl); toLine = nl.id; } else toLine = +tl;
+  if (toLine === fl && fd === td) return false;
+  const rest = uq(q(cur) - q(hrs));
+  const toCur = addLines.length ? null : getH(toLine, td);
+  const fromL = lineById(fl), toL = addLines[0] || lineById(toLine);
+  const type = fromL.wbs !== toL.wbs ? (fd !== td ? 'WBS·날짜 이동' : 'WBS 간 이동') : '날짜 이동';
+  return applyOp({type, memo, addLines, desc: `${fromL.name}: ${fromL.wbs} ${mdw(fd)} → ${toL.wbs} ${mdw(td)} ${fmt(hrs)}시간`,
+    changes: [{lineId: fl, date: fd, after: rest === 0 ? null : rest}, {lineId: toLine, date: td, after: uq(q(toCur || 0) + q(hrs))}]});
+}
+function buildSuggestions() {
+  const V = view(); const out = [];
+  const lim = q(S.th.d8), wl = q(S.th.w52);
+  for (const e of V.emps) {
+    const ed = {...(S.idx.empDay.get(e.key) || {})}, ew = {...(S.idx.empWeek.get(e.key) || {})};
+    const lines = S.lines.filter(l => l.emp === e.key);
+    const lh = new Map(lines.map(l => [l.id, {...(S.h[l.id] || {})}]));
+    for (const d of V.dates) {
+      let excess = (ed[d] || 0) - lim; if (excess <= 0) continue;
+      const cands = S.dates.filter(x => x !== d && !isWE(x)).sort((a, b) => (weekStart(a) === weekStart(d) ? 0 : 1) - (weekStart(b) === weekStart(d) ? 0 : 1) || Math.abs(dayDiff(d, a)) - Math.abs(dayDiff(d, b)) || a.localeCompare(b));
+      const srcs = lines.filter(l => q(lh.get(l.id)[d] || 0) > 0).sort((a, b) => q(lh.get(b.id)[d] || 0) - q(lh.get(a.id)[d] || 0));
+      for (const l of srcs) {
+        for (const c of cands) {
+          if (excess <= 0) break;
+          const have = q(lh.get(l.id)[d] || 0); if (have <= 0) break;
+          let cap = lim - (ed[c] || 0); if (cap <= 0) continue;
+          if (weekStart(c) !== weekStart(d)) cap = Math.min(cap, wl - (ew[weekStart(c)] || 0));
+          if (cap <= 0) continue;
+          const mv = Math.min(excess, cap, have);
+          out.push({emp: e.key, name: e.name, lineId: l.id, wbs: l.wbs, from: d, to: c, h: mv, on: true});
+          lh.get(l.id)[d] = uq(have - mv); lh.get(l.id)[c] = uq(q(lh.get(l.id)[c] || 0) + mv);
+          ed[d] -= mv; ed[c] = (ed[c] || 0) + mv; ew[weekStart(d)] -= mv; ew[weekStart(c)] = (ew[weekStart(c)] || 0) + mv; excess -= mv;
+        }
+        if (excess <= 0) break;
+      }
+      if (excess > 0) out.push({emp: e.key, name: e.name, from: d, h: excess, none: true});
+    }
+  }
+  return out;
+}
+function renderSuggest() {
+  const s = S.sug; if (!s) return '<p class="muted small">[조정안 생성]을 누르세요.</p>';
+  if (!s.length) return '<p class="ok-t small">일 기준 초과 건이 없습니다.</p>';
+  return `<div class="scroll" style="max-height:340px"><table class="t small"><thead><tr><th><input type="checkbox" id="sugAll" checked></th><th>성명</th><th>WBS</th><th>출발</th><th>도착</th><th class="n">시간</th></tr></thead><tbody>
+  ${s.map((x, i) => x.none ? `<tr><td></td><td>${esc(x.name)}</td><td colspan="4" class="warn-t">${mdw(x.from)} 초과분 ${fmtQ(x.h)}시간: 옮길 수 있는 평일 여유가 없음</td></tr>` : `<tr><td><input type="checkbox" data-sug="${i}" ${x.on ? 'checked' : ''}></td><td>${esc(x.name)}</td><td>${esc(x.wbs)}</td><td>${mdw(x.from)}</td><td>${mdw(x.to)}</td><td class="n">${fmtQ(x.h)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function applySuggestions() {
+  const sel = (S.sug || []).filter(x => !x.none && x.on); if (!sel.length) return;
+  const acc = new Map();
+  const get = (id, d) => { const k = id + '|' + d; if (!acc.has(k)) acc.set(k, {lineId: id, date: d, v: q(getH(id, d) || 0), had: getH(id, d) != null}); return acc.get(k); };
+  for (const x of sel) { get(x.lineId, x.from).v -= x.h; get(x.lineId, x.to).v += x.h; }
+  const changes = [...acc.values()].map(a => ({lineId: a.lineId, date: a.date, after: a.v <= 0 ? null : uq(a.v)}));
+  applyOp({type: '자동 조정', desc: `초과분 분산 ${sel.length}건 (${[...new Set(sel.map(x => x.name))].join(', ')})`, changes});
+  S.sug = null; renderMain();
+}
+
+/* ---------- ⑦ 변경 비교·내역 ---------- */
+function renderLogTable(entries) {
+  if (!entries.length) return '<p class="muted small">조정 내역이 없습니다.</p>';
+  return `<div class="scroll" style="max-height:420px"><table class="t small"><thead><tr><th>#</th><th>일시</th><th>유형</th><th>내용</th><th>변경 셀</th><th>메모</th></tr></thead><tbody>
+  ${entries.map(e => `<tr><td>${e.no}</td><td>${e.time}</td><td>${esc(e.type)}</td><td>${esc(e.desc)}</td><td>${e.changes.map(c => { const l = lineById(c.lineId); return `${esc(l ? l.name + '/' + l.wbs : '?')} ${md(c.date)}: ${c.before == null ? '빈칸' : fmt(c.before)}→${c.after == null ? '빈칸' : fmt(c.after)}`; }).join('<br>')}</td><td>${esc(e.memo)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function renderHistory() {
+  const ch = changedCells();
+  const I = S.idx;
+  // 직원-일 전후
+  const before = new Map(), after = new Map();
+  const keys = new Set(ch.map(c => { const l = lineById(c.lineId); return l ? l.emp + '|' + c.date : null; }).filter(Boolean));
+  for (const k of keys) {
+    const [emp, d] = k.split('|');
+    let b = 0, a = 0; for (const l of S.lines) if (l.emp === emp) { b += q((S.h0[l.id] || {})[d] || 0); a += q(getH(l.id, d) || 0); }
+    before.set(k, b); after.set(k, a);
+  }
+  const count = (map, fn) => [...map.values()].filter(fn).length;
+  let o8b = 0, o8a = 0, o12b = 0, o12a = 0, w52b = 0, w52a = 0, tb = 0, ta = 0;
+  const empDay0 = new Map(), empWeek0 = new Map();
+  for (const l of S.lines) { const hh = S.h0[l.id] || {}; for (const d in hh) { const v = q(hh[d]); tb += v; const k = l.emp + '|' + d; empDay0.set(k, (empDay0.get(k) || 0) + v); const w = l.emp + '|' + weekStart(d); empWeek0.set(w, (empWeek0.get(w) || 0) + v); } }
+  for (const v of empDay0.values()) { if (v > q(S.th.d8)) o8b++; if (v > q(S.th.d12)) o12b++; }
+  for (const v of empWeek0.values()) if (v > q(S.th.w52)) w52b++;
+  for (const [e, ed] of I.empDay) for (const d in ed) { if (ed[d] > q(S.th.d8)) o8a++; if (ed[d] > q(S.th.d12)) o12a++; }
+  for (const [e, ew] of I.empWeek) for (const w in ew) if (ew[w] > q(S.th.w52)) w52a++;
+  for (const v of I.lineTot.values()) ta += v;
+  const kp = (k, b, a, f) => { f = f || (x => x); return `<div class="kpi"><div class="k">${k}</div><div class="v">${f(b)} → ${f(a)}</div><div class="small ${a < b ? 'pos' : a > b ? 'neg' : 'muted'}">${a === b ? '변화 없음' : (a - b > 0 ? '+' : '') + f(a - b)}</div></div>`; };
+  let h = `<div class="panel"><h2>변경 전후 비교 <span class="muted small">원본(업로드 시점) 대비 현재</span></h2><div class="kpis">
+   ${kp('총 투입시간', tb, ta, fmtQ)}${kp(`일 ${S.th.d8}h 초과 (직원·일)`, o8b, o8a)}${kp(`일 ${S.th.d12}h 초과`, o12b, o12a)}${kp(`주 ${S.th.w52}h 초과 (직원·주)`, w52b, w52a)}
+   <div class="kpi"><div class="k">변경된 셀</div><div class="v">${ch.length}</div></div><div class="kpi"><div class="k">조정 작업 수</div><div class="v">${S.log.length}</div></div></div>
+   ${tb !== ta ? `<p class="warn-t small">※ 총 투입시간이 원본과 ${fmtQ(ta - tb)}시간 다릅니다 (직접 수정으로 증감). 이동 작업만 했다면 총량은 동일해야 합니다.</p>` : '<p class="ok-t small">✔ 총 투입시간이 원본과 동일합니다.</p>'}</div>`;
+  h += `<div class="grid2"><div class="panel"><h2>변경된 셀 (${ch.length})</h2><div class="scroll" style="max-height:420px"><table class="t small"><thead><tr><th>성명</th><th>WBS</th><th>날짜</th><th class="n">변경 전</th><th class="n">변경 후</th><th class="n">차이</th></tr></thead><tbody>
+   ${ch.sort((a, b) => a.date.localeCompare(b.date)).map(c => { const l = lineById(c.lineId) || {}; const df = uq(q(c.after || 0) - q(c.before || 0)); return `<tr><td>${esc(l.name)}</td><td>${esc(l.wbs)}</td><td>${mdw(c.date)}</td><td class="n">${c.before == null ? '빈칸' : fmt(c.before)}</td><td class="n">${c.after == null ? '빈칸' : fmt(c.after)}</td><td class="n ${df > 0 ? 'neg' : 'pos'}">${df > 0 ? '+' : ''}${fmt(df)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">없음</td></tr>'}</tbody></table></div></div>
+   <div class="panel"><h2>영향받은 직원·일 합계</h2><div class="scroll" style="max-height:420px"><table class="t small"><thead><tr><th>성명</th><th>날짜</th><th class="n">변경 전</th><th class="n">변경 후</th><th>상태</th></tr></thead><tbody>
+   ${[...keys].sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1])).map(k => { const [emp, d] = k.split('|'); const e = S.emps.get(emp) || {}; const b = before.get(k), a = after.get(k);
+      const st = x => lvl(x) === 'o12' ? `<span class="badge o12">${S.th.d12}h↑</span>` : lvl(x) === 'o8' ? `<span class="badge o8">${S.th.d8}h↑</span>` : '<span class="badge ok">정상</span>';
+      return `<tr><td>${esc(e.name)}</td><td>${mdw(d)}</td><td class="n">${fmtQ(b)}</td><td class="n">${fmtQ(a)}</td><td>${st(b)} → ${st(a)}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">없음</td></tr>'}</tbody></table></div></div></div>`;
+  h += `<div class="panel"><h2>조정 내역 (${S.log.length}건) <span style="margin-left:auto"></span><button data-act="undo" ${S.log.length ? '' : 'disabled'}>↶ 마지막 작업 실행취소</button><button data-act="redo" ${S.redo.length ? '' : 'disabled'}>↷ 다시실행</button>
+   <button data-act="resetAll" class="danger" ${S.log.length ? '' : 'disabled'}>모든 조정 취소</button></h2>${renderLogTable(S.log.slice().reverse())}</div>`;
+  return h;
+}
+
+/* ------------------------------ 엑셀 다운로드 ------------------------------ */
+function baseName() { return (S.fileName || '스케줄').replace(/\.[^.]+$/, ''); }
+function sheetFromAoa(aoa, widths) { const ws = XLSX.utils.aoa_to_sheet(aoa); if (widths) ws['!cols'] = widths.map(w => ({wch: w})); return ws; }
+function scheduleAoa(src) {
+  const head = ['No', 'WBS 코드', '고객사', '업무명', '부서', '직급', '성명', 'Engagement', '원본 행', ...S.dates, '합계'];
+  const aoa = [head];
+  S.lines.forEach((l, i) => {
+    const hh = src[l.id] || {}; let s = 0;
+    const row = [i + 1, l.wbs, l.client, l.task, l.dept, l.grade, l.name, l.eng, l.srcRow];
+    for (const d of S.dates) { if (d in hh) { row.push(hh[d]); s += q(hh[d]); } else row.push(null); }
+    row.push(uq(s)); aoa.push(row);
+  });
+  const tot = ['', '합계', '', '', '', '', '', '', '']; let g = 0;
+  for (const d of S.dates) { let s = 0; for (const l of S.lines) { const hh = src[l.id] || {}; if (d in hh) s += q(hh[d]); } tot.push(s ? uq(s) : null); g += s; }
+  tot.push(uq(g)); aoa.push(tot);
+  return aoa;
+}
+function dlSchedule() {
+  const wb = XLSX.utils.book_new();
+  const w = [5, 12, 16, 18, 12, 8, 9, 11, 7, ...S.dates.map(() => 10.5), 9];
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa(scheduleAoa(S.h), w), '수정 스케줄');
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa(scheduleAoa(S.h0), w), '원본(분석 기준)');
+  const ch = changedCells();
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa([['성명', '부서', 'WBS 코드', '업무명', '날짜', '요일', '변경 전', '변경 후', '차이'], ...ch.map(c => { const l = lineById(c.lineId) || {}; return [l.name, l.dept, l.wbs, l.task, c.date, WD[wdi(c.date)], c.before, c.after, uq(q(c.after || 0) - q(c.before || 0))]; })], [9, 12, 12, 18, 11, 5, 8, 8, 8]), '변경 셀');
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa([['안내'], ['이 파일은 스케줄 중복 조정 v2에서 생성되었습니다. 원본 엑셀 파일은 변경되지 않았습니다.'], ['원본 파일: ' + S.fileName], ['생성 일시: ' + nowStr()], ['날짜 열 머리글은 YYYY-MM-DD 형식이며, 이 파일을 다시 업로드하여 분석할 수 있습니다.']], [90]), '안내');
+  XLSX.writeFile(wb, `${baseName()}_수정스케줄_${stamp()}.xlsx`);
+  toast('수정된 스케줄을 다운로드했습니다.', 'ok');
+}
+function dlLog() {
+  const wb = XLSX.utils.book_new();
+  const rows = [['작업 No', '일시', '유형', '내용', '메모', '성명', '부서', 'WBS 코드', '업무명', '날짜', '요일', '변경 전', '변경 후', '차이']];
+  for (const e of S.log) for (const c of e.changes) { const l = lineById(c.lineId) || {}; rows.push([e.no, e.time, e.type, e.desc, e.memo, l.name, l.dept, l.wbs, l.task, c.date, WD[wdi(c.date)], c.before, c.after, uq(q(c.after || 0) - q(c.before || 0))]); }
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa(rows, [7, 18, 11, 40, 20, 9, 12, 12, 18, 11, 5, 8, 8, 8]), '조정 내역');
+  const ch = changedCells();
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa([['성명', 'WBS 코드', '날짜', '원본', '최종', '차이'], ...ch.map(c => { const l = lineById(c.lineId) || {}; return [l.name, l.wbs, c.date, c.before, c.after, uq(q(c.after || 0) - q(c.before || 0))]; })], [9, 12, 11, 8, 8, 8]), '원본 대비 최종');
+  XLSX.writeFile(wb, `${baseName()}_조정내역_${stamp()}.xlsx`);
+  toast('조정 내역을 다운로드했습니다.', 'ok');
+}
+function dlSummary() {
+  const I = compute(); const wb = XLSX.utils.book_new();
+  const weeks = [...new Set(S.dates.map(weekStart))];
+  const emps = [...S.emps.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const er = [['성명', '부서', '직급', '총 투입시간(현재)', '총 투입시간(원본)', '투입일수', `일 ${S.th.d8}h 초과일`, `일 ${S.th.d12}h 초과일`, `주 ${S.th.w52}h 초과 주`, '최대 일 투입', '최대 주 투입', '투입 WBS 수']];
+  for (const e of emps) { const ed = I.empDay.get(e.key) || {}, ew = I.empWeek.get(e.key) || {}; const dv = Object.values(ed), wv = Object.values(ew);
+    er.push([e.name, e.dept, e.grade, uq(I.empTot.get(e.key) || 0), uq(sumOrig('emp', e.key)), dv.filter(v => v > 0).length, dv.filter(v => v > q(S.th.d8)).length, dv.filter(v => v > q(S.th.d12)).length, wv.filter(v => v > q(S.th.w52)).length, uq(Math.max(0, ...dv)), uq(Math.max(0, ...wv)), new Set(S.lines.filter(l => l.emp === e.key && (I.lineTot.get(l.id) || 0) > 0).map(l => l.wbs)).size]); }
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa(er, [9, 12, 8, 14, 14, 8, 11, 11, 11, 10, 10, 10]), '직원별');
+  const wr = [['WBS 코드', '고객사', '업무명', 'Engagement', '투입 인원', '총 투입시간(현재)', '총 투입시간(원본)']];
+  for (const w of S.wbsInfo.values()) wr.push([w.wbs, w.client, w.task, w.eng, new Set(S.lines.filter(l => l.wbs === w.wbs && (I.lineTot.get(l.id) || 0) > 0).map(l => l.emp)).size, uq(I.wbsTot.get(w.wbs) || 0), uq(sumOrig('wbs', w.wbs))]);
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa(wr, [12, 18, 20, 12, 9, 14, 14]), 'WBS별');
+  const xr = [['성명', '부서', 'WBS 코드', '업무명', '투입시간']];
+  for (const l of S.lines) xr.push([l.name, l.dept, l.wbs, l.task, uq(I.lineTot.get(l.id) || 0)]);
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa(xr, [9, 12, 12, 20, 10]), '직원×WBS');
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa([['날짜', '요일', '총 투입시간', '투입 인원'], ...S.dates.map(d => [d, WD[wdi(d)], uq(I.dateTot.get(d) || 0), [...I.empDay.values()].filter(ed => (ed[d] || 0) > 0).length])], [11, 5, 11, 9]), '날짜별');
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa([['성명', '부서', ...weeks.map(w => `${w}~${addDays(w, 6).slice(5)}`)], ...emps.map(e => { const ew = I.empWeek.get(e.key) || {}; return [e.name, e.dept, ...weeks.map(w => ew[w] ? uq(ew[w]) : null)]; })], [9, 12, ...weeks.map(() => 17)]), '주간(직원×주)');
+  const od = [['성명', '부서', '날짜', '요일', '일 합계', '초과', '구분', 'WBS 내역']];
+  for (const e of emps) { const ed = I.empDay.get(e.key) || {}; for (const d of Object.keys(ed).sort()) if (ed[d] > q(S.th.d8)) od.push([e.name, e.dept, d, WD[wdi(d)], uq(ed[d]), uq(ed[d] - q(S.th.d8)), ed[d] > q(S.th.d12) ? `${S.th.d12}h 초과` : `${S.th.d8}h 초과`, S.lines.filter(l => l.emp === e.key && getH(l.id, d)).map(l => `${l.wbs} ${getH(l.id, d)}`).join(' + ')]); }
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa(od, [9, 12, 11, 5, 8, 8, 10, 50]), '일 초과 내역');
+  const ow = [['성명', '부서', '주 시작(월)', '주 종료(일)', '주간 합계', '초과']];
+  for (const e of emps) { const ew = I.empWeek.get(e.key) || {}; for (const w of Object.keys(ew).sort()) if (ew[w] > q(S.th.w52)) ow.push([e.name, e.dept, w, addDays(w, 6), uq(ew[w]), uq(ew[w] - q(S.th.w52))]); }
+  XLSX.utils.book_append_sheet(wb, sheetFromAoa(ow, [9, 12, 11, 11, 10, 8]), '주 초과 내역');
+  if (S.A && !S.A.fatal) {
+    const st = S.A.stats;
+    const vr = [['항목', '값'], ['파일', S.fileName], ['시트', S.M.sheet], ['인식된 직원 수', st.employees], ['인식된 WBS 수', st.wbs], ['인식된 날짜 수', st.dates], ['투입시간 셀 수', st.valueCells], ['전체 투입시간 합계(원본)', uq(st.totalQ)], ['숫자 인식 실패', st.failures], [], ['검증 항목', '기준값', '비교값', '결과']];
+    for (const c of S.A.checks) vr.push([c.name, c.txt || (c.cnt ? c.a : uq(c.a)), c.txt ? '' : (c.cnt ? c.b : uq(c.b)), c.ok ? '일치' : '불일치']);
+    vr.push([], ['인식 실패 셀', '원본 값', '사유']); for (const f of S.A.failures) vr.push([f.a, f.raw, f.reason]);
+    XLSX.utils.book_append_sheet(wb, sheetFromAoa(vr, [40, 20, 14, 10]), '검증 결과');
+  }
+  XLSX.writeFile(wb, `${baseName()}_집계_${stamp()}.xlsx`);
+  toast('집계 파일을 다운로드했습니다.', 'ok');
+}
+
+/* ------------------------------ 필터 ------------------------------ */
+function fillFilters() {
+  const u = S.ui;
+  const depts = [...new Set([...S.emps.values()].map(e => e.dept).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  $('#fDept').innerHTML = `<option value="">전체</option>` + depts.map(d => `<option ${d === u.dept ? 'selected' : ''}>${esc(d)}</option>`).join('');
+  const emps = [...S.emps.values()].filter(e => !u.dept || e.dept === u.dept).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  $('#fEmp').innerHTML = `<option value="">전체 (${emps.length}명)</option>` + emps.map(e => `<option value="${esc(e.key)}" ${e.key === u.emp ? 'selected' : ''}>${esc(e.name)}${e.empno ? ' (' + esc(e.empno) + ')' : ''}</option>`).join('');
+  $('#fWbs').innerHTML = `<option value="">전체</option>` + [...S.wbsInfo.values()].sort((a, b) => a.wbs.localeCompare(b.wbs)).map(w => `<option value="${esc(w.wbs)}" ${w.wbs === u.wbs ? 'selected' : ''}>${esc(w.wbs)} ${esc(w.client || '')}</option>`).join('');
+  $('#fFrom').value = u.from || ''; $('#fTo').value = u.to || '';
+  $('#fFrom').min = $('#fTo').min = S.dates[0] || ''; $('#fFrom').max = $('#fTo').max = S.dates[S.dates.length - 1] || '';
+  $('#fOver').checked = u.over; $('#fSort').value = u.sort; $('#fMode').value = u.mode; $('#fWeekCols').checked = u.weekCols;
+  $('#filterBar').classList.toggle('hidden', !(['dash', 'sched', 'overlap'].includes(u.tab) && S.lines.length));
+}
+
+/* ------------------------------ 샘플 데이터 ------------------------------ */
+function buildSampleWorkbook() {
+  const emps = [['가상일', '감사1본부', '매니저'], ['나테스트', '감사1본부', '시니어'], ['다샘플', '감사2본부', '시니어'], ['라예시', '세무본부', '스태프'], ['마가상', '컨설팅본부', '매니저'], ['바데모', '세무본부', '이사']];
+  const wbs = [['WBS-S001', '샘플전자(가상)', '회계감사', 'ENG-01', [0, 1, 2]], ['WBS-S002', '데모물산(가상)', '내부통제', 'ENG-02', [0, 3]], ['WBS-S003', '예시바이오(가상)', '세무조정', 'ENG-03', [3, 5, 2]], ['WBS-S004', '(내부)', '교육', 'INT-01', [4, 1, 5]]];
+  const start = new Date(Date.UTC(2026, 11, 1)); const n = 21;
+  const head = ['WBS 코드', '고객사', '업무명', '부서', '직급', '성명', 'Engagement'];
+  const aoa = [['샘플 WBS 투입시간 (가상 데이터)'], [], head.concat(Array.from({length: n}, (_, i) => new Date(start.getTime() + i * 86400000)))];
+  const merges = []; let r = 3; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const w of wbs) {
+    const r0 = r;
+    w[4].forEach((ei, k) => {
+      const e = emps[ei]; const row = k === 0 ? [w[0], w[1], w[2], e[1], e[2], e[0], w[3]] : [null, null, null, e[1], e[2], e[0], null];
+      for (let i = 0; i < n; i++) { const d = new Date(start.getTime() + i * 86400000); const we = d.getUTCDay() % 6 === 0; const x = rnd(); row.push(we ? (x < 0.08 ? 4 : null) : x < 0.15 ? null : x < 0.2 ? 0 : x < 0.45 ? 2.5 : x < 0.8 ? 4 : x < 0.95 ? 6 : 7.5); }
+      aoa.push(row); r++;
+    });
+    if (r - r0 > 1) for (const c of [0, 1, 2, 6]) merges.push({s: {r: r0, c}, e: {r: r - 1, c}});
+  }
+  aoa[3][7] = 8; aoa[6][7] = 3.5; aoa[4][8] = '9'; aoa[10][8] = 5.25;
+  const ws = XLSX.utils.aoa_to_sheet(aoa, {cellDates: true, dateNF: 'm/d'});
+  ws['!merges'] = merges;
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '투입현황');
+  return XLSX.write(wb, {type: 'array', bookType: 'xlsx', cellDates: true});
+}
+
+/* ------------------------------ 이벤트 ------------------------------ */
+function readFile(f) {
+  if (S.log.length && !confirm('현재 조정 내역이 있습니다. 새 파일을 열면 조정 내역이 사라집니다. 계속할까요? (필요하면 먼저 다운로드하세요)')) return;
+  const fr = new FileReader();
+  fr.onload = () => loadWorkbookFromArray(new Uint8Array(fr.result), f.name);
+  fr.onerror = () => toast('파일을 읽을 수 없습니다.', 'error');
+  fr.readAsArrayBuffer(f);
+}
+function readMapInput(el) {
+  const M = S.M, k = el.dataset.m;
+  if (k === 'sheet') { setupSheet(el.value, null); switchTab('mapping'); return; }
+  if (['headerStart', 'headerEnd', 'dataStart', 'dataEnd'].includes(k)) { const v = parseInt(el.value, 10); M[k] = k === 'dataEnd' ? (v > 0 ? v - 1 : 0) : Math.max(0, (v || 1) - 1); if (k === 'headerStart' && M.headerEnd < M.headerStart) M.headerEnd = M.headerStart; if (k !== 'dataStart' && k !== 'dataEnd' && M.dataStart <= M.headerEnd) M.dataStart = M.headerEnd + 1; }
+  else if (k === 'hourStart' || k === 'hourEnd') { M[k] = +el.value; M.hourMode = 'fixed'; if (M.hourEnd < M.hourStart) M.hourEnd = M.hourStart; }
+  else if (k === 'baseYear' || k === 'baseMonth') M[k] = parseInt(el.value, 10) || M[k];
+  else M[k] = el.value;
+  M.subInclude = defaultSubInclude(buildHourColumns(S.G, M), M.subInclude);
+  renderMain();
+}
+document.addEventListener('change', ev => {
+  const el = ev.target;
+  if (el.id === 'fileInput') { const f = el.files[0]; if (f) readFile(f); el.value = ''; return; }
+  if (el.id === 'profFile') { const f = el.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { try { const P = JSON.parse(fr.result); if (P.app !== 'schedule-overlap-v2') throw new Error('형식이 다릅니다'); const all = lsGet(); const nm = P.name || f.name.replace(/\.json$/i, ''); all[nm] = P; lsSet(all); const r = applyProfile(P, S.G, S.M); S.mapNotes = r.notes; S.profileApplied = nm; toast(`'${nm}' 설정을 가져와 적용했습니다. [적용하여 분석]을 누르세요.`, 'ok'); renderMain(); } catch (e) { toast('매핑 JSON 파일을 읽을 수 없습니다: ' + e.message, 'error'); } }; fr.readAsText(f); el.value = ''; return; }
+  if (el.dataset.m != null) return readMapInput(el);
+  if (el.dataset.field) { S.M.fields[el.dataset.field] = +el.value; renderMain(); return; }
+  if (el.dataset.fill) { S.M.fillDown[el.dataset.fill] = el.checked; return; }
+  if (el.dataset.sub != null) { S.M.subInclude[el.dataset.sub] = el.checked; renderMain(); return; }
+  if (el.dataset.cdate) { const ov = S.M.colOverrides[el.dataset.cdate] = S.M.colOverrides[el.dataset.cdate] || {}; ov.date = el.value || ''; S.M.hourMode = 'fixed'; renderMain(); return; }
+  if (el.dataset.cuse) { const ov = S.M.colOverrides[el.dataset.cuse] = S.M.colOverrides[el.dataset.cuse] || {}; ov.use = el.checked; S.M.hourMode = 'fixed'; renderMain(); return; }
+  if (el.dataset.th) { const v = parseFloat(el.value); if (v > 0) S.th[el.dataset.th] = v; refresh(); return; }
+  if (el.dataset.sug != null) { S.sug[+el.dataset.sug].on = el.checked; return; }
+  if (el.id === 'sugAll') { (S.sug || []).forEach(x => x.on = el.checked); $$('[data-sug]').forEach(c => c.checked = el.checked); return; }
+  if (el.id === 'ovOnly') { S.ui.ovOnly = el.checked; renderMain(); return; }
+  const u = S.ui;
+  if (el.id === 'fDept') { u.dept = el.value; u.emp = ''; fillFilters(); renderMain(); }
+  else if (el.id === 'fEmp') { u.emp = el.value; renderMain(); }
+  else if (el.id === 'fWbs') { u.wbs = el.value; renderMain(); }
+  else if (el.id === 'fFrom') { u.from = el.value || S.dates[0]; if (u.to < u.from) u.to = u.from; fillFilters(); renderMain(); }
+  else if (el.id === 'fTo') { u.to = el.value || S.dates[S.dates.length - 1]; if (u.to < u.from) u.from = u.to; fillFilters(); renderMain(); }
+  else if (el.id === 'fOver') { u.over = el.checked; renderMain(); }
+  else if (el.id === 'fSort') { u.sort = el.value; renderMain(); }
+  else if (el.id === 'fMode') { u.mode = el.value; renderMain(); }
+  else if (el.id === 'fWeekCols') { u.weekCols = el.checked; renderMain(); }
+  else if (el.id === 'mvEmp') { fillMoveSelects(); updateMovePreview(); }
+  else if (['mvFromL', 'mvFromD', 'mvToD', 'mvToL'].includes(el.id)) updateMovePreview();
+});
+document.addEventListener('input', ev => { if (ev.target.id === 'mvHours') updateMovePreview(); });
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  const go = t.closest('[data-go]'); if (go) { ev.preventDefault(); switchTab(go.dataset.go); return; }
+  const tab = t.closest('#tabs button'); if (tab) { if (!S.wb && tab.dataset.tab !== 'validate') { toast('먼저 엑셀 파일을 여세요.'); return; } switchTab(tab.dataset.tab); return; }
+  if (!t.closest('#dlMenu')) $('#dlMenu').classList.remove('open');
+  if (t.id === 'btnDl') { $('#dlMenu').classList.toggle('open'); return; }
+  const dl = t.closest('[data-dl]'); if (dl && dl.closest('#dlMenu')) { $('#dlMenu').classList.remove('open'); try { ({schedule: dlSchedule, log: dlLog, summary: dlSummary})[dl.dataset.dl](); } catch (e) { toast('다운로드 실패: ' + e.message, 'error'); } return; }
+  const act = t.closest('[data-act]');
+  if (act) {
+    const a = act.dataset.act;
+    if (a === 'open') $('#fileInput').click();
+    else if (a === 'sample') loadSample();
+    else if (a === 'applyMap') { if (S.log.length && !confirm('매핑을 다시 적용하면 현재 조정 내역이 초기화됩니다. 계속할까요?')) return; runAnalysis(true); }
+    else if (a === 'redetect') { const d = autoDetect(S.G); S.M = d.M; S.mapNotes = d.notes; S.profileApplied = ''; renderMain(); toast('자동 인식을 다시 실행했습니다. [적용하여 분석]을 누르세요.'); }
+    else if (a === 'saveProf') { const nm = ($('#profName').value || '').trim(); if (!nm) { toast('설정 이름을 입력하세요.', 'error'); return; } const all = lsGet(); all[nm] = Object.assign(serializeMapping(S.G, S.M), {name: nm}); if (lsSet(all)) { S.profileApplied = nm; toast(`'${nm}' 매핑을 저장했습니다.`, 'ok'); renderMain(); } }
+    else if (a === 'loadProf') { const nm = $('#profSel').value; const P = lsGet()[nm]; if (!P) { toast('불러올 설정을 선택하세요.'); return; } const r = applyProfile(P, S.G, S.M); S.mapNotes = r.notes; S.profileApplied = nm; renderMain(); toast(`'${nm}' 설정을 불러왔습니다. [적용하여 분석]을 누르세요.`); }
+    else if (a === 'delProf') { const nm = $('#profSel').value; if (!nm) return; if (!confirm(`'${nm}' 설정을 삭제할까요?`)) return; const all = lsGet(); delete all[nm]; lsSet(all); renderMain(); }
+    else if (a === 'expProf') { const nm = ($('#profName').value || '').trim() || '열매핑'; const P = Object.assign(serializeMapping(S.G, S.M), {name: nm}); const blob = new Blob([JSON.stringify(P, null, 1)], {type: 'application/json'}); const u = URL.createObjectURL(blob); const aa = document.createElement('a'); aa.href = u; aa.download = `${nm}_열매핑.json`; document.body.appendChild(aa); aa.click(); aa.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
+    else if (a === 'impProf') $('#profFile').click();
+    else if (a === 'undo') undo(); else if (a === 'redo') redo();
+    else if (a === 'resetAll') { if (confirm('모든 조정을 취소하고 원본 상태로 되돌릴까요?')) { while (S.log.length) { const e = S.log.pop(); for (const c of [...e.changes].reverse()) setH(c.lineId, c.date, c.before); for (const l of e.addLines) { S.lines = S.lines.filter(x => x !== l); delete S.h[l.id]; } } S.redo = []; rebuildEmps(); refresh(); } }
+    return;
+  }
+  if (t.dataset.cdreset) { delete S.M.colOverrides[t.dataset.cdreset].date; renderMain(); return; }
+  const td = t.closest('td.ed'); if (td) { startEdit(td); return; }
+  const tc = t.closest('td.clk'); if (tc) { openDayEditor(tc.dataset.emp, tc.dataset.date); return; }
+  const dbtn = t.closest('[data-day]'); if (dbtn) { const [e, d] = dbtn.dataset.day.split('|'); openDayEditor(e, d); return; }
+  if (t.id === 'mvGo') { if (doMove()) { $('#mvHours').value = ''; renderMain(); } return; }
+  if (t.id === 'mvAll') { const v = getH(+$('#mvFromL').value, $('#mvFromD').value); $('#mvHours').value = v == null ? '' : v; updateMovePreview(); return; }
+  if (t.id === 'mvExcess') { const ek = $('#mvEmp').value, d = $('#mvFromD').value; const ex = ((S.idx.empDay.get(ek) || {})[d] || 0) - q(S.th.d8); const v = getH(+$('#mvFromL').value, d) || 0; $('#mvHours').value = ex > 0 ? uq(Math.min(ex, q(v))) : 0; updateMovePreview(); return; }
+  if (t.id === 'sugGo') { S.sug = buildSuggestions(); $('#sugList').innerHTML = renderSuggest(); $('#sugApply').disabled = !S.sug.some(x => !x.none); return; }
+  if (t.id === 'sugApply') { applySuggestions(); return; }
+  if (t.id === 'fReset' || t.id === 'fThisWeek') { Object.assign(S.ui, t.id === 'fReset' ? {dept: '', emp: '', wbs: '', over: false} : {}, {from: S.dates[0], to: S.dates[S.dates.length - 1]}); fillFilters(); renderMain(); return; }
+});
+$('#btnOpen').onclick = () => $('#fileInput').click();
+$('#btnSample').onclick = () => loadSample();
+$('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
+function loadSample() { if (S.log.length && !confirm('현재 조정 내역이 사라집니다. 계속할까요?')) return; loadWorkbookFromArray(new Uint8Array(buildSampleWorkbook()), '샘플_가상데이터.xlsx'); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#modalRoot').innerHTML) { closeModal(); return; }
+  if (e.target.matches('input,textarea,select')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
+  else if (e.key === 'Escape') closeModal();
+});
+window.addEventListener('beforeunload', e => { if (S.log.length) { e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f && !e.target.closest('#drop')) readFile(f); });
+window.App = {S, compute, applyOp, undo, redo, moveHours, analyze, buildSuggestions, applySuggestions, changedCells, overlapData, view, switchTab, loadWorkbookFromArray, serializeMapping, applyProfile, runAnalysis, dlSchedule, dlLog, dlSummary};
+renderMain();
+</script>
+</body>
+</html>
