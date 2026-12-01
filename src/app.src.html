@@ -5,22 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v7</title>
+<title>스케줄 중복 조정 v8</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font: 13px/1.5 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1f2733; background: #f4f6f9; }
-  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #16233b; color: #fff; }
+  body { margin: 0; font: 13px/1.5 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #000000; color: #fff; }
   header h1 { font-size: 16px; margin: 0; }
-  header .note { font-size: 12px; color: #c9d4ea; }
+  header h1::after { content: '.'; color: #86BC25; font-size: 22px; line-height: 0; }
+  header { border-bottom: 3px solid #86BC25; }
+  header .note { font-size: 12px; color: #bfbfbf; }
   header .sp { flex: 1; }
-  button { font: inherit; padding: 5px 13px; border-radius: 6px; border: 1px solid #3b6fe0; background: #3b6fe0; color: #fff; cursor: pointer; }
-  button.ghost { background: #fff; color: #2457c5; border-color: #c5d3f0; }
-  select, input { font: inherit; border: 1px solid #ccd3de; border-radius: 5px; padding: 3px 6px; background: #fff; }
-  .bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 9px 16px; background: #fff; border-bottom: 1px solid #dfe3ea; }
-  .bar label { color: #6b7585; font-size: 12px; }
-  .tabs { display: flex; gap: 2px; padding: 0 16px; background: #fff; border-bottom: 1px solid #dfe3ea; }
-  .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: #6b7585; font-weight: bold; padding: 9px 14px; }
-  .tabs button.on { color: #2457c5; border-bottom-color: #2457c5; }
+  button { font: inherit; padding: 5px 13px; border-radius: 6px; border: 1px solid #86BC25; background: #86BC25; color: #000; font-weight: bold; cursor: pointer; }
+  button.ghost { background: #fff; color: #26890D; border-color: #c8e19a; }
+  select, input { font: inherit; border: 1px solid #cccccc; border-radius: 5px; padding: 3px 6px; background: #fff; }
+  .bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 9px 16px; background: #fff; border-bottom: 1px solid #d9d9d9; }
+  .bar label { color: #666666; font-size: 12px; }
+  .tabs { display: flex; gap: 2px; padding: 0 16px; background: #fff; border-bottom: 1px solid #d9d9d9; }
+  .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: #666666; font-weight: bold; padding: 9px 14px; }
+  .tabs button.on { color: #26890D; border-bottom-color: #26890D; }
+  .tabs .cnt:empty, .tabs .cnt.zero { display: none; }
   .tabs .cnt { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 9px; background: #fde2e2; color: #c4232b; font-size: 11px; }
   main { padding: 10px 16px; display: flex; flex-direction: column; height: calc(100vh - 146px); }
   main > * { flex: none; }
@@ -32,72 +35,73 @@
   .bottom .check, .bottom .focus { margin: 6px 0 0; }
   .net { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 1100px) { .net { grid-template-columns: 1fr; } }
-  .card { background: #fff; border: 1px solid #dfe3ea; border-radius: 9px; padding: 12px 14px; }
+  .card { background: #fff; border: 1px solid #d9d9d9; border-radius: 9px; padding: 12px 14px; }
   .card h3 { margin: 0 0 6px; font-size: 14px; }
   .card svg { width: 100%; height: auto; display: block; }
   .card svg .nd { cursor: pointer; }
   .card svg text { pointer-events: none; }
   .rank { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; margin-top: 6px; }
   .rank td, .rank th { height: 24px; padding: 0 6px; border-bottom: 1px solid #eef1f5; }
-  .rank th { background: #eef2f8; position: static; text-align: left; }
-  .drop { border: 2px dashed #b9c4d8; border-radius: 10px; padding: 40px; text-align: center; background: #fff; color: #6b7585; }
+  .rank th { background: #f2f2f2; position: static; text-align: left; }
+  .drop { border: 2px dashed #bfbfbf; border-radius: 10px; padding: 40px; text-align: center; background: #fff; color: #666666; }
   .check { padding: 8px 14px; border-radius: 8px; margin-bottom: 8px; border: 1px solid; }
-  .check.ok { background: #e5f5ec; border-color: #a9dcbf; color: #0f4f2b; }
+  .check.ok { background: #eef7e1; border-color: #bfe08a; color: #26560a; }
   .check.err { background: #fde8e8; border-color: #f3b8bb; color: #7c1218; }
   .check small { display: block; opacity: .85; }
-  .legend { margin: 0 0 6px; font-size: 12px; color: #6b7585; }
+  .legend { margin: 0 0 6px; font-size: 12px; color: #666666; }
   .legend i { display: inline-block; width: 14px; height: 11px; vertical-align: -1px; margin: 0 4px 0 10px; border: 1px solid #ddd; }
-  .wrap { overflow: auto; flex: 1 1 auto; min-height: 200px; background: #fff; border: 1px solid #dfe3ea; border-radius: 8px; }
+  .wrap { overflow: auto; flex: 1 1 auto; min-height: 200px; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; }
   table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 12px; table-layout: fixed; }
   th, td { border-right: 1px solid #eef1f5; border-bottom: 1px solid #eef1f5; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 24px; }
-  thead th { position: sticky; background: #eef2f8; z-index: 2; text-align: center; line-height: 1.15; }
+  thead th { position: sticky; background: #f2f2f2; z-index: 2; text-align: center; line-height: 1.15; }
   thead th { position: sticky; top: 0; height: 38px; padding: 0 15px 0 2px; }
-  thead th .fb { position: absolute; right: 2px; bottom: 3px; width: 14px; height: 14px; line-height: 12px; font-size: 9px; border: 1px solid #b8c2d3; border-radius: 3px; background: #fff; color: #555; padding: 0; cursor: pointer; }
-  thead th .fb.on { background: #2457c5; color: #fff; border-color: #2457c5; }
-  .pop { position: fixed; z-index: 50; background: #fff; border: 1px solid #b8c2d3; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.18); width: 240px; padding: 8px; font-size: 12px; }
-  .pop button { display: block; width: 100%; text-align: left; background: none; border: 0; color: #1f2733; padding: 4px 6px; border-radius: 4px; }
-  .pop button:hover { background: #eef3ff; }
+  thead th .fb { position: absolute; right: 2px; bottom: 3px; width: 14px; height: 14px; line-height: 12px; font-size: 9px; border: 1px solid #bfbfbf; border-radius: 3px; background: #fff; color: #555; padding: 0; cursor: pointer; }
+  thead th .fb.on { background: #26890D; color: #fff; border-color: #26890D; }
+  .pop { position: fixed; z-index: 50; background: #fff; border: 1px solid #bfbfbf; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.18); width: 240px; padding: 8px; font-size: 12px; }
+  .pop button { display: block; width: 100%; text-align: left; background: none; border: 0; color: #1a1a1a; padding: 4px 6px; border-radius: 4px; }
+  .pop button:hover { background: #f1f8e6; }
   .pop .list { max-height: 220px; overflow: auto; border: 1px solid #e3e7ee; border-radius: 4px; margin: 6px 0; padding: 3px 5px; }
   .pop .list label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pop .ft { display: flex; gap: 6px; justify-content: flex-end; }
-  .pop .ft button { display: inline-block; width: auto; background: #3b6fe0; color: #fff; padding: 4px 12px; text-align: center; }
-  .pop .ft button.ghost { background: #fff; color: #2457c5; border: 1px solid #c5d3f0; }
+  .pop .ft button { display: inline-block; width: auto; background: #86BC25; color: #000; padding: 4px 12px; text-align: center; }
+  .pop .ft button.ghost { background: #fff; color: #26890D; border: 1px solid #c8e19a; }
   .pop hr { border: 0; border-top: 1px solid #e3e7ee; margin: 5px 0; }
   .pop input[type=text] { width: 100%; }
   td.dup { cursor: pointer; }
   td.ed { cursor: cell; }
-  td.ed:hover { outline: 2px solid #3b6fe0; outline-offset: -2px; }
-  td.edt { box-shadow: inset 0 0 0 2px #2f6fed; }
-  td input.cell { width: 100%; height: 22px; border: 0; outline: 2px solid #2457c5; text-align: right; padding: 0 3px; border-radius: 0; }
+  td.ed:hover { outline: 2px solid #86BC25; outline-offset: -2px; }
+  td.edt, td.dup.edt { background: #c9e59a !important; color: #1a1a1a; box-shadow: inset 0 0 0 1px #26890D; }
+  td.dup.edt { color: #c4232b; }
+  td input.cell { width: 100%; height: 22px; border: 0; outline: 2px solid #26890D; text-align: right; padding: 0 3px; border-radius: 0; }
   .modal input.h { width: 80px; text-align: right; }
-  .tip { position: fixed; z-index: 60; background: #1f2733; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 12px; pointer-events: none; white-space: pre; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .tip { position: fixed; z-index: 60; background: #1a1a1a; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 12px; pointer-events: none; white-space: pre; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   td[data-tip] { cursor: help; }
-  td.sel { background: #cfe0ff !important; outline: 1px solid #2457c5; outline-offset: -1px; }
+  td.sel { background: #e3f1cc !important; outline: 1px solid #26890D; outline-offset: -1px; }
   #body_all td[data-k^="d"] { user-select: none; }
   .focus { padding: 6px 12px; margin-bottom: 6px; background: #fff4dc; border: 1px solid #f2d08e; border-radius: 6px; }
   .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.4); z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding-top: 90px; }
   .modal { background: #fff; border-radius: 9px; min-width: 520px; max-width: 900px; box-shadow: 0 16px 40px rgba(0,0,0,.25); }
-  .modal header { background: #fff; color: #1f2733; border-bottom: 1px solid #dfe3ea; font-weight: bold; }
+  .modal header { background: #fff; color: #1a1a1a; border-bottom: 1px solid #d9d9d9; font-weight: bold; }
   .modal .body { padding: 12px 16px; }
   .modal table { width: 100%; table-layout: auto; font-size: 13px; }
   .modal td, .modal th { height: 28px; padding: 0 8px; }
-  .modal th { background: #eef2f8; position: static; }
-  .modal .ft { padding: 10px 16px; border-top: 1px solid #dfe3ea; display: flex; justify-content: flex-end; gap: 8px; }
-  thead th .wd { display: block; font-size: 10.5px; font-weight: normal; color: #6b7585; }
-  thead th.we { background: #e4e7ee; color: #b33; }
+  .modal th { background: #f2f2f2; position: static; }
+  .modal .ft { padding: 10px 16px; border-top: 1px solid #d9d9d9; display: flex; justify-content: flex-end; gap: 8px; }
+  thead th .wd { display: block; font-size: 10.5px; font-weight: normal; color: #666666; }
+  thead th.we { background: #e6e6e6; color: #b33; }
   td.we { background: #f6f7f9; }
   td.n { text-align: right; }
   td.dup { background: #ff8f8a; color: #6e0b10; font-weight: bold; }
   td.b { font-weight: bold; }
   .fix { position: sticky; background: #fff; z-index: 1; }
-  thead .fix { z-index: 3; background: #eef2f8; }
+  thead .fix { z-index: 3; background: #f2f2f2; }
   .lastfix, thead th[data-k=sum] { box-shadow: 3px 0 4px -2px rgba(0,0,0,.18); }
-  .muted { color: #8a93a3; }
+  .muted { color: #8c8c8c; }
 </style>
 </head>
 <body>
 <header>
-  <h1>스케줄 중복 조정 v7</h1>
+  <h1>스케줄 중복 조정 v8</h1>
   <span class="note">🔒 오프라인 · 데이터는 이 PC 브라우저에서만 처리</span>
   <span class="sp"></span>
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
@@ -114,6 +118,7 @@
   <button data-tab="all" class="on">전체 스케줄</button>
   <button data-tab="w52">52시간 초과 어사인 인원 <span class="cnt" id="w52Cnt">0</span></button>
   <button data-tab="net">어사인 분석</button>
+  <button data-tab="edit">수정 내역 <span class="cnt" id="edCnt">0</span></button>
 </nav>
 <main id="main">
   <div class="drop">엑셀 파일을 여기에 끌어 놓거나 [엑셀 열기]를 누르세요.<br>원본 파일은 읽기만 하며 변경하지 않습니다.</div>
@@ -379,7 +384,7 @@ function openDupDetail(person, d, ls) {
     <div class="body"><table><thead><tr><th>WBS Code</th><th>프로젝트명</th><th>부서</th><th style="text-align:right">계약금액</th><th style="text-align:right">투입시간 (수정 가능)</th><th>원본 행</th></tr></thead><tbody>
     ${ls.map((l, i) => `<tr><td>${esc(l.wbs)}</td><td>${esc(l.proj)}</td><td>${esc(l.dept)}</td><td class="n">${won(l.amt)}</td>
       <td class="n"><input class="h" data-i="${i}" value="${l.days[d] == null ? '' : l.days[d] / Q}">${S.edits.has(l.row + '|' + d) ? ' <span class="muted">(원본 ' + fmt(S.edits.get(l.row + '|' + d).orig) + ')</span>' : ''}</td><td>${l.row}</td></tr>`).join('')}
-    <tr><td colspan="4"><b>일 합계</b></td><td class="n" style="color:${tot > q(DUP) ? '#c4232b' : '#1d7a46'}"><b>${fmt(tot)}</b></td><td class="muted">${tot > q(DUP) ? DUP + '시간 초과 ' + fmt(tot - q(DUP)) : '✔ 중복 해소'}</td></tr></tbody></table></div>
+    <tr><td colspan="4"><b>일 합계</b></td><td class="n" style="color:${tot > q(DUP) ? '#c4232b' : '#26890D'}"><b>${fmt(tot)}</b></td><td class="muted">${tot > q(DUP) ? DUP + '시간 초과 ' + fmt(tot - q(DUP)) : '✔ 중복 해소'}</td></tr></tbody></table></div>
     <div class="ft"><button class="ghost" data-a="close">닫기</button><button data-a="me">중복 업무 보기</button><button data-a="all">중복 업무 전체 인원 보기</button></div></div>`;
   document.body.appendChild(m);
   m.querySelectorAll('input.h').forEach(inp => inp.onchange = () => {
@@ -457,7 +462,7 @@ const periodDates = () => S.R.dates.filter(d => d >= S.from && d <= S.to);
 function sumIn(days, dates) { let s = 0; for (const d of dates) s += days[d] || 0; return s; }
 
 function renderAll(keep) {
-  const oldW = $('wrap_' + S.tab), sc = keep && oldW ? [oldW.scrollTop, oldW.scrollLeft] : null;
+  const oldW = $('wrap_' + S.tab), sc = keep && oldW ? [oldW.scrollTop, oldW.scrollLeft] : null, mainTop = keep ? $('main').scrollTop : 0;
   const R = S.R, dates = periodDates();
   const lines = R.lines.filter(l => !S.dept || l.dept === S.dept);
   // 중복 어사인 인원 (같은 직급+성명의 하루 합계 > 10시간)
@@ -482,6 +487,7 @@ function renderAll(keep) {
     }
   }
   $('w52Cnt').textContent = w52People.size;
+  $('edCnt').textContent = S.edits.size ? new Set([...S.edits.values()].map(e => e.line.person + '|' + e.d)).size : '';
   $('info').textContent = `표시 ${lines.length.toLocaleString()}행 · ${dates.length}일`;
 
   const ok = R.rawSum === R.tableSum && !R.fails.length;
@@ -490,7 +496,7 @@ function renderAll(keep) {
     ${R.fails.length ? `<small><b>숫자 인식 실패 ${R.fails.length}건 (합계에서 빠짐):</b> ${esc(R.fails.slice(0, 20).join(', '))}${R.fails.length > 20 ? ' …' : ''}</small>` : ''}
     ${R.noName ? `<small><b>성명이 비어 있는 행 ${R.noName}개</b>의 시간이 표에 반영되지 않았습니다.</small>` : ''}
     ${R.notes.map(n => `<small>※ ${esc(n)}</small>`).join('')}
-    ${S.edits.size ? `<small><b>✎ 수정된 셀 ${S.edits.size}개</b> (파란 테두리) — [엑셀 내려받기]로 원본 양식에 반영해 저장할 수 있습니다. <a href="#" id="undoAll">수정 모두 취소</a></small>` : ''}</div>`;
+    ${S.edits.size ? `<small><b>✎ 수정된 셀 ${S.edits.size}개</b> (초록색) — [엑셀 내려받기]로 원본 양식에 반영해 저장할 수 있습니다. <a href="#" id="undoAll">수정 모두 취소</a></small>` : ''}</div>`;
   let h = '', bottom = '';
 
   if (S.tab === 'all') {
@@ -514,7 +520,7 @@ function renderAll(keep) {
         cls: r => (r.days[d] && isDup(r.person, d) ? 'dup' : 'ed' + (isWE(d) ? ' we' : '')) + (S.edits.has(r.row + '|' + d) ? ' edt' : '') })),
     ], lines);
     h += `<div class="tool"><button id="dupBtn" class="${S.dupOnly ? 'dupon' : 'ghost'}">${S.dupOnly ? '✔ ' : ''}중복 어사인 인원만 보기 (${dupPeople.size}명)</button>
-      <p class="legend">행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 칸 클릭: 수정 · 붉은 칸 클릭: 중복 내역 · 여러 날 드래그: 일괄 수정<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과<i style="background:#f6f7f9"></i>주말</p></div>` + tableHtml('all');
+      <p class="legend">행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 칸 클릭: 수정 · 붉은 칸 클릭: 중복 내역 · 여러 날 드래그: 일괄 수정<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과<i style="background:#c9e59a"></i>수정한 칸<i style="background:#f6f7f9"></i>주말</p></div>` + tableHtml('all');
   } else if (S.tab === 'w52') {
     makeTable('w52', [
       { key: 'w', label: '주간(월~일)', w: 160, get: r => r.w, text: r => `${r.w} ~ ${addDays(r.w, 6)}`, html: r => `${r.w} ~ ${addDays(r.w, 6).slice(5)}` },
@@ -527,6 +533,18 @@ function renderAll(keep) {
       { key: 'n', label: '프로젝트 수', w: 95, num: 1, get: r => r.n },
     ], w52Rows);
     h += `<p class="legend">52시간 초과: 같은 직급·성명의 월~일 주간 합계가 ${W52}시간 초과 (모든 프로젝트 합산) · 인원 <b>${w52People.size}</b>명 · <b>${w52Rows.length}</b>건 (선택한 부서·기간과 겹치는 주) · 요일 칸에 커서: 업무 구성</p>` + tableHtml('w52');
+  } else if (S.tab === 'edit') {
+    makeTable('edit', [
+      { key: 'd', label: '일자', w: 105, get: r => r.d, html: r => `${r.d} (${WD[wdi(r.d)]})` },
+      { key: 'dept', label: '부서', w: 110, get: r => r.dept },
+      { key: 'grade', label: '직급', w: 65, get: r => r.grade },
+      { key: 'name', label: '성명', w: 75, get: r => r.name },
+      { key: 'bw', label: '변경 전 업무', w: 330, get: r => r.bw },
+      { key: 'bh', label: '변경 전 시간', w: 95, num: 1, get: r => r.bh, text: r => fmt(r.bh), html: r => fmt(r.bh), cls: r => r.bh > q(DUP) ? 'dup' : '' },
+      { key: 'aw', label: '변경 후 업무', w: 330, get: r => r.aw },
+      { key: 'ah', label: '변경 후 시간', w: 95, num: 1, get: r => r.ah, text: r => fmt(r.ah), html: r => fmt(r.ah), cls: r => r.ah > q(DUP) ? 'dup' : 'b' },
+    ], editRows());
+    h += `<p class="legend">수정 내역: 인원·일자별로 변경 전/후 업무 구성과 일 합계 · ${S.tables.edit.all.length}건 (수정 셀 ${S.edits.size}개) · 붉은 칸 = ${DUP}시간 초과</p>` + tableHtml('edit');
   } else {
     h += renderNet(lines, dates);
   }
@@ -538,25 +556,36 @@ function renderAll(keep) {
   if ($('dupBtn')) $('dupBtn').onclick = () => { S.dupOnly = !S.dupOnly; renderAll(); };
   if ($('undoAll')) $('undoAll').onclick = e => { e.preventDefault(); if (!confirm('수정한 내용을 모두 원래 값으로 되돌릴까요?')) return;
     for (const x of [...S.edits.values()]) setHours(x.line, x.d, x.orig == null ? null : x.orig / Q); renderAll(true); };
-  if (S.tab === 'net') { bindNet(); return; }
+  if (S.tab === 'net') { bindNet(); m.scrollTop = mainTop; return; }
   const id = S.tab, w = $('wrap_' + id);
   w.onscroll = () => drawBody(id);
   if (sc) { w.scrollTop = sc[0]; w.scrollLeft = sc[1]; }
   drawBody(id);
 }
 
+// 수정 내역: 인원·일자 단위로 변경 전/후 업무 구성
+function editRows() {
+  const g = new Map();
+  for (const e of S.edits.values()) { const k = e.line.person + '|' + e.d; if (!g.has(k)) g.set(k, { person: e.line.person, d: e.d, origs: new Map() }); g.get(k).origs.set(e.line, e.orig); }
+  return [...g.values()].map(x => {
+    const ls = S.R.byPerson.get(x.person), [grade, name] = x.person.split('|');
+    const before = ls.map(l => [l, x.origs.has(l) ? x.origs.get(l) : l.days[x.d]]).filter(([, v]) => v);
+    const after = ls.map(l => [l, l.days[x.d]]).filter(([, v]) => v);
+    const desc = arr => arr.map(([l, v]) => `${l.wbs}${l.proj ? ' ' + l.proj : ''} ${fmt(v)}h`).join(' + ') || '(없음)';
+    return { d: x.d, grade, name, dept: [...new Set(ls.map(l => l.dept))].join(', '), bw: desc(before), bh: before.reduce((a, [, v]) => a + v, 0), aw: desc(after), ah: after.reduce((a, [, v]) => a + v, 0) };
+  });
+}
 /* ───────── 어사인 분석: 함께 일한 인원 / 참여 업무 네트워크 ───────── */
 const pLabel = p => { const [g, n] = p.split('|'); return `${n} (${g})`; };
 const NET_MODES = { hours: '함께한 업무의 상대 투입시간', count: '함께한 업무 수', sameday: '같은 날 함께 투입한 시간' };
 function renderNet(lines, dates) {
-  const R = S.R, mode = S.netMode || 'hours';
+  const R = S.R, mode = 'sameday';   // 함께 일한 기준: 같은 날 함께 투입한 시간
   const people = [...new Set(lines.map(l => l.person))].sort((a, b) => pLabel(a).localeCompare(pLabel(b), 'ko'));
   let h = `<div class="tool"><b>성명 선택</b> <input id="netQ" list="netList" placeholder="성명 입력 또는 선택" value="${S.netP ? esc(pLabel(S.netP)) : ''}" style="width:220px">
     <datalist id="netList">${people.map(p => `<option value="${esc(pLabel(p))}">`).join('')}</datalist>
-    <b>함께 일한 기준</b> <select id="netMode">${Object.entries(NET_MODES).map(([k, v]) => `<option value="${k}" ${k === mode ? 'selected' : ''}>${v}</option>`).join('')}</select>
     <span class="legend">선택한 부서·기간 기준 · 동그라미에 커서: 세부정보 · 인원 동그라미 클릭: 그 사람 기준으로 보기</span></div>`;
   const P = S.netP;
-  if (!P || !R.byPerson.has(P)) return h + `<div class="card"><p class="muted">성명을 선택하세요. (${people.length.toLocaleString()}명)</p></div>`;
+  if (!P || !R.byPerson.has(P)) return h + `<div class="card"><p class="muted">성명을 선택하세요. (${people.length.toLocaleString()}명)</p></div>` + renderWbsNet(lines, dates);
   const [g, n] = P.split('|');
   // 선택 인원의 참여 업무 (업무별 일자 시간)
   const projs = new Map();
@@ -599,14 +628,46 @@ function renderNet(lines, dates) {
       `함께한 인원 ${ppl.length}명:` + (ppl.length ? '\n' + ppl.slice(0, 12).map(([p, v]) => `• ${pLabel(p)} ${fmt(v)}h (${pct(v, wbsTot.get(x.wbs))})`).join('\n') + (ppl.length > 12 ? `\n… 외 ${ppl.length - 12}명` : '') : ' 없음'); };
   h += `<div class="net">
     <div class="card"><h3>함께 일한 인원 <span class="muted">${mt.length}명 · 기준: ${NET_MODES[mode]}${mt.length > 24 ? ' (상위 24명 표시)' : ''}</span></h3>
-      ${graph(n, g, fmt(myTot) + 'h', mt.slice(0, 24).map(x => { const [gg, nn] = x.p.split('|'); return { id: x.p, t1: nn, t2: gg, v: metric(x), tip: mateTip(x) }; }), '#4a78d6', true)}
+      ${graph(n, g, fmt(myTot) + 'h', mt.slice(0, 24).map(x => { const [gg, nn] = x.p.split('|'); return { id: x.p, t1: nn, t2: gg, v: metric(x), tip: mateTip(x) }; }), '#86BC25', true)}
       <table class="rank"><tr><th>#</th><th>성명</th><th>직급</th><th style="text-align:right">함께한 업무</th><th style="text-align:right">상대 투입</th><th style="text-align:right">같은 날 함께</th></tr>
       ${mt.slice(0, 15).map((x, i) => { const [gg, nn] = x.p.split('|'); return `<tr><td>${i + 1}</td><td>${esc(nn)}</td><td>${esc(gg)}</td><td class="n">${x.ws.size}개</td><td class="n">${fmt(x.hours)}h</td><td class="n">${fmt(x.same)}h</td></tr>`; }).join('')}</table></div>
     <div class="card"><h3>참여한 업무 <span class="muted">${pr.length}개 · 크기: ${n}님 투입시간${pr.length > 24 ? ' (상위 24개 표시)' : ''}</span></h3>
-      ${graph(n, g, fmt(myTot) + 'h', pr.slice(0, 24).map(x => ({ id: '', t1: x.wbs, t2: x.proj, v: x.v, tip: projTip(x) })), '#e08a2e', false)}
+      ${graph(n, g, fmt(myTot) + 'h', pr.slice(0, 24).map(x => ({ id: '', t1: x.wbs, t2: x.proj, v: x.v, tip: projTip(x) })), '#26890D', false)}
       <table class="rank"><tr><th>#</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">투입시간</th><th style="text-align:right">내 시간 중</th><th style="text-align:right">업무 중 내 비율</th></tr>
       ${pr.slice(0, 15).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.wbs)}</td><td>${esc(x.proj)}</td><td class="n">${fmt(x.v)}</td><td class="n">${pct(x.v, myTot)}</td><td class="n">${pct(x.v, wbsTot.get(x.wbs))}</td></tr>`).join('')}</table></div>
   </div>`;
+  return h + renderWbsNet(lines, dates);
+}
+// 업무 단위: 업무 검색 → 참여 인원
+function renderWbsNet(lines, dates) {
+  const R = S.R;
+  const ws = new Map(); for (const l of lines) if (!ws.has(l.wbs)) ws.set(l.wbs, l);
+  const wl = w => { const l = ws.get(w) || S.R.lines.find(x => x.wbs === w); return `${w}${l && l.proj ? ' · ' + l.proj : ''}`; };
+  const keys = [...ws.keys()].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  let h = `<div class="tool" style="margin-top:18px;padding-top:12px;border-top:2px solid #86BC25"><b>업무 선택</b> <input id="netW" list="netWList" placeholder="WBS Code 또는 프로젝트명" value="${S.netW ? esc(wl(S.netW)) : ''}" style="width:320px">
+    <datalist id="netWList">${keys.map(w => `<option value="${esc(wl(w))}">`).join('')}</datalist>
+    <span class="legend">업무에 참여한 인원 · 동그라미 크기 = 선택 기간 투입시간 · 인원 클릭: 성명 분석으로 보기</span></div>`;
+  const W = S.netW;
+  const ls = W ? R.lines.filter(l => l.wbs === W) : [];
+  if (!W || !ls.length) return h + `<div class="card"><p class="muted">업무를 선택하세요. (${keys.length.toLocaleString()}개)</p></div>`;
+  const ppl = new Map();
+  for (const l of ls) { const x = ppl.get(l.person) || { p: l.person, dept: l.dept, v: 0, days: new Set() }; for (const d of dates) if (l.days[d]) { x.v += l.days[d]; x.days.add(d); } ppl.set(l.person, x); }
+  const arr = [...ppl.values()].filter(x => x.v).sort((a, b) => b.v - a.v);
+  const tot = arr.reduce((a, b) => a + b.v, 0), info = ls[0];
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+  const tip = x => { const ds = [...x.days].sort(); const dupDays = ds.filter(d => (R.personDay.get(x.p)[d] || 0) > q(DUP)).length;
+    return `${pLabel(x.p)} · ${x.dept}
+투입: ${fmt(x.v)}h — 업무 전체 ${fmt(tot)}h 중 ${pct(x.v, tot)}
+투입일수: ${ds.length}일 (${ds[0]} ~ ${ds[ds.length - 1]})
+같은 기간 그 인원 전체 시간 중 이 업무 비중: ${pct(x.v, sumIn(R.personDay.get(x.p), dates))}${dupDays ? `
+중복 어사인(일 ${DUP}h 초과) 일수: ${dupDays}일` : ''}`; };
+  h += `<div class="net"><div class="card"><h3>${esc(W)} 참여 인원 <span class="muted">${arr.length}명${arr.length > 24 ? ' (상위 24명 표시)' : ''}</span></h3>
+      ${graph(W, (info.proj || '').slice(0, 12), fmt(tot) + 'h', arr.slice(0, 24).map(x => { const [gg, nn] = x.p.split('|'); return { id: x.p, t1: nn, t2: gg, v: x.v, tip: tip(x) }; }), '#86BC25', true)}</div>
+    <div class="card"><h3>업무 정보</h3><table class="rank">
+      <tr><th>WBS Code</th><td>${esc(W)}</td></tr><tr><th>프로젝트명</th><td>${esc(info.proj)}</td></tr><tr><th>계약금액</th><td>${won(info.amt)}</td></tr>
+      <tr><th>선택 기간 투입시간</th><td>${fmt(tot)}h</td></tr><tr><th>참여 인원</th><td>${arr.length}명 (어사인 ${new Set(ls.map(l => l.person)).size}명)</td></tr></table>
+      <table class="rank"><tr><th>#</th><th>성명</th><th>직급</th><th>부서</th><th style="text-align:right">투입시간</th><th style="text-align:right">비율</th><th style="text-align:right">투입일수</th></tr>
+      ${arr.map((x, i) => { const [gg, nn] = x.p.split('|'); return `<tr><td>${i + 1}</td><td>${esc(nn)}</td><td>${esc(gg)}</td><td>${esc(x.dept)}</td><td class="n">${fmt(x.v)}</td><td class="n">${pct(x.v, tot)}</td><td class="n">${x.days.size}일</td></tr>`; }).join('')}</table></div></div>`;
   return h;
 }
 // 가운데 원(선택 인원) + 주위 원(크기 = 시간) + 연결선
@@ -626,19 +687,21 @@ function graph(cName, cSub, cVal, nodes, color, clickable) {
     const t1 = x.t1.length > 9 ? x.t1.slice(0, 8) + '…' : x.t1, t2 = (x.t2 || '').length > 8 ? x.t2.slice(0, 7) + '…' : (x.t2 || '');
     circles += `<g class="nd" ${clickable ? `data-p="${esc(x.id)}"` : ''} data-tip="${esc(x.tip)}">
       <circle cx="${x0}" cy="${y0}" r="${r}" fill="${color}" fill-opacity="${.25 + .6 * x.v / max}" stroke="#fff" stroke-width="2"/>
-      <text x="${x0}" y="${y0 + (r > 24 ? -1 : 4)}" text-anchor="middle" font-size="${fs}" font-weight="bold" fill="#1f2733">${esc(t1)}</text>
+      <text x="${x0}" y="${y0 + (r > 24 ? -1 : 4)}" text-anchor="middle" font-size="${fs}" font-weight="bold" fill="#1a1a1a">${esc(t1)}</text>
       ${r > 24 ? `<text x="${x0}" y="${y0 + fs + 1}" text-anchor="middle" font-size="${fs - 2}" fill="#333">${esc(t2)}</text>` : ''}</g>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" role="img">${lines}${circles}
-    <circle cx="${cx}" cy="${cy}" r="56" fill="#16233b"/><text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="16" font-weight="bold" fill="#fff">${esc(cName)}</text>
-    <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="11" fill="#c9d4ea">${esc(cSub)}</text><text x="${cx}" y="${cy + 28}" text-anchor="middle" font-size="11" fill="#c9d4ea">${esc(cVal)}</text></svg>`;
+    <circle cx="${cx}" cy="${cy}" r="56" fill="#000000"/><text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="16" font-weight="bold" fill="#fff">${esc(cName)}</text>
+    <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="11" fill="#bfbfbf">${esc(cSub)}</text><text x="${cx}" y="${cy + 28}" text-anchor="middle" font-size="11" fill="#bfbfbf">${esc(cVal)}</text></svg>`;
 }
 function bindNet() {
-  const q0 = $('netQ');
+  const q0 = $('netQ'), w0 = $('netW');
+  w0.onchange = () => { const v = w0.value.trim(); const w = [...new Set(S.R.lines.map(l => l.wbs))].find(k => v === k || v.startsWith(k + ' · ')) ||
+      (S.R.lines.find(l => l.proj && l.proj === v) || {}).wbs;
+    if (w) { S.netW = w; renderAll(true); } else if (v) alert('해당 업무를 찾을 수 없습니다.'); };
   q0.onchange = () => { const v = q0.value.trim(); const p = [...S.R.byPerson.keys()].find(k => pLabel(k) === v) || [...S.R.byPerson.keys()].find(k => k.split('|')[1] === v);
     if (p) { S.netP = p; renderAll(); } else if (v) alert('해당 성명을 찾을 수 없습니다.'); };
-  document.querySelectorAll('.nd[data-p]').forEach(g => g.onclick = () => { const t = document.querySelector('.tip'); if (t) t.remove(); S.netP = g.dataset.p; renderAll(); });
-  $('netMode').onchange = e => { S.netMode = e.target.value; renderAll(); };
+  document.querySelectorAll('.nd[data-p]').forEach(g => g.onclick = () => { const t = document.querySelector('.tip'); if (t) t.remove(); S.netP = g.dataset.p; renderAll(); $('main').scrollTop = 0; });
 }
 
 /* ───────── 이벤트 ───────── */
@@ -727,8 +790,8 @@ function openRangeEdit(l, ds) {
   const m = document.createElement('div'); m.className = 'modal-bg';
   m.innerHTML = `<div class="modal"><header>기간 일괄 수정 — ${esc(l.name)} (${esc(l.grade)}) · ${esc(l.wbs)} ${esc(l.proj)}</header>
     <div class="body"><p style="margin:0 0 8px">일괄 입력 <input class="h" id="rgAll" placeholder="시간"> <button class="ghost" id="rgFill">선택 일자에 모두 적용</button> <button class="ghost" id="rgClear">모두 비우기</button></p>
-    <table><thead><tr><th>날짜</th><th style="text-align:right">현재 (이 업무)</th><th style="text-align:right">일 합계 (전체 업무)</th><th style="text-align:right">변경</th><th style="text-align:right">변경 후 일 합계</th></tr></thead><tbody>
-    ${ds.map((d, i) => `<tr><td>${d} (${WD[wdi(d)]})</td><td class="n">${fmt(l.days[d])}</td><td class="n" style="${(pd[d] || 0) > q(DUP) ? 'color:#c4232b;font-weight:bold' : ''}">${fmt(pd[d] || null)}</td>
+    <table><thead><tr><th>날짜</th><th>같은 날 다른 업무 (중복 업무)</th><th style="text-align:right">현재 (이 업무)</th><th style="text-align:right">일 합계 (전체 업무)</th><th style="text-align:right">변경</th><th style="text-align:right">변경 후 일 합계</th></tr></thead><tbody>
+    ${ds.map((d, i) => `<tr><td>${d} (${WD[wdi(d)]})</td><td style="white-space:normal;max-width:330px;${(pd[d] || 0) > q(DUP) ? 'color:#c4232b' : ''}">${S.R.byPerson.get(l.person).filter(x => x !== l && x.days[d]).map(x => `${esc(x.wbs)} ${esc(x.proj)} <b>${fmt(x.days[d])}h</b>`).join('<br>') || '<span class="muted">-</span>'}</td><td class="n">${fmt(l.days[d])}</td><td class="n" style="${(pd[d] || 0) > q(DUP) ? 'color:#c4232b;font-weight:bold' : ''}">${fmt(pd[d] || null)}</td>
       <td class="n"><input class="h" data-i="${i}" value="${l.days[d] == null ? '' : l.days[d] / Q}"></td><td class="n" id="rgAfter${i}"></td></tr>`).join('')}
     </tbody></table></div>
     <div class="ft"><button class="ghost" data-a="close">취소</button><button data-a="save">저장</button></div></div>`;
@@ -737,7 +800,7 @@ function openRangeEdit(l, ds) {
   const upd = () => ins.forEach((inp, i) => { const d = ds[i], p = parseIn(inp.value); const cell = $('rgAfter' + i);
     if (p.bad) { cell.innerHTML = '<span style="color:#c4232b">숫자 오류</span>'; return; }
     const v = (pd[d] || 0) - (l.days[d] || 0) + (p.v == null ? 0 : q(p.v));
-    cell.innerHTML = `<b style="color:${v > q(DUP) ? '#c4232b' : '#1d7a46'}">${fmt(v)}</b>${v > q(DUP) ? ' 중복' : ''}`; });
+    cell.innerHTML = `<b style="color:${v > q(DUP) ? '#c4232b' : '#26890D'}">${fmt(v)}</b>${v > q(DUP) ? ' 중복' : ''}`; });
   ins.forEach(i => i.oninput = upd); upd();
   $('rgFill').onclick = () => { ins.forEach(i => i.value = $('rgAll').value); upd(); };
   $('rgClear').onclick = () => { ins.forEach(i => i.value = ''); upd(); };
