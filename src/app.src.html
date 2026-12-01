@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v4</title>
+<title>스케줄 중복 조정 v5</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px/1.5 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1f2733; background: #f4f6f9; }
@@ -48,6 +48,13 @@
   .pop hr { border: 0; border-top: 1px solid #e3e7ee; margin: 5px 0; }
   .pop input[type=text] { width: 100%; }
   td.dup { cursor: pointer; }
+  td.ed { cursor: cell; }
+  td.ed:hover { outline: 2px solid #3b6fe0; outline-offset: -2px; }
+  td.edt { box-shadow: inset 0 0 0 2px #2f6fed; }
+  td input.cell { width: 100%; height: 22px; border: 0; outline: 2px solid #2457c5; text-align: right; padding: 0 3px; border-radius: 0; }
+  .modal input.h { width: 80px; text-align: right; }
+  .tip { position: fixed; z-index: 60; background: #1f2733; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 12px; pointer-events: none; white-space: pre; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  td[data-tip] { cursor: help; }
   .focus { padding: 6px 12px; margin-bottom: 6px; background: #fff4dc; border: 1px solid #f2d08e; border-radius: 6px; }
   .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.4); z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding-top: 90px; }
   .modal { background: #fff; border-radius: 9px; min-width: 520px; max-width: 900px; box-shadow: 0 16px 40px rgba(0,0,0,.25); }
@@ -70,11 +77,12 @@
 </head>
 <body>
 <header>
-  <h1>스케줄 중복 조정 v4</h1>
+  <h1>스케줄 중복 조정 v5</h1>
   <span class="note">🔒 오프라인 · 데이터는 이 PC 브라우저에서만 처리</span>
   <span class="sp"></span>
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
   <button id="open">엑셀 열기</button>
+  <button id="dl" hidden>엑셀 내려받기 (수정 반영)</button>
 </header>
 <div class="bar" id="bar" hidden>
   <span><label>부서</label> <select id="dept"></select></span>
@@ -109,7 +117,7 @@ const wdi = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const isWE = d => { const w = wdi(d); return w === 0 || w === 6; };
 const $ = id => document.getElementById(id);
 
-const S = { R: null, file: '', tab: 'all', dept: '', from: '', to: '', tables: {}, focus: null };
+const S = { R: null, file: '', buf: null, wb: null, tab: 'all', dept: '', from: '', to: '', tables: {}, focus: null, edits: new Map() };
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const weekStart = d => addDays(d, wdi(d) === 0 ? -6 : 1 - wdi(d));
 
@@ -184,7 +192,9 @@ function analyze(wb) {
     const pd = personDay.get(l.person);
     for (const d in l.days) { pd[d] = (pd[d] || 0) + l.days[d]; tableSum += l.days[d]; }
   }
-  return { sheetName, dates: dateCols.map(x => x.d), lines, personDay, rawSum, tableSum, cells, fails, noName, notes,
+  const byPerson = new Map();
+  for (const l of lines) { if (!byPerson.has(l.person)) byPerson.set(l.person, []); byPerson.get(l.person).push(l); }
+  return { sheetName, dates: dateCols.map(x => x.d), dateCol: Object.fromEntries(dateCols.map(x => [x.d, x.c])), byPerson, lines, personDay, rawSum, tableSum, cells, fails, noName, notes,
     wbsCount: new Set(lines.map(l => l.wbs)).size };
 }
 const isDup = (person, d) => (S.R.personDay.get(person)[d] || 0) > q(DUP);
@@ -240,7 +250,7 @@ function drawBody(id) {
     h += `<tr data-i="${i}">`;
     for (const c of t.cols) {
       const cls = (c.fix ? 'fix ' : '') + (c.num ? 'n ' : '') + (c.cls ? c.cls(r) : '');
-      h += `<td class="${cls}" data-k="${c.key}"${c.fix ? ` style="left:${c.left}px"` : ''}>${c.html ? c.html(r) : esc(c.get(r))}</td>`;
+      h += `<td class="${cls}" data-k="${c.key}"${c.attr ? ' ' + c.attr(r) : ''}${c.fix ? ` style="left:${c.left}px"` : ''}>${c.html ? c.html(r) : esc(c.get(r))}</td>`;
     }
     h += '</tr>';
   }
@@ -308,23 +318,117 @@ function openFilter(id, key, btn) {
     closePop(); refreshTable(id);
   };
 }
-// 중복 셀 클릭 → 어떤 업무와 중복인지 표시
-function openDupDetail(person, d) {
-  const ls = S.R.lines.filter(l => l.person === person && l.days[d]);
+// ── 수치 수정 ──
+function parseIn(str) {
+  const t = String(str).trim().replace(/,/g, '');
+  if (t === '') return { v: null };
+  if (/^(\d+(\.\d*)?|\.\d+)$/.test(t) && parseFloat(t) <= 24) return { v: parseFloat(t) };
+  return { bad: true };
+}
+function setHours(l, d, v) {
+  const key = l.row + '|' + d, ov = l.days[d] || 0, nv = v == null ? 0 : q(v);
+  if (!S.edits.has(key)) S.edits.set(key, { line: l, d, orig: l.days[d] });
+  if (v == null) delete l.days[d]; else l.days[d] = nv;
+  const pd = S.R.personDay.get(l.person); pd[d] = (pd[d] || 0) - ov + nv; if (!pd[d]) delete pd[d];
+  const e = S.edits.get(key); if ((e.orig ?? null) === (l.days[d] ?? null)) S.edits.delete(key);
+}
+function startEdit(td) {
+  if (td.querySelector('input')) return;
+  const r = S.tables.all.rows[+td.parentNode.dataset.i], d = td.dataset.k.slice(1);
+  const cur = r.days[d];
+  td.innerHTML = `<input class="cell" value="${cur == null ? '' : cur / Q}">`;
+  const inp = td.querySelector('input'); inp.focus(); inp.select();
+  let done = false;
+  const commit = save => {
+    if (done) return; done = true;
+    if (save) { const p = parseIn(inp.value); if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); }
+      else if ((p.v == null ? null : q(p.v)) !== (cur ?? null)) setHours(r, d, p.v); }
+    setTimeout(() => renderAll(true), 0);
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') commit(true); else if (e.key === 'Escape') commit(false); };
+  inp.onblur = () => commit(true);
+}
+// 중복 셀 클릭 → 어떤 업무와 중복인지 표시 (투입시간 바로 수정 가능)
+function openDupDetail(person, d, ls) {
+  ls = ls || S.R.byPerson.get(person).filter(l => l.days[d]);
   const [grade, name] = person.split('|');
-  const tot = S.R.personDay.get(person)[d];
+  const tot = S.R.personDay.get(person)[d] || 0;
+  const old = document.querySelector('.modal-bg'); if (old) old.remove();
   const m = document.createElement('div'); m.className = 'modal-bg';
   m.innerHTML = `<div class="modal"><header>중복 어사인 내역 — ${esc(name)} (${esc(grade)}) · ${d} (${WD[wdi(d)]})</header>
-    <div class="body"><table><thead><tr><th>WBS Code</th><th>프로젝트명</th><th>부서</th><th style="text-align:right">계약금액</th><th style="text-align:right">투입시간</th><th>원본 행</th></tr></thead><tbody>
-    ${ls.map(l => `<tr><td>${esc(l.wbs)}</td><td>${esc(l.proj)}</td><td>${esc(l.dept)}</td><td class="n">${won(l.amt)}</td><td class="n"><b>${fmt(l.days[d])}</b></td><td>${l.row}</td></tr>`).join('')}
-    <tr><td colspan="4"><b>일 합계</b></td><td class="n" style="color:#c4232b"><b>${fmt(tot)}</b></td><td class="muted">${DUP}시간 초과 ${fmt(tot - q(DUP))}</td></tr></tbody></table></div>
-    <div class="ft"><button class="ghost" data-a="close">닫기</button><button data-a="rel">관련 행만 보기</button></div></div>`;
+    <div class="body"><table><thead><tr><th>WBS Code</th><th>프로젝트명</th><th>부서</th><th style="text-align:right">계약금액</th><th style="text-align:right">투입시간 (수정 가능)</th><th>원본 행</th></tr></thead><tbody>
+    ${ls.map((l, i) => `<tr><td>${esc(l.wbs)}</td><td>${esc(l.proj)}</td><td>${esc(l.dept)}</td><td class="n">${won(l.amt)}</td>
+      <td class="n"><input class="h" data-i="${i}" value="${l.days[d] == null ? '' : l.days[d] / Q}">${S.edits.has(l.row + '|' + d) ? ' <span class="muted">(원본 ' + fmt(S.edits.get(l.row + '|' + d).orig) + ')</span>' : ''}</td><td>${l.row}</td></tr>`).join('')}
+    <tr><td colspan="4"><b>일 합계</b></td><td class="n" style="color:${tot > q(DUP) ? '#c4232b' : '#1d7a46'}"><b>${fmt(tot)}</b></td><td class="muted">${tot > q(DUP) ? DUP + '시간 초과 ' + fmt(tot - q(DUP)) : '✔ 중복 해소'}</td></tr></tbody></table></div>
+    <div class="ft"><button class="ghost" data-a="close">닫기</button><button data-a="me">중복 업무 보기</button><button data-a="all">중복 업무 전체 인원 보기</button></div></div>`;
   document.body.appendChild(m);
+  m.querySelectorAll('input.h').forEach(inp => inp.onchange = () => {
+    const p = parseIn(inp.value); if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); inp.value = ''; return; }
+    const l = ls[+inp.dataset.i]; if ((p.v == null ? null : q(p.v)) === (l.days[d] ?? null)) return;
+    setHours(l, d, p.v);
+    setTimeout(() => { renderAll(true); openDupDetail(person, d, ls); }, 0);   // 포커스 이동 중 DOM 교체 방지
+  });
   m.onclick = e => {
     const a = e.target.dataset.a;
     if (e.target === m || a === 'close') m.remove();
-    if (a === 'rel') { m.remove(); S.focus = { person, d, wbs: new Set(ls.map(l => l.wbs)), name, grade }; renderAll(); }
+    if (a === 'me' || a === 'all') { m.remove(); S.focus = { mode: a, person, d, wbs: new Set(ls.map(l => l.wbs)), name, grade }; S.tab = 'all';
+      document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'all')); renderAll(); }
   };
+}
+// ── 원본 엑셀에 수정 내역 반영하여 내려받기 (원본 xlsx의 해당 셀 값만 바꿔 서식 그대로 유지) ──
+function saveBlob(data, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function buildPatchedXlsx() {
+  const C = XLSX.CFB, cfb = C.read(S.buf, { type: 'array' });
+  const dec = f => new TextDecoder().decode(f.content), P = new DOMParser();
+  const find = p => C.find(cfb, p) || C.find(cfb, '/' + p);
+  const wbDoc = P.parseFromString(dec(find('xl/workbook.xml')), 'application/xml');
+  const sh = [...wbDoc.getElementsByTagName('sheet')].find(x => x.getAttribute('name') === S.R.sheetName);
+  const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+  const relFile = find('xl/_rels/workbook.xml.rels'), rels = P.parseFromString(dec(relFile), 'application/xml');
+  let target = [...rels.getElementsByTagName('Relationship')].find(x => x.getAttribute('Id') === rid).getAttribute('Target');
+  target = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+  const sf = find(target), sx = P.parseFromString(dec(sf), 'application/xml');
+  if (sx.getElementsByTagName('parsererror').length) throw new Error('시트 XML을 읽지 못했습니다.');
+  const NS = sx.documentElement.namespaceURI, sd = sx.getElementsByTagName('sheetData')[0];
+  const rowMap = new Map(); for (const r of sd.children) rowMap.set(+r.getAttribute('r'), r);
+  let fRemoved = false;
+  for (const e of S.edits.values()) {
+    const rn = e.line.row, c = S.R.dateCol[e.d], ref = XLSX.utils.encode_cell({ r: rn - 1, c });
+    let row = rowMap.get(rn);
+    if (!row) { row = sx.createElementNS(NS, 'row'); row.setAttribute('r', rn); sd.insertBefore(row, [...sd.children].find(x => +x.getAttribute('r') > rn) || null); rowMap.set(rn, row); }
+    let cell = [...row.children].find(x => x.getAttribute('r') === ref);
+    if (!cell) { cell = sx.createElementNS(NS, 'c'); cell.setAttribute('r', ref); row.insertBefore(cell, [...row.children].find(x => XLSX.utils.decode_cell(x.getAttribute('r')).c > c) || null); }
+    for (const ch of [...cell.childNodes]) { if (ch.localName === 'f') fRemoved = true; cell.removeChild(ch); }
+    cell.removeAttribute('t');
+    const v = e.line.days[e.d];
+    if (v != null) { const ve = sx.createElementNS(NS, 'v'); ve.textContent = String(v / Q); cell.appendChild(ve); }
+  }
+  const enc = x => new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + new XMLSerializer().serializeToString(x));
+  sf.content = enc(sx); sf.size = sf.content.length;
+  if (fRemoved && find('xl/calcChain.xml')) {   // 수식을 숫자로 바꾼 경우 계산 체인 제거 (엑셀 복구 경고 방지)
+    C.utils.cfb_del(cfb, find('xl/calcChain.xml').name ? '/xl/calcChain.xml' : 'xl/calcChain.xml');
+    for (const r of [...rels.getElementsByTagName('Relationship')]) if (/calcChain/.test(r.getAttribute('Target'))) r.parentNode.removeChild(r);
+    relFile.content = enc(rels); relFile.size = relFile.content.length;
+    const ctf = find('[Content_Types].xml'), ct = P.parseFromString(dec(ctf), 'application/xml');
+    for (const o of [...ct.getElementsByTagName('Override')]) if (/calcChain/.test(o.getAttribute('PartName'))) o.parentNode.removeChild(o);
+    ctf.content = enc(ct); ctf.size = ctf.content.length;
+  }
+  return new Uint8Array(C.write(cfb, { fileType: 'zip', type: 'array' }));
+}
+function exportXlsx() {
+  if (!S.edits.size && !confirm('수정된 셀이 없습니다. 원본과 같은 내용으로 내려받을까요?')) return;
+  const name = S.file.replace(/\.[^.]+$/, '') + '_수정.xlsx';
+  try { saveBlob(buildPatchedXlsx(), name); }
+  catch (err) {   // .xls 등 zip이 아닌 파일: 값만 반영하여 새로 저장 (서식 일부 유실)
+    const ws = S.wb.Sheets[S.R.sheetName];
+    for (const e of S.edits.values()) { const a = XLSX.utils.encode_cell({ r: e.line.row - 1, c: S.R.dateCol[e.d] }); const v = e.line.days[e.d];
+      if (v == null) delete ws[a]; else ws[a] = { t: 'n', v: v / Q }; }
+    saveBlob(XLSX.write(S.wb, { type: 'array', bookType: 'xlsx' }), name);
+    alert('원본 서식을 그대로 유지하지 못해 값만 반영하여 저장했습니다. (' + err.message + ')');
+  }
 }
 
 /* ───────── 화면 ───────── */
@@ -332,7 +436,8 @@ const won = v => v == null ? '' : Math.round(v).toLocaleString('ko-KR');
 const periodDates = () => S.R.dates.filter(d => d >= S.from && d <= S.to);
 function sumIn(days, dates) { let s = 0; for (const d of dates) s += days[d] || 0; return s; }
 
-function renderAll() {
+function renderAll(keep) {
+  const oldW = $('wrap_' + S.tab), sc = keep && oldW ? [oldW.scrollTop, oldW.scrollLeft] : null;
   const R = S.R, dates = periodDates();
   const lines = R.lines.filter(l => !S.dept || l.dept === S.dept);
   // 중복 어사인 (같은 직급+성명의 하루 합계 > 10시간)
@@ -341,7 +446,7 @@ function renderAll() {
     if (seen.has(l.person)) continue; seen.add(l.person);
     const pd = R.personDay.get(l.person);
     for (const d of dates) if ((pd[d] || 0) > q(DUP)) {
-      const all = R.lines.filter(x => x.person === l.person && x.days[d]);   // 내역은 모든 프로젝트
+      const all = R.byPerson.get(l.person).filter(x => x.days[d]);   // 내역은 모든 프로젝트
       dupPeople.add(l.person);
       dupRows.push({ d, grade: l.grade, name: l.name, dept: [...new Set(all.map(x => x.dept))].join(', '),
         total: pd[d], over: pd[d] - q(DUP), n: all.length,
@@ -359,9 +464,11 @@ function renderAll() {
       const days = [...Array(7)].map((_, i) => pd[addDays(w, i)] || 0);
       const tot = days.reduce((a, b) => a + b, 0);
       if (tot > q(W52)) {
-        const ws = new Set(); for (const x of R.lines) if (x.person === l.person) for (let i = 0; i < 7; i++) if (x.days[addDays(w, i)]) ws.add(x.wbs);
+        const pl = R.byPerson.get(l.person), ws = new Set();
+        const tips = [...Array(7)].map((_, i) => { const dd = addDays(w, i); const xs = pl.filter(x => x.days[dd]); xs.forEach(x => ws.add(x.wbs));
+          return xs.length ? `${dd} (${WD[wdi(dd)]}) 합계 ${fmt(days[i])}h\n` + xs.map(x => `• ${x.wbs}${x.proj ? ' ' + x.proj : ''}: ${fmt(x.days[dd])}h`).join('\n') : ''; });
         w52People.add(l.person);
-        w52Rows.push({ w, grade: l.grade, name: l.name, dept: [...new Set(R.lines.filter(x => x.person === l.person).map(x => x.dept))].join(', '), total: tot, over: tot - q(W52), days, n: ws.size, person: l.person });
+        w52Rows.push({ w, grade: l.grade, name: l.name, dept: [...new Set(pl.map(x => x.dept))].join(', '), total: tot, over: tot - q(W52), days, tips, n: ws.size, person: l.person });
       }
     }
   }
@@ -369,17 +476,18 @@ function renderAll() {
   $('info').textContent = `표시 ${lines.length.toLocaleString()}행 · ${dates.length}일`;
 
   const ok = R.rawSum === R.tableSum && !R.fails.length;
-  let h = `<div class="check ${ok ? 'ok' : 'err'}">${ok ? '✔' : '✖'} 원본 합계 <b>${fmt(R.rawSum)}</b>시간 ${R.rawSum === R.tableSum ? '=' : '≠'} 표 합계 <b>${fmt(R.tableSum)}</b>시간
+  let h = `<div class="check ${ok ? 'ok' : 'err'}">${ok ? '✔' : '✖'} [업로드 시 검증] 원본 합계 <b>${fmt(R.rawSum)}</b>시간 ${R.rawSum === R.tableSum ? '=' : '≠'} 표 합계 <b>${fmt(R.tableSum)}</b>시간
     <small>${esc(S.file)} · 데이터 ${R.lines.length.toLocaleString()}행 · WBS ${R.wbsCount.toLocaleString()}개 · 날짜 ${R.dates.length}일 · 시간 셀 ${R.cells.toLocaleString()}개</small>
     ${R.fails.length ? `<small><b>숫자 인식 실패 ${R.fails.length}건 (합계에서 빠짐):</b> ${esc(R.fails.slice(0, 20).join(', '))}${R.fails.length > 20 ? ' …' : ''}</small>` : ''}
     ${R.noName ? `<small><b>성명이 비어 있는 행 ${R.noName}개</b>의 시간이 표에 반영되지 않았습니다.</small>` : ''}
-    ${R.notes.map(n => `<small>※ ${esc(n)}</small>`).join('')}</div>`;
+    ${R.notes.map(n => `<small>※ ${esc(n)}</small>`).join('')}
+    ${S.edits.size ? `<small><b>✎ 수정된 셀 ${S.edits.size}개</b> (파란 테두리) — [엑셀 내려받기]로 원본 양식에 반영해 저장할 수 있습니다. <a href="#" id="undoAll">수정 모두 취소</a></small>` : ''}</div>`;
 
   if (S.tab === 'all') {
     const t0 = S.tables.all || (S.tables.all = { sort: null, f: {} });
     const F = S.focus;
-    t0.pre = F ? (r => r.person === F.person && F.wbs.has(r.wbs)) : null;
-    if (F) h += `<div class="focus">🔎 <b>${esc(F.name)} (${esc(F.grade)})</b> · ${F.d} 중복 업무 관련 행만 보는 중 (${[...F.wbs].map(esc).join(', ')}) <button class="ghost" id="unfocus">전체 보기</button></div>`;
+    t0.pre = F ? (F.mode === 'all' ? (r => F.wbs.has(r.wbs)) : (r => r.person === F.person && F.wbs.has(r.wbs))) : null;
+    if (F) h += `<div class="focus">🔎 <b>${esc(F.name)} (${esc(F.grade)})</b> · ${F.d} ${F.mode === 'all' ? '중복 업무에 어사인된 전체 인원' : '중복 업무'} 보는 중 (${[...F.wbs].map(esc).join(', ')}) <button class="ghost" id="unfocus">전체 보기</button></div>`;
     makeTable('all', [
       { key: 'dept', label: '부서', w: 90, fix: 1, search: 1, get: r => r.dept },
       { key: 'grade', label: '직급', w: 60, fix: 1, search: 1, get: r => r.grade },
@@ -390,9 +498,9 @@ function renderAll() {
       { key: 'sum', label: '기간 합계', w: 84, num: 1, get: r => sumIn(r.days, dates), text: r => fmt(sumIn(r.days, dates)), html: r => fmt(sumIn(r.days, dates)), cls: () => 'b' },
       ...dates.map(d => ({ key: 'd' + d, date: d, w: 54, num: 1, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
         get: r => r.days[d], text: r => fmt(r.days[d]), html: r => fmt(r.days[d]),
-        cls: r => r.days[d] && isDup(r.person, d) ? 'dup' : isWE(d) ? 'we' : '' })),
+        cls: r => (r.days[d] && isDup(r.person, d) ? 'dup' : 'ed' + (isWE(d) ? ' we' : '')) + (S.edits.has(r.row + '|' + d) ? ' edt' : '') })),
     ], lines);
-    h += `<p class="legend">프로젝트 × 직원 행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 붉은 칸 클릭: 중복 내역<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과 (중복 어사인)<i style="background:#f6f7f9"></i>주말</p>` + tableHtml('all');
+    h += `<p class="legend">프로젝트 × 직원 행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 칸 클릭: 수정 · 붉은 칸 클릭: 중복 내역<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과 (중복 어사인)<i style="background:#f6f7f9"></i>주말</p>` + tableHtml('all');
   } else if (S.tab === 'dup') {
     makeTable('dup', [
       { key: 'd', label: '날짜', w: 100, search: 1, get: r => r.d, html: r => `${r.d} (${WD[wdi(r.d)]})` },
@@ -413,15 +521,18 @@ function renderAll() {
       { key: 'name', label: '성명', w: 75, get: r => r.name },
       { key: 'total', label: '주간 합계', w: 75, num: 1, get: r => r.total, text: r => fmt(r.total), html: r => fmt(r.total), cls: () => 'dup' },
       { key: 'over', label: `초과(${W52}h↑)`, w: 80, num: 1, get: r => r.over, text: r => fmt(r.over), html: r => fmt(r.over) },
-      ...['월', '화', '수', '목', '금', '토', '일'].map((x, i) => ({ key: 'd' + i, label: x, w: 48, num: 1, get: r => r.days[i] || null, text: r => fmt(r.days[i] || null), html: r => fmt(r.days[i] || null), cls: r => r.days[i] > q(DUP) ? 'b' : '' })),
+      ...['월', '화', '수', '목', '금', '토', '일'].map((x, i) => ({ key: 'd' + i, label: x, w: 48, num: 1, get: r => r.days[i] || null, text: r => fmt(r.days[i] || null), html: r => fmt(r.days[i] || null), cls: r => r.days[i] > q(DUP) ? 'b' : '', attr: r => r.tips[i] ? `data-tip="${esc(r.tips[i])}"` : '' })),
       { key: 'n', label: '프로젝트 수', w: 95, num: 1, get: r => r.n },
     ], w52Rows);
     h += `<p class="legend">52시간 초과: 같은 직급·성명의 월~일 주간 합계가 ${W52}시간 초과 (모든 프로젝트 합산) · 인원 <b>${w52People.size}</b>명 · <b>${w52Rows.length}</b>건 (선택한 부서·기간과 겹치는 주)</p>` + tableHtml('w52');
   }
   $('main').innerHTML = h;
   if ($('unfocus')) $('unfocus').onclick = () => { S.focus = null; renderAll(); };
-  const id = S.tab;
-  $('wrap_' + id).onscroll = () => drawBody(id);
+  if ($('undoAll')) $('undoAll').onclick = e => { e.preventDefault(); if (!confirm('수정한 내용을 모두 원래 값으로 되돌릴까요?')) return;
+    for (const x of [...S.edits.values()]) setHours(x.line, x.d, x.orig == null ? null : x.orig / Q); renderAll(true); };
+  const id = S.tab, w = $('wrap_' + id);
+  w.onscroll = () => drawBody(id);
+  if (sc) { w.scrollTop = sc[0]; w.scrollLeft = sc[1]; }
   drawBody(id);
 }
 
@@ -430,22 +541,35 @@ function load(file) {
   $('main').innerHTML = '<div class="drop">읽는 중…</div>';
   const fr = new FileReader();
   fr.onload = () => {
-    try { openWb(XLSX.read(new Uint8Array(fr.result), { type: 'array', cellDates: false }), file.name); }
+    try { const buf = new Uint8Array(fr.result); openWb(XLSX.read(buf, { type: 'array', cellDates: false }), file.name, buf); }
     catch (e) { $('main').innerHTML = `<div class="check err">✖ 파일을 처리할 수 없습니다: ${esc(e.message)}</div>`; }
   };
   fr.readAsArrayBuffer(file);
 }
-function openWb(wb, fileName) {
+function openWb(wb, fileName, buf) {
+  if (S.edits.size && !confirm('수정한 내용이 있습니다. 새 파일을 열면 수정 내용이 사라집니다. 계속할까요?')) return;
   const R = analyze(wb);
-  Object.assign(S, { R, focus: null, file: fileName, dept: '', from: R.dates[0], to: R.dates[R.dates.length - 1], tables: {} });
+  Object.assign(S, { R, wb, buf, edits: new Map(), focus: null, file: fileName, dept: '', from: R.dates[0], to: R.dates[R.dates.length - 1], tables: {} });
   const depts = [...new Set(R.lines.map(l => l.dept).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   $('dept').innerHTML = '<option value="">전체</option>' + depts.map(d => `<option>${esc(d)}</option>`).join('');
   for (const id of ['from', 'to']) { $(id).min = R.dates[0]; $(id).max = R.dates[R.dates.length - 1]; }
   $('from').value = S.from; $('to').value = S.to;
-  $('bar').hidden = $('tabs').hidden = false;
+  $('bar').hidden = $('tabs').hidden = $('dl').hidden = false;
   renderAll();
 }
 $('open').onclick = () => $('file').click();
+$('dl').onclick = () => exportXlsx();
+window.addEventListener('beforeunload', e => { if (S.edits.size) { e.preventDefault(); e.returnValue = ''; } });
+// 52시간 탭: 요일 칸에 커서를 올리면 업무별 시간 표시
+document.addEventListener('mouseover', e => {
+  const td = e.target.closest && e.target.closest('td[data-tip]'); let tip = document.querySelector('.tip');
+  if (!td) { if (tip) tip.remove(); return; }
+  if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; document.body.appendChild(tip); }
+  tip.textContent = td.dataset.tip;
+  const rc = td.getBoundingClientRect();
+  tip.style.left = Math.min(rc.left, innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = (rc.bottom + 6 + tip.offsetHeight > innerHeight ? rc.top - tip.offsetHeight - 6 : rc.bottom + 6) + 'px';
+});
 $('file').onchange = e => { if (e.target.files[0]) load(e.target.files[0]); e.target.value = ''; };
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); });
@@ -461,10 +585,11 @@ document.addEventListener('click', e => {
   if (fb) { e.stopPropagation(); const th = fb.closest('th'); openFilter(th.dataset.t, fb.dataset.fb, fb); return; }
   if (!e.target.closest('.pop')) closePop();
   const td = e.target.closest('td.dup');
-  if (td && S.tab === 'all') { const r = S.tables.all.rows[+td.parentNode.dataset.i]; openDupDetail(r.person, td.dataset.k.slice(1)); }
+  if (td && S.tab === 'all') { const r = S.tables.all.rows[+td.parentNode.dataset.i]; openDupDetail(r.person, td.dataset.k.slice(1)); return; }
+  const ed = e.target.closest('td.ed'); if (ed && S.tab === 'all') startEdit(ed);
 });
 window.addEventListener('resize', () => { if (S.R && S.tables[S.tab]) { S.tables[S.tab].drawn = null; drawBody(S.tab); } });
-window.__app = { analyze, openWb, S };   // 동작 확인용
+window.__app = { analyze, openWb, S, buildPatchedXlsx, setHours };   // 동작 확인용
 </script>
 </body>
 </html>
