@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v5</title>
+<title>스케줄 중복 조정 v6</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px/1.5 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1f2733; background: #f4f6f9; }
@@ -22,7 +22,24 @@
   .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: #6b7585; font-weight: bold; padding: 9px 14px; }
   .tabs button.on { color: #2457c5; border-bottom-color: #2457c5; }
   .tabs .cnt { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 9px; background: #fde2e2; color: #c4232b; font-size: 11px; }
-  main { padding: 10px 16px; }
+  main { padding: 10px 16px; display: flex; flex-direction: column; height: calc(100vh - 146px); }
+  main > * { flex: none; }
+  main.scroll { display: block; overflow: auto; }
+  .tool { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; flex-wrap: wrap; }
+  .tool .legend { margin: 0; }
+  button.dupon { background: #c4232b; border-color: #c4232b; color: #fff; }
+  .bottom { margin-top: 8px; }
+  .bottom .check, .bottom .focus { margin: 6px 0 0; }
+  .net { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 1100px) { .net { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 1px solid #dfe3ea; border-radius: 9px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 6px; font-size: 14px; }
+  .card svg { width: 100%; height: auto; display: block; }
+  .card svg .nd { cursor: pointer; }
+  .card svg text { pointer-events: none; }
+  .rank { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; margin-top: 6px; }
+  .rank td, .rank th { height: 24px; padding: 0 6px; border-bottom: 1px solid #eef1f5; }
+  .rank th { background: #eef2f8; position: static; text-align: left; }
   .drop { border: 2px dashed #b9c4d8; border-radius: 10px; padding: 40px; text-align: center; background: #fff; color: #6b7585; }
   .check { padding: 8px 14px; border-radius: 8px; margin-bottom: 8px; border: 1px solid; }
   .check.ok { background: #e5f5ec; border-color: #a9dcbf; color: #0f4f2b; }
@@ -30,7 +47,7 @@
   .check small { display: block; opacity: .85; }
   .legend { margin: 0 0 6px; font-size: 12px; color: #6b7585; }
   .legend i { display: inline-block; width: 14px; height: 11px; vertical-align: -1px; margin: 0 4px 0 10px; border: 1px solid #ddd; }
-  .wrap { overflow: auto; height: calc(100vh - 250px); min-height: 300px; background: #fff; border: 1px solid #dfe3ea; border-radius: 8px; }
+  .wrap { overflow: auto; flex: 1 1 auto; min-height: 200px; background: #fff; border: 1px solid #dfe3ea; border-radius: 8px; }
   table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 12px; table-layout: fixed; }
   th, td { border-right: 1px solid #eef1f5; border-bottom: 1px solid #eef1f5; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 24px; }
   thead th { position: sticky; background: #eef2f8; z-index: 2; text-align: center; line-height: 1.15; }
@@ -72,12 +89,13 @@
   td.b { font-weight: bold; }
   .fix { position: sticky; background: #fff; z-index: 1; }
   thead .fix { z-index: 3; background: #eef2f8; }
+  .lastfix, thead th[data-k=sum] { box-shadow: 3px 0 4px -2px rgba(0,0,0,.18); }
   .muted { color: #8a93a3; }
 </style>
 </head>
 <body>
 <header>
-  <h1>스케줄 중복 조정 v5</h1>
+  <h1>스케줄 중복 조정 v6</h1>
   <span class="note">🔒 오프라인 · 데이터는 이 PC 브라우저에서만 처리</span>
   <span class="sp"></span>
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
@@ -92,8 +110,8 @@
 </div>
 <nav class="tabs" id="tabs" hidden>
   <button data-tab="all" class="on">전체 스케줄</button>
-  <button data-tab="dup">중복 어사인 인원 <span class="cnt" id="dupCnt">0</span></button>
   <button data-tab="w52">52시간 초과 어사인 인원 <span class="cnt" id="w52Cnt">0</span></button>
+  <button data-tab="net">어사인 분석</button>
 </nav>
 <main id="main">
   <div class="drop">엑셀 파일을 여기에 끌어 놓거나 [엑셀 열기]를 누르세요.<br>원본 파일은 읽기만 하며 변경하지 않습니다.</div>
@@ -440,20 +458,9 @@ function renderAll(keep) {
   const oldW = $('wrap_' + S.tab), sc = keep && oldW ? [oldW.scrollTop, oldW.scrollLeft] : null;
   const R = S.R, dates = periodDates();
   const lines = R.lines.filter(l => !S.dept || l.dept === S.dept);
-  // 중복 어사인 (같은 직급+성명의 하루 합계 > 10시간)
-  const dupRows = [], dupPeople = new Set(), seen = new Set();
-  for (const l of lines) {
-    if (seen.has(l.person)) continue; seen.add(l.person);
-    const pd = R.personDay.get(l.person);
-    for (const d of dates) if ((pd[d] || 0) > q(DUP)) {
-      const all = R.byPerson.get(l.person).filter(x => x.days[d]);   // 내역은 모든 프로젝트
-      dupPeople.add(l.person);
-      dupRows.push({ d, grade: l.grade, name: l.name, dept: [...new Set(all.map(x => x.dept))].join(', '),
-        total: pd[d], over: pd[d] - q(DUP), n: all.length,
-        detail: all.map(x => `${x.wbs}${x.proj ? '(' + x.proj + ')' : ''} ${fmt(x.days[d])}h`).join(' + ') });
-    }
-  }
-  $('dupCnt').textContent = dupPeople.size;
+  // 중복 어사인 인원 (같은 직급+성명의 하루 합계 > 10시간)
+  const dupPeople = new Set();
+  for (const l of lines) { if (dupPeople.has(l.person)) continue; const pd = R.personDay.get(l.person); if (dates.some(d => (pd[d] || 0) > q(DUP))) dupPeople.add(l.person); }
   // 52시간 초과 (같은 직급+성명, 월~일 주간 합계) — 기간과 겹치는 주
   const weeks = [...new Set(dates.map(weekStart))];
   const w52Rows = [], w52People = new Set(); const seen2 = new Set();
@@ -476,44 +483,37 @@ function renderAll(keep) {
   $('info').textContent = `표시 ${lines.length.toLocaleString()}행 · ${dates.length}일`;
 
   const ok = R.rawSum === R.tableSum && !R.fails.length;
-  let h = `<div class="check ${ok ? 'ok' : 'err'}">${ok ? '✔' : '✖'} [업로드 시 검증] 원본 합계 <b>${fmt(R.rawSum)}</b>시간 ${R.rawSum === R.tableSum ? '=' : '≠'} 표 합계 <b>${fmt(R.tableSum)}</b>시간
+  const check = `<div class="check ${ok ? 'ok' : 'err'}">${ok ? '✔' : '✖'} [업로드 시 검증] 원본 합계 <b>${fmt(R.rawSum)}</b>시간 ${R.rawSum === R.tableSum ? '=' : '≠'} 표 합계 <b>${fmt(R.tableSum)}</b>시간
     <small>${esc(S.file)} · 데이터 ${R.lines.length.toLocaleString()}행 · WBS ${R.wbsCount.toLocaleString()}개 · 날짜 ${R.dates.length}일 · 시간 셀 ${R.cells.toLocaleString()}개</small>
     ${R.fails.length ? `<small><b>숫자 인식 실패 ${R.fails.length}건 (합계에서 빠짐):</b> ${esc(R.fails.slice(0, 20).join(', '))}${R.fails.length > 20 ? ' …' : ''}</small>` : ''}
     ${R.noName ? `<small><b>성명이 비어 있는 행 ${R.noName}개</b>의 시간이 표에 반영되지 않았습니다.</small>` : ''}
     ${R.notes.map(n => `<small>※ ${esc(n)}</small>`).join('')}
     ${S.edits.size ? `<small><b>✎ 수정된 셀 ${S.edits.size}개</b> (파란 테두리) — [엑셀 내려받기]로 원본 양식에 반영해 저장할 수 있습니다. <a href="#" id="undoAll">수정 모두 취소</a></small>` : ''}</div>`;
+  let h = '', bottom = '';
 
   if (S.tab === 'all') {
     const t0 = S.tables.all || (S.tables.all = { sort: null, f: {} });
     const F = S.focus;
-    t0.pre = F ? (F.mode === 'all' ? (r => F.wbs.has(r.wbs)) : (r => r.person === F.person && F.wbs.has(r.wbs))) : null;
-    if (F) h += `<div class="focus">🔎 <b>${esc(F.name)} (${esc(F.grade)})</b> · ${F.d} ${F.mode === 'all' ? '중복 업무에 어사인된 전체 인원' : '중복 업무'} 보는 중 (${[...F.wbs].map(esc).join(', ')}) <button class="ghost" id="unfocus">전체 보기</button></div>`;
+    const fF = F ? (F.mode === 'all' ? (r => F.wbs.has(r.wbs)) : (r => r.person === F.person && F.wbs.has(r.wbs))) : null;
+    const fD = S.dupOnly ? (r => dupPeople.has(r.person)) : null;
+    t0.pre = fF || fD ? (r => (!fF || fF(r)) && (!fD || fD(r))) : null;
+    if (F) bottom += `<div class="focus">🔎 <b>${esc(F.name)} (${esc(F.grade)})</b> · ${F.d} ${F.mode === 'all' ? '중복 업무에 어사인된 전체 인원' : '중복 업무'} 보는 중 (${[...F.wbs].map(esc).join(', ')}) <button class="ghost" id="unfocus">전체 보기</button></div>`;
+    if (S.dupOnly) bottom += `<div class="focus">🔴 중복 어사인 인원 <b>${dupPeople.size}</b>명만 보는 중 <button class="ghost" id="undup">전체 보기</button></div>`;
     makeTable('all', [
-      { key: 'dept', label: '부서', w: 90, fix: 1, search: 1, get: r => r.dept },
-      { key: 'grade', label: '직급', w: 60, fix: 1, search: 1, get: r => r.grade },
-      { key: 'name', label: '성명', w: 70, fix: 1, search: 1, get: r => r.name },
-      { key: 'wbs', label: 'WBS Code', w: 100, search: 1, get: r => r.wbs },
-      { key: 'proj', label: '프로젝트명', w: 160, search: 1, get: r => r.proj },
-      { key: 'amt', label: '계약금액', w: 110, num: 1, search: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
-      { key: 'sum', label: '기간 합계', w: 84, num: 1, get: r => sumIn(r.days, dates), text: r => fmt(sumIn(r.days, dates)), html: r => fmt(sumIn(r.days, dates)), cls: () => 'b' },
+      { key: 'dept', label: '부서', w: 90, fix: 1, get: r => r.dept },
+      { key: 'grade', label: '직급', w: 60, fix: 1, get: r => r.grade },
+      { key: 'name', label: '성명', w: 70, fix: 1, get: r => r.name },
+      { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs },
+      { key: 'proj', label: '프로젝트명', w: 150, fix: 1, get: r => r.proj },
+      { key: 'amt', label: '계약금액', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
+      { key: 'sum', label: '기간 합계', w: 84, fix: 1, num: 1, get: r => sumIn(r.days, dates), text: r => fmt(sumIn(r.days, dates)), html: r => fmt(sumIn(r.days, dates)), cls: () => 'b lastfix' },
       ...dates.map(d => ({ key: 'd' + d, date: d, w: 54, num: 1, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
         get: r => r.days[d], text: r => fmt(r.days[d]), html: r => fmt(r.days[d]),
         cls: r => (r.days[d] && isDup(r.person, d) ? 'dup' : 'ed' + (isWE(d) ? ' we' : '')) + (S.edits.has(r.row + '|' + d) ? ' edt' : '') })),
     ], lines);
-    h += `<p class="legend">프로젝트 × 직원 행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 칸 클릭: 수정 · 붉은 칸 클릭: 중복 내역<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과 (중복 어사인)<i style="background:#f6f7f9"></i>주말</p>` + tableHtml('all');
-  } else if (S.tab === 'dup') {
-    makeTable('dup', [
-      { key: 'd', label: '날짜', w: 100, search: 1, get: r => r.d, html: r => `${r.d} (${WD[wdi(r.d)]})` },
-      { key: 'dept', label: '부서', w: 110, search: 1, get: r => r.dept },
-      { key: 'grade', label: '직급', w: 65, search: 1, get: r => r.grade },
-      { key: 'name', label: '성명', w: 75, search: 1, get: r => r.name },
-      { key: 'total', label: '일 합계', w: 70, num: 1, get: r => r.total, text: r => fmt(r.total), html: r => fmt(r.total), cls: () => 'dup' },
-      { key: 'over', label: `초과(${DUP}h↑)`, w: 80, num: 1, get: r => r.over, text: r => fmt(r.over), html: r => fmt(r.over) },
-      { key: 'n', label: '프로젝트 수', w: 95, num: 1, get: r => r.n },
-      { key: 'detail', label: '프로젝트별 투입 내역', w: 620, get: r => r.detail },
-    ], dupRows);
-    h += `<p class="legend">중복 어사인: 같은 직급·성명의 하루 합계가 ${DUP}시간 초과 · 인원 <b>${dupPeople.size}</b>명 · <b>${dupRows.length}</b>건 (선택한 부서·기간 기준)</p>` + tableHtml('dup');
-  } else {
+    h += `<div class="tool"><button id="dupBtn" class="${S.dupOnly ? 'dupon' : 'ghost'}">${S.dupOnly ? '✔ ' : ''}중복 어사인 인원만 보기 (${dupPeople.size}명)</button>
+      <p class="legend">행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 칸 클릭: 수정 · 붉은 칸 클릭: 중복 내역<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과<i style="background:#f6f7f9"></i>주말</p></div>` + tableHtml('all');
+  } else if (S.tab === 'w52') {
     makeTable('w52', [
       { key: 'w', label: '주간(월~일)', w: 160, get: r => r.w, text: r => `${r.w} ~ ${addDays(r.w, 6)}`, html: r => `${r.w} ~ ${addDays(r.w, 6).slice(5)}` },
       { key: 'dept', label: '부서', w: 110, get: r => r.dept },
@@ -524,16 +524,91 @@ function renderAll(keep) {
       ...['월', '화', '수', '목', '금', '토', '일'].map((x, i) => ({ key: 'd' + i, label: x, w: 48, num: 1, get: r => r.days[i] || null, text: r => fmt(r.days[i] || null), html: r => fmt(r.days[i] || null), cls: r => r.days[i] > q(DUP) ? 'b' : '', attr: r => r.tips[i] ? `data-tip="${esc(r.tips[i])}"` : '' })),
       { key: 'n', label: '프로젝트 수', w: 95, num: 1, get: r => r.n },
     ], w52Rows);
-    h += `<p class="legend">52시간 초과: 같은 직급·성명의 월~일 주간 합계가 ${W52}시간 초과 (모든 프로젝트 합산) · 인원 <b>${w52People.size}</b>명 · <b>${w52Rows.length}</b>건 (선택한 부서·기간과 겹치는 주)</p>` + tableHtml('w52');
+    h += `<p class="legend">52시간 초과: 같은 직급·성명의 월~일 주간 합계가 ${W52}시간 초과 (모든 프로젝트 합산) · 인원 <b>${w52People.size}</b>명 · <b>${w52Rows.length}</b>건 (선택한 부서·기간과 겹치는 주) · 요일 칸에 커서: 업무 구성</p>` + tableHtml('w52');
+  } else {
+    h += renderNet(lines, dates);
   }
-  $('main').innerHTML = h;
+  const m = $('main');
+  m.classList.toggle('scroll', S.tab === 'net');
+  m.innerHTML = h + `<div class="bottom">${bottom}${check}</div>`;
   if ($('unfocus')) $('unfocus').onclick = () => { S.focus = null; renderAll(); };
+  if ($('undup')) $('undup').onclick = () => { S.dupOnly = false; renderAll(); };
+  if ($('dupBtn')) $('dupBtn').onclick = () => { S.dupOnly = !S.dupOnly; renderAll(); };
   if ($('undoAll')) $('undoAll').onclick = e => { e.preventDefault(); if (!confirm('수정한 내용을 모두 원래 값으로 되돌릴까요?')) return;
     for (const x of [...S.edits.values()]) setHours(x.line, x.d, x.orig == null ? null : x.orig / Q); renderAll(true); };
+  if (S.tab === 'net') { bindNet(); return; }
   const id = S.tab, w = $('wrap_' + id);
   w.onscroll = () => drawBody(id);
   if (sc) { w.scrollTop = sc[0]; w.scrollLeft = sc[1]; }
   drawBody(id);
+}
+
+/* ───────── 어사인 분석: 함께 일한 인원 / 참여 업무 네트워크 ───────── */
+const pLabel = p => { const [g, n] = p.split('|'); return `${n} (${g})`; };
+function renderNet(lines, dates) {
+  const R = S.R;
+  const people = [...new Set(lines.map(l => l.person))].sort((a, b) => pLabel(a).localeCompare(pLabel(b), 'ko'));
+  let h = `<div class="tool"><b>성명 선택</b> <input id="netQ" list="netList" placeholder="성명 입력 또는 선택" value="${S.netP ? esc(pLabel(S.netP)) : ''}" style="width:220px">
+    <datalist id="netList">${people.map(p => `<option value="${esc(pLabel(p))}">`).join('')}</datalist>
+    <span class="legend">선택한 부서·기간 기준 · 동그라미 크기 = 투입시간 · 함께 일한 인원 동그라미를 클릭하면 그 사람 기준으로 바뀝니다</span></div>`;
+  const P = S.netP;
+  if (!P || !R.byPerson.has(P)) return h + `<div class="card"><p class="muted">성명을 선택하세요. (${people.length.toLocaleString()}명)</p></div>`;
+  const hoursOf = l => sumIn(l.days, dates);
+  // 선택 인원의 참여 업무
+  const projs = new Map();
+  for (const l of R.byPerson.get(P)) { const v = hoursOf(l); if (!v) continue; const x = projs.get(l.wbs) || { wbs: l.wbs, proj: l.proj, v: 0 }; x.v += v; projs.set(l.wbs, x); }
+  // 같은 업무에 어사인된 다른 인원 (함께한 시간 = 공동 업무에서 그 인원의 투입시간)
+  const byWbs = new Map(); for (const l of R.lines) { if (!projs.has(l.wbs)) continue; if (!byWbs.has(l.wbs)) byWbs.set(l.wbs, []); byWbs.get(l.wbs).push(l); }
+  const mates = new Map();
+  for (const [w, ls] of byWbs) for (const l of ls) {
+    if (l.person === P) continue; const v = hoursOf(l); if (!v) continue;
+    const x = mates.get(l.person) || { p: l.person, v: 0, ws: new Set(), dept: l.dept }; x.v += v; x.ws.add(w); mates.set(l.person, x);
+  }
+  const mt = [...mates.values()].sort((a, b) => b.v - a.v), pr = [...projs.values()].sort((a, b) => b.v - a.v);
+  const myTot = pr.reduce((a, b) => a + b.v, 0);
+  const [g, n] = P.split('|');
+  h += `<div class="net">
+    <div class="card"><h3>함께 일한 인원 <span class="muted">${mt.length}명${mt.length > 24 ? ' (상위 24명 표시)' : ''}</span></h3>
+      ${graph(n, g, fmt(myTot) + 'h', mt.slice(0, 24).map(x => { const [gg, nn] = x.p.split('|'); return { id: x.p, t1: nn, t2: gg, v: x.v,
+        tip: `${nn} (${gg}, ${x.dept})\n함께한 업무 ${x.ws.size}개 · 그 인원 투입 ${fmt(x.v)}h\n` + [...x.ws].map(w => '• ' + w + ' ' + (projs.get(w).proj || '')).join('\n') }; }), '#4a78d6', true)}
+      <table class="rank"><tr><th>#</th><th>성명</th><th>직급</th><th>함께한 업무</th><th style="text-align:right">투입시간</th></tr>
+      ${mt.slice(0, 15).map((x, i) => { const [gg, nn] = x.p.split('|'); return `<tr><td>${i + 1}</td><td>${esc(nn)}</td><td>${esc(gg)}</td><td>${x.ws.size}개</td><td class="n">${fmt(x.v)}</td></tr>`; }).join('')}</table></div>
+    <div class="card"><h3>참여한 업무 <span class="muted">${pr.length}개${pr.length > 24 ? ' (상위 24개 표시)' : ''}</span></h3>
+      ${graph(n, g, fmt(myTot) + 'h', pr.slice(0, 24).map(x => ({ id: '', t1: x.wbs, t2: x.proj, v: x.v, tip: `${x.wbs} ${x.proj}\n${n} 투입 ${fmt(x.v)}h · 참여 인원 ${new Set(byWbs.get(x.wbs).map(l => l.person)).size}명` })), '#e08a2e', false)}
+      <table class="rank"><tr><th>#</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">투입시간</th><th style="text-align:right">비중</th></tr>
+      ${pr.slice(0, 15).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.wbs)}</td><td>${esc(x.proj)}</td><td class="n">${fmt(x.v)}</td><td class="n">${myTot ? Math.round(x.v / myTot * 100) : 0}%</td></tr>`).join('')}</table></div>
+  </div>`;
+  return h;
+}
+// 가운데 원(선택 인원) + 주위 원(크기 = 시간) + 연결선
+function graph(cName, cSub, cVal, nodes, color, clickable) {
+  const W = 620, H = 560, cx = W / 2, cy = H / 2;
+  if (!nodes.length) return `<p class="muted">선택한 기간에 해당 데이터가 없습니다.</p>`;
+  const max = Math.max(...nodes.map(x => x.v));
+  const two = nodes.length > 12;
+  let lines = '', circles = '';
+  nodes.forEach((x, i) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / nodes.length;
+    const rr = two ? (i % 2 ? 235 : 165) : 200;
+    const x0 = cx + rr * Math.cos(a), y0 = cy + rr * Math.sin(a) * 0.92;
+    const r = 15 + 27 * Math.sqrt(x.v / max);
+    lines += `<line x1="${cx}" y1="${cy}" x2="${x0}" y2="${y0}" stroke="${color}" stroke-opacity=".35" stroke-width="${1 + 5 * x.v / max}"/>`;
+    const fs = Math.max(9, Math.min(13, r / 2.6));
+    const t1 = x.t1.length > 9 ? x.t1.slice(0, 8) + '…' : x.t1, t2 = (x.t2 || '').length > 8 ? x.t2.slice(0, 7) + '…' : (x.t2 || '');
+    circles += `<g class="nd" ${clickable ? `data-p="${esc(x.id)}"` : ''}><title>${esc(x.tip)}</title>
+      <circle cx="${x0}" cy="${y0}" r="${r}" fill="${color}" fill-opacity="${.25 + .6 * x.v / max}" stroke="#fff" stroke-width="2"/>
+      <text x="${x0}" y="${y0 + (r > 24 ? -1 : 4)}" text-anchor="middle" font-size="${fs}" font-weight="bold" fill="#1f2733">${esc(t1)}</text>
+      ${r > 24 ? `<text x="${x0}" y="${y0 + fs + 1}" text-anchor="middle" font-size="${fs - 2}" fill="#333">${esc(t2)}</text>` : ''}</g>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">${lines}${circles}
+    <circle cx="${cx}" cy="${cy}" r="56" fill="#16233b"/><text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="16" font-weight="bold" fill="#fff">${esc(cName)}</text>
+    <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="11" fill="#c9d4ea">${esc(cSub)}</text><text x="${cx}" y="${cy + 28}" text-anchor="middle" font-size="11" fill="#c9d4ea">${esc(cVal)}</text></svg>`;
+}
+function bindNet() {
+  const q0 = $('netQ');
+  q0.onchange = () => { const v = q0.value.trim(); const p = [...S.R.byPerson.keys()].find(k => pLabel(k) === v) || [...S.R.byPerson.keys()].find(k => k.split('|')[1] === v);
+    if (p) { S.netP = p; renderAll(); } else if (v) alert('해당 성명을 찾을 수 없습니다.'); };
+  document.querySelectorAll('.nd[data-p]').forEach(g => g.onclick = () => { S.netP = g.dataset.p; renderAll(); });
 }
 
 /* ───────── 이벤트 ───────── */
@@ -576,7 +651,7 @@ document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.
 $('dept').onchange = e => { S.dept = e.target.value; renderAll(); };
 $('from').onchange = e => { S.from = e.target.value || S.R.dates[0]; if (S.to < S.from) { S.to = S.from; $('to').value = S.to; } renderAll(); };
 $('to').onchange = e => { S.to = e.target.value || S.R.dates[S.R.dates.length - 1]; if (S.to < S.from) { S.from = S.to; $('from').value = S.from; } renderAll(); };
-$('reset').onclick = () => { S.dept = ''; S.focus = null; S.from = S.R.dates[0]; S.to = S.R.dates[S.R.dates.length - 1]; S.tables = {};
+$('reset').onclick = () => { S.dept = ''; S.focus = null; S.dupOnly = false; S.from = S.R.dates[0]; S.to = S.R.dates[S.R.dates.length - 1]; S.tables = {};
   $('dept').value = ''; $('from').value = S.from; $('to').value = S.to; renderAll(); };
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.tab;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); renderAll(); };
