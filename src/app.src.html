@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v10</title>
+<title>스케줄 중복 조정 v11</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px/1.5 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -95,6 +95,16 @@
   td.cnt1 { background: #eef7e1; } td.cnt2 { background: #c9e59a; } td.cnt3 { background: #86BC25; }
   td.idle { background: #fff1c2; cursor: help; font-weight: bold; }
   td.idle0 { background: #ffd966; cursor: help; font-weight: bold; }
+  .split { display: flex; gap: 12px; flex: 1 1 auto; min-height: 0; }
+  .split .lft { flex: 7; min-width: 0; display: flex; flex-direction: column; }
+  .split .rgt { flex: 3; min-width: 0; overflow: auto; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; padding: 10px 12px; }
+  .rgt h3 { margin: 0 0 6px; font-size: 14px; }
+  .rgt table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; }
+  .rgt th { position: sticky; top: -10px; background: #f2f2f2; height: 28px; padding: 0 5px; }
+  .rgt td { height: 26px; padding: 0 5px; border-bottom: 1px solid #eee; }
+  .rgt tr.pick td { background: #eef7e1; }
+  .rgt tbody tr { cursor: pointer; }
+  .bar1 { height: 6px; background: #86BC25; border-radius: 3px; }
   .mf label { display: block; margin: 6px 0; } .mf input { width: 220px; }
   .focus { padding: 6px 12px; margin-bottom: 6px; background: #fff4dc; border: 1px solid #f2d08e; border-radius: 6px; }
   .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.4); z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding-top: 90px; }
@@ -119,7 +129,7 @@
 </head>
 <body>
 <header>
-  <h1>스케줄 중복 조정 v10</h1>
+  <h1>스케줄 중복 조정 v11</h1>
   <span class="note">🔒 오프라인 · 데이터는 이 PC 브라우저에서만 처리</span>
   <span class="sp"></span>
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
@@ -629,8 +639,10 @@ function renderAll(keep) {
   for (const l of lines) {
     if (seen3.has(l.person)) continue; seen3.add(l.person);
     const pd = R.personDay.get(l.person); let n = 0, gap = 0;
-    for (const d of wd) { const v = pd[d] || 0; if (v < q(IDLE)) { n++; gap += q(IDLE) - v; } }
-    if (n) idleRows.push({ person: l.person, grade: l.grade, name: l.name, dept: [...new Set(R.byPerson.get(l.person).map(x => x.dept))].join(', '), pd, n, gap });
+    let big = 0;
+    for (const d of wd) { const v = pd[d] || 0; if (v < q(IDLE)) { n++; gap += q(IDLE) - v; if (q(IDLE) - v >= q(S.idleMin || 0)) big++; } }
+    const pass = S.idleMode === 'day' ? big > 0 : gap >= q(S.idleMin || 0);
+    if (n && pass) idleRows.push({ person: l.person, grade: l.grade, name: l.name, dept: [...new Set(R.byPerson.get(l.person).map(x => x.dept))].join(', '), pd, n, gap });
   }
   $('idleCnt').textContent = idleRows.length || '';
   $('edCnt').textContent = S.edits.size ? new Set([...S.edits.values()].map(e => e.line.person + '|' + e.d)).size : '';
@@ -686,14 +698,15 @@ function renderAll(keep) {
     const map = new Map();
     for (const l of lines) {
       const k = l.wbs + '|' + l.grade;
-      let x = map.get(k); if (!x) { x = { wbs: l.wbs, proj: l.proj, grade: l.grade, day: {}, ppl: new Set() }; map.set(k, x); }
+      let x = map.get(k); if (!x) { x = { wbs: l.wbs, proj: l.proj, amt: l.amt, grade: l.grade, day: {}, ppl: new Set() }; map.set(k, x); }
       for (const d of dates) if (l.days[d]) { (x.day[d] = x.day[d] || []).push([l.name, l.dept, l.days[d]]); x.ppl.add(l.person); }
     }
     const gOrder = g => { const i = ['파트너', '상무', '이사', '디렉터', '시니어매니저', '매니저', '시니어', '스태프', '어소시에이트']. findIndex(x => g.includes(x)); return i < 0 ? 99 : i; };
     const rows = [...map.values()].filter(x => x.ppl.size).sort((a, b) => a.wbs.localeCompare(b.wbs, 'ko', { numeric: true }) || gOrder(a.grade) - gOrder(b.grade) || a.grade.localeCompare(b.grade, 'ko'));
     makeTable('wbsTab', [
       { key: 'wbs', label: 'WBS Code', w: 105, fix: 1, get: r => r.wbs },
-      { key: 'proj', label: '프로젝트명', w: 150, fix: 1, get: r => r.proj },
+      { key: 'proj', label: '프로젝트명', w: 140, fix: 1, get: r => r.proj },
+      { key: 'amt', label: '계약금액', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
       { key: 'grade', label: '직급', w: 70, fix: 1, get: r => r.grade },
       { key: 'n', label: '기간 인원', w: 70, fix: 1, num: 1, get: r => r.ppl.size, cls: () => 'b lastfix' },
       ...dates.map(d => ({ key: 'd' + d, date: d, w: 48, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
@@ -702,7 +715,24 @@ function renderAll(keep) {
 ` + r.day[d].map(([n, dp, v]) => `• ${n} (${dp}) ${fmt(v)}h`).join('\n'))}"` : '' })),
     ], rows);
     S.tables.wbsTab.rowCls = (r, i, rs) => i + 1 < rs.length && rs[i + 1].wbs !== r.wbs ? 'wbsEnd' : '';
-    h += `<p class="legend">업무별 · 일자별 직급별 배정 인원 수 (해당 일에 시간이 있는 인원) · ${rows.length.toLocaleString()}행 · 숫자에 커서: 배정 인원<i style="background:#eef7e1"></i>1명<i style="background:#c9e59a"></i>2명<i style="background:#86BC25"></i>3명 이상</p>` + tableHtml('wbsTab');
+    // 우측: 계약금액 대비 배정 인원·시간 순위
+    const agg = new Map();
+    for (const l of lines) {
+      let x = agg.get(l.wbs); if (!x) { x = { wbs: l.wbs, proj: l.proj, amt: l.amt, h: 0, ppl: new Set() }; agg.set(l.wbs, x); }
+      const v = sumIn(l.days, dates); if (v) { x.h += v; x.ppl.add(l.person); }
+    }
+    const rk = S.rankBy || 'h';
+    const per = x => (rk === 'h' ? x.h / Q : x.ppl.size) / (x.amt / 1e8);
+    const list = [...agg.values()].filter(x => x.amt > 0 && x.h > 0).sort((a, b) => per(b) - per(a));
+    const noAmt = [...agg.values()].filter(x => x.h > 0 && !(x.amt > 0)).length;
+    const mx = list.length ? per(list[0]) : 1;
+    const right = `<div class="rgt"><h3>계약금액 대비 배정 순위</h3>
+      <p class="legend" style="margin:0 0 6px">기준 <select id="rankBy"><option value="h" ${rk === 'h' ? 'selected' : ''}>시간 / 1억원</option><option value="p" ${rk === 'p' ? 'selected' : ''}>인원 / 1억원</option></select> · 선택 기간·부서 기준${noAmt ? ` · 계약금액 없는 업무 ${noAmt}개 제외` : ''} · 행 클릭: 왼쪽 표에서 보기</p>
+      <table><thead><tr><th>#</th><th style="text-align:left">WBS / 프로젝트</th><th style="text-align:right">계약금액</th><th style="text-align:right">인원</th><th style="text-align:right">시간</th><th style="text-align:right">${rk === 'h' ? '시간' : '인원'}/억</th></tr></thead><tbody>
+      ${list.slice(0, 300).map((x, i) => `<tr data-wbs="${esc(x.wbs)}" class="${S.tables.wbsTab.f.wbs && S.tables.wbsTab.f.wbs.has(x.wbs) ? 'pick' : ''}"><td>${i + 1}</td><td><b>${esc(x.wbs)}</b><br><span class="muted">${esc(x.proj)}</span></td><td class="n">${won(x.amt)}</td><td class="n">${x.ppl.size}</td><td class="n">${fmt(x.h)}</td>
+        <td class="n"><b>${per(x).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}</b><div class="bar1" style="width:${Math.max(4, per(x) / mx * 100)}%;margin-left:auto"></div></td></tr>`).join('')}
+      </tbody></table>${list.length > 300 ? `<p class="muted">상위 300개 표시 (전체 ${list.length}개)</p>` : ''}</div>`;
+    h += `<div class="split"><div class="lft"><p class="legend">업무별 · 일자별 직급별 배정 인원 수 (해당 일에 시간이 있는 인원) · ${rows.length.toLocaleString()}행 · 숫자에 커서: 배정 인원<i style="background:#eef7e1"></i>1명<i style="background:#c9e59a"></i>2명<i style="background:#86BC25"></i>3명 이상</p>` + tableHtml('wbsTab') + `</div>${right}</div>`;
   } else if (S.tab === 'idle') {
     const rows = idleRows;
     makeTable('idle', [
@@ -720,7 +750,10 @@ function renderAll(keep) {
 ` +
           (R.byPerson.get(r.person).filter(l => l.days[d]).map(l => `• ${l.wbs} ${l.proj}: ${fmt(l.days[d])}h`).join('\n') || '• 어사인 없음'))}"` })),
     ], rows);
-    h += `<p class="legend">유휴 인원: 평일 하루 합계가 ${IDLE}시간 미만인 인원 (모든 업무 합산) · ${rows.length.toLocaleString()}명 · 칸에 커서: 현재 어사인 정보<i style="background:#ffd966"></i>어사인 없음(0h)<i style="background:#fff1c2"></i>${IDLE}시간 미만</p>` + tableHtml('idle');
+    h += `<div class="tool"><b>기간</b> <input type="date" id="idFrom" value="${S.from}" min="${R.dates[0]}" max="${R.dates[R.dates.length - 1]}"> ~ <input type="date" id="idTo" value="${S.to}" min="${R.dates[0]}" max="${R.dates[R.dates.length - 1]}">
+      <b>유휴 시간</b> <select id="idMode"><option value="sum" ${S.idleMode !== 'day' ? 'selected' : ''}>기간 합계</option><option value="day" ${S.idleMode === 'day' ? 'selected' : ''}>하루 기준</option></select>
+      <input type="number" id="idMin" min="0" step="1" value="${S.idleMin || 0}" style="width:70px"> 시간 이상 <button id="idGo">적용</button></div>
+      <p class="legend">유휴 인원: 평일 하루 합계가 ${IDLE}시간 미만인 인원 (모든 업무 합산) · ${rows.length.toLocaleString()}명 · 칸에 커서: 현재 어사인 정보<i style="background:#ffd966"></i>어사인 없음(0h)<i style="background:#fff1c2"></i>${IDLE}시간 미만</p>` + tableHtml('idle');
   } else if (S.tab === 'edit') {
     makeTable('edit', [
       { key: 'd', label: '일자', w: 105, get: r => r.d, html: r => `${r.d} (${WD[wdi(r.d)]})` },
@@ -740,6 +773,12 @@ function renderAll(keep) {
   m.classList.toggle('scroll', S.tab === 'net');
   m.innerHTML = h + `<div class="bottom">${bottom}${check}</div>`;
   if ($('dlEdits')) $('dlEdits').onclick = downloadEdits;
+  if ($('rankBy')) { $('rankBy').onchange = e => { S.rankBy = e.target.value; renderAll(true); };
+    document.querySelectorAll('.rgt tbody tr').forEach(tr => tr.onclick = () => { const t = S.tables.wbsTab, w = tr.dataset.wbs;
+      if (t.f.wbs && t.f.wbs.size === 1 && t.f.wbs.has(w)) delete t.f.wbs; else t.f.wbs = new Set([w]); renderAll(); }); }
+  if ($('idGo')) $('idGo').onclick = () => { const f = $('idFrom').value || S.R.dates[0], t = $('idTo').value || S.R.dates[S.R.dates.length - 1];
+    S.from = f <= t ? f : t; S.to = f <= t ? t : f; $('from').value = S.from; $('to').value = S.to;
+    S.idleMode = $('idMode').value; S.idleMin = Math.max(0, parseFloat($('idMin').value) || 0); renderAll(); };
   if ($('unfocus')) $('unfocus').onclick = () => { S.focus = null; renderAll(); };
   if ($('undup')) $('undup').onclick = () => { S.dupOnly = false; renderAll(); };
   if ($('dupBtn')) $('dupBtn').onclick = () => { S.dupOnly = !S.dupOnly; renderAll(); };
