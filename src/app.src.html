@@ -5,51 +5,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v12</title>
+<title>스케줄 중복 조정 v13</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font: 13px/1.5 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
+  body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
   header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #000000; color: #fff; }
   header h1 { font-size: 16px; margin: 0; }
   header h1::after { content: '.'; color: #86BC25; font-size: 22px; line-height: 0; }
   header { border-bottom: 3px solid #86BC25; }
   header .note { font-size: 12px; color: #bfbfbf; }
   header .sp { flex: 1; }
-  button { font: inherit; padding: 5px 13px; border-radius: 6px; border: 1px solid #86BC25; background: #86BC25; color: #000; font-weight: bold; cursor: pointer; }
+  button { font: inherit; padding: 3px 10px; border-radius: 6px; border: 1px solid #86BC25; background: #86BC25; color: #000; font-weight: bold; cursor: pointer; }
   button.ghost { background: #fff; color: #26890D; border-color: #c8e19a; }
-  select, input { font: inherit; border: 1px solid #cccccc; border-radius: 5px; padding: 3px 6px; background: #fff; }
-  .bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 9px 16px; background: #fff; border-bottom: 1px solid #d9d9d9; }
-  .bar label { color: #666666; font-size: 12px; }
+  select, input { font: inherit; border: 1px solid #cccccc; border-radius: 4px; padding: 2px 5px; background: #fff; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px 12px; background: #fff; border-bottom: 1px solid #d9d9d9; }
+  .bar label { color: #666666; font-size: 11px; }
   .tabs { display: flex; gap: 2px; padding: 0 16px; background: #fff; border-bottom: 1px solid #d9d9d9; }
   .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: #666666; font-weight: bold; padding: 9px 14px; }
   .tabs button.on { color: #26890D; border-bottom-color: #26890D; }
   .tabs .cnt:empty, .tabs .cnt.zero { display: none; }
   .tabs .cnt { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 9px; background: #fde2e2; color: #c4232b; font-size: 11px; }
   body { display: flex; height: 100vh; overflow: hidden; }
-  aside { width: 230px; flex: none; background: #000; color: #fff; display: flex; flex-direction: column; padding: 18px 14px 14px; gap: 6px; }
-  aside .logo { font: bold 30px/1 Arial, Helvetica, sans-serif; letter-spacing: -1px; color: #fff; }
+  aside { width: 140px; flex: none; background: #000; color: #fff; display: flex; flex-direction: column; padding: 12px 8px 10px; gap: 5px; }
+  aside .logo { font: bold 20px/1 Arial, Helvetica, sans-serif; letter-spacing: -1px; color: #fff; }
   aside .logo span { color: #86BC25; }
-  aside .appname { font-size: 12px; color: #bfbfbf; margin: 2px 0 14px; }
+  aside .appname { font-size: 10px; color: #bfbfbf; margin: 2px 0 8px; }
   aside nav { display: flex; flex-direction: column; gap: 2px; }
-  aside .grp { font-size: 11.5px; color: #86BC25; font-weight: bold; letter-spacing: .5px; margin: 12px 4px 4px; text-transform: uppercase; }
-  aside nav button { text-align: left; background: none; border: 0; border-left: 3px solid transparent; border-radius: 0; color: #d9d9d9; font-weight: normal; padding: 8px 10px 8px 14px; display: flex; align-items: center; }
+  aside .grp { font-size: 10px; margin: 8px 2px 2px !important; color: #86BC25; font-weight: bold; letter-spacing: .5px; margin: 12px 4px 4px; text-transform: uppercase; }
+  aside nav button { text-align: left; background: none; border: 0; border-left: 3px solid transparent; border-radius: 0; color: #d9d9d9; font-weight: normal; padding: 5px 4px 5px 7px; display: flex; align-items: center; gap: 3px; line-height: 1.3; }
   aside nav button:hover { background: #1a1a1a; color: #fff; }
   aside nav button.on { background: #1f1f1f; color: #fff; border-left-color: #86BC25; font-weight: bold; }
-  aside .cnt { margin-left: auto; display: inline-block; padding: 0 7px; border-radius: 9px; background: #c4232b; color: #fff; font-size: 11px; font-weight: bold; }
+  aside .cnt { margin-left: auto; display: inline-block; padding: 0 5px; border-radius: 9px; background: #c4232b; color: #fff; font-size: 9.5px; font-weight: bold; }
   aside .cnt.g { background: #86BC25; color: #000; }
   aside .cnt:empty { display: none; }
   aside .sp { flex: 1; }
-  aside > button { width: 100%; }
-  aside .note { font-size: 11px; color: #8c8c8c; margin-top: 6px; }
+  aside > button { width: 100%; padding: 4px 4px; font-size: 10.5px; line-height: 1.3; }
+  aside .note { font-size: 9.5px; color: #8c8c8c; margin-top: 6px; }
   .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .subtabs { display: flex; gap: 2px; border-bottom: 1px solid #d9d9d9; margin: -4px 0 8px; }
   .subtabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: #666; padding: 6px 14px; }
   .subtabs button.on { color: #26890D; border-bottom-color: #26890D; }
   .subtabs .cnt { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 9px; background: #86BC25; color: #000; font-size: 11px; }
-  .gr { display: inline-block; padding: 0 6px; margin-right: 3px; border-radius: 9px; background: #eef7e1; border: 1px solid #c8e19a; font-size: 11px; line-height: 16px; }
+  .gr { display: inline-block; padding: 0 5px; margin-right: 2px; border-radius: 8px; font-size: 10px; line-height: 15px; font-weight: bold; }
+  .sugw { position: relative; display: inline-block; }
+  .sug { position: absolute; left: 0; top: 100%; z-index: 30; background: #fff; border: 1px solid #bfbfbf; border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.15); max-height: 260px; overflow: auto; min-width: 100%; }
+  .sug div { padding: 3px 8px; cursor: pointer; white-space: nowrap; }
+  .sug div.on, .sug div:hover { background: #eef7e1; }
+  .sug b { color: #26890D; }
+  .rgt { display: flex; flex-direction: column; }
+  .rgt .wrap { min-height: 120px; }
+  td.over { color: #c4232b; font-weight: bold; } td.under { color: #0D8390; font-weight: bold; }
   .splitter { width: 8px; flex: none; cursor: col-resize; background: linear-gradient(to right, transparent 3px, #bfbfbf 3px, #bfbfbf 5px, transparent 5px); }
   .splitter:hover, .splitter.drag { background: linear-gradient(to right, transparent 2px, #86BC25 2px, #86BC25 6px, transparent 6px); }
-  main { padding: 10px 16px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  main { padding: 8px 12px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
   main > * { flex: none; }
   main.scroll { display: block; overflow: auto; }
   .tool { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; flex-wrap: wrap; }
@@ -60,11 +68,11 @@
   .net { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 1100px) { .net { grid-template-columns: 1fr; } }
   .card { background: #fff; border: 1px solid #d9d9d9; border-radius: 9px; padding: 12px 14px; }
-  .card h3 { margin: 0 0 6px; font-size: 14px; }
+  .card h3 { margin: 0 0 4px; font-size: 12.5px; }
   .card svg { width: 100%; height: auto; display: block; }
   .card svg .nd { cursor: pointer; }
   .card svg text { pointer-events: none; }
-  .rank { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; margin-top: 6px; }
+  .rank { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 11px; margin-top: 6px; }
   .rank td, .rank th { height: 24px; padding: 0 6px; border-bottom: 1px solid #eef1f5; }
   .rank th { background: #f2f2f2; position: static; text-align: left; }
   .drop { border: 2px dashed #bfbfbf; border-radius: 10px; padding: 40px; text-align: center; background: #fff; color: #666666; }
@@ -72,16 +80,16 @@
   .check.ok { background: #eef7e1; border-color: #bfe08a; color: #26560a; }
   .check.err { background: #fde8e8; border-color: #f3b8bb; color: #7c1218; }
   .check small { display: block; opacity: .85; }
-  .legend { margin: 0 0 6px; font-size: 12px; color: #666666; }
+  .legend { margin: 0 0 4px; font-size: 11px; color: #666666; }
   .legend i { display: inline-block; width: 14px; height: 11px; vertical-align: -1px; margin: 0 4px 0 10px; border: 1px solid #ddd; }
   .wrap { overflow: auto; flex: 1 1 auto; min-height: 200px; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; }
-  table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 12px; table-layout: fixed; }
-  th, td { border-right: 1px solid #eef1f5; border-bottom: 1px solid #eef1f5; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 24px; }
+  table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 11px; table-layout: fixed; }
+  th, td { border-right: 1px solid #eef1f5; border-bottom: 1px solid #eef1f5; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 21px; padding: 0 4px; }
   thead th { position: sticky; background: #f2f2f2; z-index: 2; text-align: center; line-height: 1.15; }
-  thead th { position: sticky; top: 0; height: 38px; padding: 0 15px 0 2px; }
+  thead th { position: sticky; top: 0; height: 32px; padding: 0 14px 0 2px; }
   thead th .fb { position: absolute; right: 2px; bottom: 3px; width: 14px; height: 14px; line-height: 12px; font-size: 9px; border: 1px solid #bfbfbf; border-radius: 3px; background: #fff; color: #555; padding: 0; cursor: pointer; }
   thead th .fb.on { background: #26890D; color: #fff; border-color: #26890D; }
-  .pop { position: fixed; z-index: 50; background: #fff; border: 1px solid #bfbfbf; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.18); width: 240px; padding: 8px; font-size: 12px; }
+  .pop { position: fixed; z-index: 50; background: #fff; border: 1px solid #bfbfbf; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.18); width: 230px; padding: 7px; font-size: 11px; }
   .pop button { display: block; width: 100%; text-align: left; background: none; border: 0; color: #1a1a1a; padding: 4px 6px; border-radius: 4px; }
   .pop button:hover { background: #f1f8e6; }
   .pop .list { max-height: 220px; overflow: auto; border: 1px solid #e3e7ee; border-radius: 4px; margin: 6px 0; padding: 3px 5px; }
@@ -98,7 +106,7 @@
   td.dup.edt { color: #c4232b; }
   td input.cell { width: 100%; height: 22px; border: 0; outline: 2px solid #26890D; text-align: right; padding: 0 3px; border-radius: 0; }
   .modal input.h { width: 80px; text-align: right; }
-  .tip { position: fixed; z-index: 60; background: #1a1a1a; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 12px; pointer-events: none; white-space: pre; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .tip { position: fixed; z-index: 60; background: #1a1a1a; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 11px; pointer-events: none; white-space: pre; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   td[data-tip] { cursor: help; }
   td.sel { background: #e3f1cc !important; outline: 1px solid #26890D; outline-offset: -1px; }
   .wk input.h { width: 62px; }
@@ -123,11 +131,11 @@
   .split { gap: 4px; }
   .split .lft { flex: 1; min-width: 200px; display: flex; flex-direction: column; }
   .split .rgt { flex: none; min-width: 220px; overflow: auto; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; padding: 10px 12px; }
-  .rgt h3 { margin: 0 0 6px; font-size: 14px; }
+  .rgt h3 { margin: 0 0 4px; font-size: 12.5px; }
   .rgt table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; }
   .rgt th { position: sticky; top: -10px; background: #f2f2f2; height: 28px; padding: 0 5px; }
   .rgt td { height: 26px; padding: 0 5px; border-bottom: 1px solid #eee; }
-  .rgt tr.pick td { background: #eef7e1; }
+  .rgt tr.pick td, tr.pickrow td { background: #eef7e1 !important; }
   .rgt tbody tr { cursor: pointer; }
   .bar1 { height: 6px; background: #86BC25; border-radius: 3px; }
   .mf label { display: block; margin: 6px 0; } .mf input { width: 220px; }
@@ -136,11 +144,11 @@
   .modal { background: #fff; border-radius: 9px; min-width: 520px; max-width: 900px; box-shadow: 0 16px 40px rgba(0,0,0,.25); }
   .modal header { background: #fff; color: #1a1a1a; border-bottom: 1px solid #d9d9d9; font-weight: bold; }
   .modal .body { padding: 12px 16px; }
-  .modal table { width: 100%; table-layout: auto; font-size: 13px; }
+  .modal table { width: 100%; table-layout: auto; font-size: 11.5px; }
   .modal td, .modal th { height: 28px; padding: 0 8px; }
   .modal th { background: #f2f2f2; position: static; }
   .modal .ft { padding: 10px 16px; border-top: 1px solid #d9d9d9; display: flex; justify-content: flex-end; gap: 8px; }
-  thead th .wd { display: block; font-size: 10.5px; font-weight: normal; color: #666666; }
+  thead th .wd { display: block; font-size: 9.5px; font-weight: normal; color: #666666; }
   thead th.we { background: #e6e6e6; color: #b33; }
   td.we { background: #f6f7f9; }
   td.n { text-align: right; }
@@ -155,7 +163,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v12</div>
+  <div class="appname">스케줄 중복 조정 v13</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -193,7 +201,7 @@ const COL = { wbs: 0, proj: 3, amt: 8, dept: 13, grade: 14, name: 15, dateStart:
 const W52 = 52;                       // 같은 직급+성명의 월~일 주간 합계가 52시간 초과
 const IDLE = 8;                       // 평일 하루 합계가 8시간 미만 → 유휴
 const DUP = 10;                       // 같은 직급+성명의 하루 합계가 10시간 초과 → 중복 어사인
-const ROW_H = 24;
+const ROW_H = 21;
 const Q = 10000, q = v => Math.round(v * Q);
 const fmt = n => n == null ? '' : (n / Q).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -706,7 +714,7 @@ function renderAll(keep) {
       { key: 'proj', label: '프로젝트명', w: 150, fix: 1, get: r => r.proj },
       { key: 'amt', label: '계약금액', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
       { key: 'sum', label: '기간 합계', w: 84, fix: 1, num: 1, get: r => sumIn(r.days, dates), text: r => fmt(sumIn(r.days, dates)), html: r => fmt(sumIn(r.days, dates)), cls: () => 'b lastfix' },
-      ...dates.map(d => ({ key: 'd' + d, date: d, w: 54, num: 1, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
+      ...dates.map(d => ({ key: 'd' + d, date: d, w: 44, num: 1, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
         get: r => r.days[d], text: r => fmt(r.days[d]), html: r => fmt(r.days[d]),
         cls: r => (r.days[d] && isDup(r.person, d) ? 'dup' : 'ed' + (isWE(d) ? ' we' : '')) + (S.edits.has(r.row + '|' + d) ? ' edt' : '') })),
     ], lines);
@@ -727,25 +735,27 @@ function renderAll(keep) {
     h += `<p class="legend">52시간 초과: 같은 직급·성명의 월~일 주간 합계가 ${W52}시간 초과 (모든 프로젝트 합산) · 인원 <b>${w52People.size}</b>명 · <b>${w52Rows.length}</b>건 (선택한 부서·기간과 겹치는 주) · 요일 칸에 커서: 업무 구성</p>` + tableHtml('w52');
   } else if (S.tab === 'wbsTab') {
     // 업무 분석: 업무(WBS) 1행, 계약금액 높은 순, 업무기간·직급 구성 요약 + 일자별 배정 인원
-    const gOrder = g => { const i = ['파트너', '상무', '전무', '이사', '디렉터', '시니어매니저', '매니저', '시니어', '스태프', '어소시에이트'].findIndex(x => g.includes(x)); return i < 0 ? 99 : i; };
+    const gOrder = g => gRank(GBASE(g));
     const map = new Map();
     for (const l of lines) {
-      let x = map.get(l.wbs); if (!x) { x = { wbs: l.wbs, proj: l.proj, amt: l.amt, start: l.start, end: l.end, day: {}, ppl: new Set(), grades: new Map(), h: 0 }; map.set(l.wbs, x); }
+      let x = map.get(l.wbs); if (!x) { x = { wbs: l.wbs, proj: l.proj, amt: null, start: l.start, end: l.end, day: {}, ppl: new Set(), grades: new Map(), h: 0 }; map.set(l.wbs, x); }
+      if (x.amt == null && l.amt != null) x.amt = l.amt;   // 같은 WBS의 계약금액은 1번만 (합산하지 않음)
+      if (!x.start && l.start) { x.start = l.start; x.end = l.end; }
       let any = false;
       for (const d of dates) if (l.days[d]) { any = true; x.h += l.days[d]; (x.day[d] = x.day[d] || []).push(l); }
-      if (any) { x.ppl.add(l.person); if (!x.grades.has(l.grade)) x.grades.set(l.grade, new Set()); x.grades.get(l.grade).add(l.person); }
+      if (any) { x.ppl.add(l.person); const b = GBASE(l.grade); if (!x.grades.has(b)) x.grades.set(b, new Set()); x.grades.get(b).add(l.person); }
     }
     const rows = [...map.values()].filter(x => x.ppl.size);
     const shortD = d => d ? d.slice(2).replace(/-/g, '.') : '';
-    const gs = r => [...r.grades].sort((a, b) => gOrder(a[0]) - gOrder(b[0]) || a[0].localeCompare(b[0], 'ko'));
+    const gs = r => [...r.grades].sort((a, b) => gRank(a[0]) - gRank(b[0]) || a[0].localeCompare(b[0]));
     if (!S.tables.wbsTab) S.tables.wbsTab = { sort: { key: 'amt', dir: 'desc' }, f: {} };
     makeTable('wbsTab', [
       { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs },
       { key: 'proj', label: '프로젝트명', w: 140, fix: 1, get: r => r.proj },
       { key: 'amt', label: '계약금액', w: 110, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt), cls: () => 'b' },
       { key: 'per', label: '업무기간', w: 125, fix: 1, get: r => r.start || '', text: r => r.start ? `${shortD(r.start)}~${shortD(r.end)}` : '', html: r => r.start ? `${shortD(r.start)} ~ ${shortD(r.end)}` : '<span class="muted">-</span>' },
-      { key: 'grd', label: '직급 구성', w: 190, fix: 1, get: r => gs(r).map(([g, p]) => `${g} ${p.size}`).join(' · '), html: r => gs(r).map(([g, p]) => `<span class="gr">${esc(g)} ${p.size}</span>`).join(''),
-        attr: r => `data-tip="${esc(gs(r).map(([g, p]) => `${g} ${p.size}명: ` + [...p].map(x => x.split('|')[1]).join(', ')).join('\n'))}"` },
+      { key: 'grd', label: '직급 구성', w: 190, fix: 1, get: r => gs(r).map(([g, p]) => `${g} ${p.size}`).join(' · '), html: r => gs(r).map(([g, p]) => gChip(g, p.size)).join(''),
+        attr: r => `data-tip="${esc(gs(r).map(([g, p]) => `${g} ${p.size}명: ` + [...p].map(x => x.split('|')[1] + '(' + x.split('|')[0] + ')').join(', ')).join('\n'))}"` },
       { key: 'n', label: '인원', w: 50, fix: 1, num: 1, get: r => r.ppl.size, cls: () => 'b' },
       { key: 'h', label: '시간', w: 65, fix: 1, num: 1, get: r => r.h, text: r => fmt(r.h), html: r => fmt(r.h), cls: () => 'lastfix' },
       ...dates.map(d => ({ key: 'd' + d, date: d, w: 40, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
@@ -753,17 +763,26 @@ function renderAll(keep) {
         html: r => r.day[d] ? new Set(r.day[d].map(l => l.person)).size : '',
         attr: r => r.day[d] ? `data-tip="${esc(`${r.wbs} ${r.proj} · ${d} (${WD[wdi(d)]})\n` + r.day[d].slice().sort((a, b) => gOrder(a.grade) - gOrder(b.grade)).map(l => `• ${l.grade} ${l.name} (${l.dept}) ${fmt(l.days[d])}h`).join('\n'))}"` : '' })),
     ], rows);
-    // 우측: 계약금액 대비 (인원 × 시간) 순위
-    const score = x => x.ppl.size * (x.h / Q) / (x.amt / 1e8);
-    const list = rows.filter(x => x.amt > 0).sort((a, b) => score(b) - score(a));
-    const noAmt = rows.length - list.length;
-    const mx = list.length ? score(list[0]) : 1;
-    const right = `<div class="rgt" style="width:${S.splitW || 420}px"><h3>계약금액 대비 배정 순위</h3>
-      <p class="legend" style="margin:0 0 6px">점수 = 인원 × 시간 ÷ 계약금액(억원) · 높은 순 · 선택 기간·부서 기준${noAmt ? ` · 계약금액 없는 업무 ${noAmt}개 제외` : ''} · 행 클릭: 왼쪽 표에서 보기</p>
-      <table><thead><tr><th>#</th><th style="text-align:left">WBS / 프로젝트</th><th style="text-align:right">계약금액</th><th style="text-align:right">인원</th><th style="text-align:right">시간</th><th style="text-align:right">점수</th></tr></thead><tbody>
-      ${list.slice(0, 300).map((x, i) => `<tr data-wbs="${esc(x.wbs)}" class="${S.tables.wbsTab.f.wbs && S.tables.wbsTab.f.wbs.has(x.wbs) ? 'pick' : ''}"><td>${i + 1}</td><td><b>${esc(x.wbs)}</b><br><span class="muted">${esc(x.proj)}</span></td><td class="n">${won(x.amt)}</td><td class="n">${x.ppl.size}</td><td class="n">${fmt(x.h)}</td>
-        <td class="n"><b>${score(x).toLocaleString('ko-KR', { maximumFractionDigits: 0 })}</b><div class="bar1" style="width:${Math.max(4, score(x) / mx * 100)}%;margin-left:auto"></div></td></tr>`).join('')}
-      </tbody></table>${list.length > 300 ? `<p class="muted">상위 300개 표시 (전체 ${list.length}개)</p>` : ''}</div>`;
+    // 우측: 계약금액 대비 배정 인원 현황 (평균 시간/금액 비율 대비 과다·과소)
+    const withAmt = rows.filter(x => x.amt > 0);
+    const totH = withAmt.reduce((a, x) => a + x.h, 0), totA = withAmt.reduce((a, x) => a + x.amt, 0);
+    const ratio = totA ? totH / totA : 0;                         // 금액 1원당 평균 시간(Q 단위)
+    const expH = x => x.amt * ratio, diff = x => x.h - expH(x);
+    const noAmt = rows.length - withAmt.length;
+    if (!S.tables.rank) S.tables.rank = { sort: { key: 'amt', dir: 'desc' }, f: {} };
+    makeTable('rank', [
+      { key: 'wbs', label: 'WBS', w: 92, get: r => r.wbs, html: r => `<b>${esc(r.wbs)}</b>` },
+      { key: 'proj', label: '프로젝트명', w: 100, get: r => r.proj },
+      { key: 'amt', label: '계약금액', w: 92, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
+      { key: 'n', label: '인원', w: 44, num: 1, get: r => r.ppl.size },
+      { key: 'h', label: '시간', w: 56, num: 1, get: r => r.h, text: r => fmt(r.h), html: r => fmt(r.h) },
+      { key: 'exp', label: '평균 기준', w: 64, num: 1, get: r => expH(r), text: r => fmt(Math.round(expH(r))), html: r => fmt(Math.round(expH(r) / Q) * Q) },
+      { key: 'diff', label: '평균 대비', w: 92, num: 1, get: r => diff(r), text: r => diff(r) >= 0 ? '과다' : '과소',
+        html: r => { const v = Math.round(diff(r) / Q) * Q; return v > 0 ? `+${fmt(v)}h 과다` : v < 0 ? `${fmt(v)}h 과소` : '평균'; }, cls: r => diff(r) > 0 ? 'over' : diff(r) < 0 ? 'under' : '' },
+    ], withAmt);
+    S.tables.rank.rowCls = r => S.tables.wbsTab.f.wbs && S.tables.wbsTab.f.wbs.has(r.wbs) ? 'pickrow' : '';
+    const right = `<div class="rgt" style="width:${S.splitW || 590}px"><h3>계약금액 대비 배정 인원 현황</h3>
+      <p class="legend" style="margin:0 0 4px">평균 기준 = 계약금액 × 전체 평균(총 ${fmt(totH)}h ÷ ${won(totA)}원) · 선택 기간·부서 기준${noAmt ? ` · 계약금액 없는 업무 ${noAmt}개 제외` : ''} · 머리글 ▾: 정렬·필터 · 행 클릭: 왼쪽 표에서 보기</p>` + tableHtml('rank') + `</div>`;
     h += `<div class="split"><div class="lft"><p class="legend">업무 ${rows.length.toLocaleString()}개 · 기본 정렬: 계약금액 높은 순 · 직급 구성·숫자에 커서: 인원 상세 · 날짜 칸 = 그날 배정 인원 수<i style="background:#eef7e1"></i>1명<i style="background:#c9e59a"></i>2명<i style="background:#86BC25"></i>3명 이상</p>` + tableHtml('wbsTab') + `</div><div class="splitter" id="splitter" title="드래그하여 크기 조절"></div>${right}</div>`;
   } else if (S.tab === 'idle') {
     const rows = idleRows;
@@ -810,12 +829,12 @@ function renderAll(keep) {
     const sp = $('splitter'), rg = sp.nextElementSibling;
     sp.onmousedown = e => { e.preventDefault(); sp.classList.add('drag'); const x0 = e.clientX, w0 = rg.offsetWidth;
       const mv = ev => { S.splitW = Math.max(220, Math.min(sp.parentNode.offsetWidth - 260, w0 - (ev.clientX - x0))); rg.style.width = S.splitW + 'px'; };
-      const up = () => { sp.classList.remove('drag'); document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); S.tables.wbsTab.drawn = null; drawBody('wbsTab'); };
+      const up = () => { sp.classList.remove('drag'); document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); S.tables.wbsTab.drawn = null; drawBody('wbsTab'); S.tables.rank.drawn = null; drawBody('rank'); };
       document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); };
   }
-  if ($('splitter')) {
-    document.querySelectorAll('.rgt tbody tr').forEach(tr => tr.onclick = () => { const t = S.tables.wbsTab, w = tr.dataset.wbs;
-      if (t.f.wbs && t.f.wbs.size === 1 && t.f.wbs.has(w)) delete t.f.wbs; else t.f.wbs = new Set([w]); renderAll(); }); }
+  if ($('wrap_rank')) { $('wrap_rank').onscroll = () => drawBody('rank'); drawBody('rank');
+    $('body_rank').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; const t = S.tables.wbsTab, w = S.tables.rank.rows[+tr.dataset.i].wbs;
+      if (t.f.wbs && t.f.wbs.size === 1 && t.f.wbs.has(w)) delete t.f.wbs; else t.f.wbs = new Set([w]); renderAll(true); }; }
   if ($('idGo')) $('idGo').onclick = () => { const f = $('idFrom').value || S.R.dates[0], t = $('idTo').value || S.R.dates[S.R.dates.length - 1];
     S.from = f <= t ? f : t; S.to = f <= t ? t : f; $('from').value = S.from; $('to').value = S.to;
     S.idleMode = $('idMode').value; S.idleMin = Math.max(0, parseFloat($('idMin').value) || 0); renderAll(); };
@@ -854,13 +873,20 @@ function downloadEdits() {
 /* ───────── 어사인 분석: 함께 일한 인원 / 참여 업무 네트워크 ───────── */
 const pLabel = p => { const [g, n] = p.split('|'); return `${n} (${g})`; };
 const NET_MODES = { hours: '함께한 업무의 상대 투입시간', count: '함께한 업무 수', sameday: '같은 날 함께 투입한 시간' };
+// 직급: 영문 부분만 직급(뒤 숫자는 연차), 표시 순서와 색
+const GBASE = g => ((String(g).trim().match(/^[A-Za-z]+/) || [String(g).trim()])[0] || '').toUpperCase();
+const GORD = ['M', 'SN', 'SF', 'CN', 'PTR', 'SM'];
+const gRank = b => { const i = GORD.indexOf(b); return i < 0 ? 50 : i; };
+const GCOL = { M: ['#86BC25', '#000'], SN: ['#26890D', '#fff'], SF: ['#0D8390', '#fff'], CN: ['#00ABAB', '#fff'], PTR: ['#000', '#fff'], SM: ['#6FC2B4', '#000'], D: ['#FFCD00', '#000'] };
+const OTHER_COL = [['#E3E48D', '#000'], ['#9DD4CF', '#000'], ['#A0DCFF', '#000'], ['#C4D600', '#000'], ['#BBBCBC', '#000']];
+const gColor = b => GCOL[b] || OTHER_COL[[...b].reduce((a, c) => a + c.charCodeAt(0), 0) % OTHER_COL.length];
+const gChip = (b, n) => { const [bg, fg] = gColor(b); return `<span class="gr" style="background:${bg};color:${fg}">${esc(b)} ${n}</span>`; };
 const isInternal = w => /^GAS[HK]/i.test(String(w).trim());   // 내부 업무 (어사인 분석 제외)
 function renderNet(lines, dates) {
   lines = lines.filter(l => !isInternal(l.wbs));
   const R = S.R, mode = 'sameday';   // 함께 일한 기준: 같은 날 함께 투입한 시간
   const people = [...new Set(lines.map(l => l.person))].sort((a, b) => pLabel(a).localeCompare(pLabel(b), 'ko'));
-  let h = `<div class="tool"><b>성명 선택</b> <input id="netQ" list="netList" placeholder="성명 입력 또는 선택" value="${S.netP ? esc(pLabel(S.netP)) : ''}" style="width:220px">
-    <datalist id="netList">${people.map(p => `<option value="${esc(pLabel(p))}">`).join('')}</datalist>
+  let h = `<div class="tool"><b>성명 선택</b> <span class="sugw"><input id="netQ" autocomplete="off" placeholder="성명 입력 (일부만 입력해도 검색)" value="${S.netP ? esc(pLabel(S.netP)) : ''}" style="width:220px"></span>
     <span class="legend">GASH·GASK 내부 업무 제외 · 선택한 부서·기간 기준 · 동그라미에 커서: 세부정보 · 인원 동그라미 클릭: 그 사람 기준으로 보기</span></div>`;
   const P = S.netP;
   if (!P || !R.byPerson.has(P)) return h + `<div class="card"><p class="muted">성명을 선택하세요. (${people.length.toLocaleString()}명)</p></div>` + renderWbsNet(lines, dates);
@@ -924,8 +950,7 @@ function renderWbsNet(lines, dates) {
   const ws = new Map(); for (const l of lines) if (!ws.has(l.wbs)) ws.set(l.wbs, l);
   const wl = w => { const l = ws.get(w) || S.R.lines.find(x => x.wbs === w); return `${w}${l && l.proj ? ' · ' + l.proj : ''}`; };
   const keys = [...ws.keys()].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
-  let h = `<div class="tool" style="margin-top:18px;padding-top:12px;border-top:2px solid #86BC25"><b>업무 선택</b> <input id="netW" list="netWList" placeholder="WBS Code 또는 프로젝트명" value="${S.netW ? esc(wl(S.netW)) : ''}" style="width:320px">
-    <datalist id="netWList">${keys.map(w => `<option value="${esc(wl(w))}">`).join('')}</datalist>
+  let h = `<div class="tool" style="margin-top:18px;padding-top:12px;border-top:2px solid #86BC25"><b>업무 선택</b> <span class="sugw"><input id="netW" autocomplete="off" placeholder="WBS Code 또는 프로젝트명 일부 입력" value="${S.netW ? esc(wl(S.netW)) : ''}" style="width:320px"></span>
     <span class="legend">업무에 참여한 인원 · 동그라미 크기 = 선택 기간 투입시간 · 인원 클릭: 성명 분석으로 보기</span></div>`;
   const W = S.netW;
   const ls = W ? R.lines.filter(l => l.wbs === W) : [];
@@ -974,13 +999,36 @@ function graph(cName, cSub, cVal, nodes, color, clickable) {
     <circle cx="${cx}" cy="${cy}" r="56" fill="#000000"/><text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="16" font-weight="bold" fill="#fff">${esc(cName)}</text>
     <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="11" fill="#bfbfbf">${esc(cSub)}</text><text x="${cx}" y="${cy + 28}" text-anchor="middle" font-size="11" fill="#bfbfbf">${esc(cVal)}</text></svg>`;
 }
+// 입력하는 동안 검색어가 포함된 대상을 아래에 목록으로 표시
+function suggest(inp, items, onPick) {   // items: [{label, key}]
+  let box = null, cur = -1, shown = [];
+  const close = () => { if (box) box.remove(); box = null; cur = -1; };
+  const draw = () => {
+    const qv = inp.value.trim().toLowerCase();
+    shown = (qv ? items.filter(x => x.label.toLowerCase().includes(qv)) : items).slice(0, 60);
+    if (!box) { box = document.createElement('div'); box.className = 'sug'; inp.parentNode.appendChild(box); }
+    const hl = t => { if (!qv) return esc(t); const i = t.toLowerCase().indexOf(qv); return esc(t.slice(0, i)) + '<b>' + esc(t.slice(i, i + qv.length)) + '</b>' + esc(t.slice(i + qv.length)); };
+    box.innerHTML = shown.length ? shown.map((x, i) => `<div data-i="${i}" class="${i === cur ? 'on' : ''}">${hl(x.label)}</div>`).join('') : '<div class="muted">검색 결과 없음</div>';
+  };
+  inp.addEventListener('input', () => { cur = -1; draw(); });
+  inp.addEventListener('focus', () => { inp.select(); draw(); });
+  inp.addEventListener('blur', () => setTimeout(close, 150));
+  inp.addEventListener('keydown', e => {
+    if (!box) return;
+    if (e.key === 'ArrowDown') { cur = Math.min(shown.length - 1, cur + 1); draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { cur = Math.max(0, cur - 1); draw(); e.preventDefault(); }
+    else if (e.key === 'Enter') { const x = shown[cur < 0 ? 0 : cur]; if (x) { close(); onPick(x.key); } }
+    else if (e.key === 'Escape') close();
+  });
+  inp.parentNode.addEventListener('mousedown', e => { const d = e.target.closest('.sug div[data-i]'); if (d) { e.preventDefault(); const x = shown[+d.dataset.i]; close(); onPick(x.key); } });
+}
 function bindNet() {
   const q0 = $('netQ'), w0 = $('netW');
-  w0.onchange = () => { const v = w0.value.trim(); const w = [...new Set(S.R.lines.map(l => l.wbs))].find(k => v === k || v.startsWith(k + ' · ')) ||
-      (S.R.lines.find(l => l.proj && l.proj === v) || {}).wbs;
-    if (w) { S.netW = w; renderAll(true); } else if (v) alert('해당 업무를 찾을 수 없습니다.'); };
-  q0.onchange = () => { const v = q0.value.trim(); const p = [...S.R.byPerson.keys()].find(k => pLabel(k) === v) || [...S.R.byPerson.keys()].find(k => k.split('|')[1] === v);
-    if (p) { S.netP = p; renderAll(); } else if (v) alert('해당 성명을 찾을 수 없습니다.'); };
+  const ppl = [...S.R.byPerson.keys()].filter(p => S.R.byPerson.get(p).some(l => !isInternal(l.wbs) && (!S.dept || l.dept === S.dept)))
+    .sort((a, b) => pLabel(a).localeCompare(pLabel(b), 'ko')).map(p => ({ key: p, label: pLabel(p) + ' · ' + S.R.byPerson.get(p)[0].dept }));
+  suggest(q0, ppl, p => { S.netP = p; renderAll(); });
+  const wm = new Map(); for (const l of S.R.lines) if (!isInternal(l.wbs) && (!S.dept || l.dept === S.dept) && !wm.has(l.wbs)) wm.set(l.wbs, l.proj);
+  suggest(w0, [...wm].sort((a, b) => a[0].localeCompare(b[0], 'ko', { numeric: true })).map(([w, pj]) => ({ key: w, label: w + (pj ? ' · ' + pj : '') })), w => { S.netW = w; renderAll(true); });
   document.querySelectorAll('.nd[data-p]').forEach(g => g.onclick = () => { const t = document.querySelector('.tip'); if (t) t.remove(); S.netP = g.dataset.p; renderAll(); $('main').scrollTop = 0; });
 }
 
