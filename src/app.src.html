@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v18</title>
+<title>스케줄 중복 조정 v19</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -186,7 +186,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v18</div>
+  <div class="appname">스케줄 중복 조정 v19</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -442,7 +442,7 @@ function openFilter(id, key, btn) {
     else if (b.dataset.a === 'clear') delete t.f[key];
     else if (b.dataset.a === 'ok') { if (checked.size === vals.length) delete t.f[key]; else t.f[key] = new Set(checked); }
     else if (b.dataset.a !== 'cancel') return;
-    closePop(); refreshTable(id);
+    closePop(); if (id === 'rec') renderAll(true); else refreshTable(id);
   };
 }
 // ── 수치 수정 ──
@@ -950,7 +950,7 @@ function renderAll(keep) {
     h += renderNet(lines, dates);
   }
   const m = $('main');
-  m.classList.toggle('scroll', S.tab === 'net' || S.tab === 'asg' || S.tab === 'rec');
+  m.classList.toggle('scroll', S.tab === 'net' || S.tab === 'asg');
   m.innerHTML = h + `<div class="bottom">${bottom}${check}</div>`;
   if ($('dlEdits')) $('dlEdits').onclick = downloadEdits;
   document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.tab = b.dataset.sub; renderAll(); });
@@ -973,7 +973,7 @@ function renderAll(keep) {
   if ($('undoAll')) $('undoAll').onclick = e => { e.preventDefault(); if (!confirm('수정한 내용을 모두 원래 값으로 되돌릴까요?')) return;
     for (const x of [...S.edits.values()]) setHours(x.line, x.d, x.orig == null ? null : x.orig / Q); renderAll(true); };
   if (S.tab === 'net') { bindNet(); m.scrollTop = mainTop; return; }
-  if (S.tab === 'rec') { bindRec(); m.scrollTop = mainTop; return; }
+  if (S.tab === 'rec') bindRec();
   if (S.tab === 'asg') { const ppl = [...S.R.byPerson.keys()].filter(p => S.R.byPerson.get(p).some(l => !S.dept || l.dept === S.dept)).sort((a, b) => pLabel(a).localeCompare(pLabel(b), 'ko'))
       .map(p => ({ key: p, label: pLabel(p) + ' · ' + S.R.byPerson.get(p)[0].dept }));
     suggest($('asgQ'), ppl, p => { S.asgP = p; renderAll(true); });
@@ -1126,17 +1126,15 @@ function graph(cName, cSub, cVal, nodes, color, clickable) {
     const a = -Math.PI / 2 + i * 2 * Math.PI / nodes.length;
     const rr = two ? (i % 2 ? 228 : 160) : 195;
     const x0 = cx + rr * Math.cos(a), y0 = cy + rr * Math.sin(a) * 0.9;
-    const r = 14 + 26 * Math.sqrt(x.v / max), col = x.col || color, k = x.v / max;
+    const k = x.v / max, r = 9 + 41 * Math.pow(k, 0.85), col = x.col || color;   // 상대 크기 대비 강화
     const mx = (cx + x0) / 2 + Math.sin(a) * 18, my = (cy + y0) / 2 - Math.cos(a) * 18;   // 살짝 휘어진 연결선
-    links += `<path d="M${cx},${cy} Q${mx},${my} ${x0},${y0}" fill="none" stroke="${col}" stroke-opacity="${.18 + .4 * k}" stroke-width="${1 + 6 * k}" stroke-linecap="round"/>`;
-    const fs = Math.max(8.5, Math.min(12.5, r / 2.6));
+    links += `<path d="M${cx},${cy} Q${mx},${my} ${x0},${y0}" fill="none" stroke="${col}" stroke-opacity="${.25 + .5 * k}" stroke-width="${0.8 + 8 * k * k}" stroke-linecap="round"/>`;
+    const fs = Math.max(8, Math.min(13, r / 2.5));
     const t1 = x.t1.length > 9 ? x.t1.slice(0, 8) + '…' : x.t1, t2 = (x.t2 || '').length > 8 ? x.t2.slice(0, 7) + '…' : (x.t2 || '');
     const fg = x.fg || '#fff';
     circles += `<g class="nd" ${clickable ? `data-p="${esc(x.id)}"` : ''} data-tip="${esc(x.tip)}">
-      <circle cx="${x0}" cy="${y0}" r="${r + 3}" fill="${col}" fill-opacity=".15"/>
-      <circle cx="${x0}" cy="${y0}" r="${r}" fill="url(#${uid}h)" style="fill:${col}" filter="url(#${uid}s)"/>
-      <circle cx="${x0}" cy="${y0}" r="${r}" fill="url(#${uid}h)"/>
-      <text x="${x0}" y="${y0 + (r > 24 ? -1 : 4)}" text-anchor="middle" font-size="${fs}" font-weight="bold" fill="${fg}">${esc(t1)}</text>
+      <circle cx="${x0}" cy="${y0}" r="${r}" fill="${col}" fill-opacity="${.55 + .45 * k}" stroke="#fff" stroke-width="2"/>
+      <text x="${x0}" y="${y0 + (r > 24 ? -1 : 3)}" text-anchor="middle" font-size="${fs}" font-weight="bold" fill="${r < 24 ? '#1a1a1a' : fg}" ${r < 24 ? `dy="${r + 10}"` : ''}>${esc(t1)}</text>
       ${r > 24 ? `<text x="${x0}" y="${y0 + fs + 1}" text-anchor="middle" font-size="${fs - 2}" fill="${fg}" fill-opacity=".85">${esc(t2)}</text>` : ''}</g>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" role="img"><defs>
@@ -1145,8 +1143,7 @@ function graph(cName, cSub, cVal, nodes, color, clickable) {
       <filter id="${uid}s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity=".18"/></filter></defs>
     <circle cx="${cx}" cy="${cy}" r="${two ? 228 : 195}" fill="none" stroke="#eef1f5" stroke-dasharray="3 5"/>${two ? `<circle cx="${cx}" cy="${cy}" r="160" fill="none" stroke="#eef1f5" stroke-dasharray="3 5"/>` : ''}
     ${links}${circles}
-    <circle cx="${cx}" cy="${cy}" r="62" fill="#86BC25" fill-opacity=".18"/>
-    <circle cx="${cx}" cy="${cy}" r="55" fill="url(#${uid}c)" stroke="#86BC25" stroke-width="3" filter="url(#${uid}s)"/>
+    <circle cx="${cx}" cy="${cy}" r="55" fill="#000" stroke="#86BC25" stroke-width="3"/>
     <text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="15" font-weight="bold" fill="#fff">${esc(cName)}</text>
     <text x="${cx}" y="${cy + 11}" text-anchor="middle" font-size="10.5" fill="#86BC25">${esc(cSub)}</text><text x="${cx}" y="${cy + 27}" text-anchor="middle" font-size="10.5" fill="#bfbfbf">${esc(cVal)}</text></svg>`;
 }
@@ -1268,18 +1265,44 @@ function renderRec(lines, dates) {
     <div><small>추가 배정 검토 (부족 업무)</small><b>${add.length}</b><i>건</i></div>
     <div><small>업무 간 강도 편차 (형평성)</small><b class="g">${RC.sdBefore.toFixed(2)} → ${RC.sdAfter.toFixed(2)}</b><i>낮을수록 균형</i></div></div>
     <p class="legend">업무 강도 = 실제 시간 ÷ (계약금액 × 전체 평균 시간/금액), 1.0 = 평균. 중복 해소 시 강도가 높은 업무·내부(GAS*) 업무·같은 직급이 여럿인 업무의 시간부터 줄이고, 시간이 평균 아래로 내려가는 업무는 같은 부서·직급에서 <b>한 주에 3일 이상(하루 2h 이상) 지원 가능한 1명</b>에게만 주간 대체를 제안합니다. 일시적 다수 지원은 추천하지 않습니다. 추천 대상: 같은 부서 내 ${REC_GRADES.join(' · ')} 직급만 (대체·추천 인원도 같은 부서·같은 직급). 선택한 부서·기간 기준.</p>
-    <div class="tool"><button id="recApply">선택 항목 적용</button><label><input type="checkbox" id="recAll"> 전체 선택</label><span class="muted">적용하면 스케줄 현황에 반영(초록색)되고 수정 내역에 기록됩니다. 추가 배정 검토는 참고용입니다.</span></div>
-    <div class="card" style="padding:0"><table class="rec"><thead><tr><th style="width:24px"></th><th>구분</th><th>날짜</th><th>인원</th><th>업무</th><th>조정안</th><th>대체 / 추천 인원</th><th>근거</th></tr></thead><tbody>`;
-  RC.out.slice(0, 800).forEach((x, i) => {
-    if (x.type === 'dup') h += `<tr><td><input type="checkbox" data-rec="${i}"></td><td><span class="tagk dup">중복 해소</span></td><td>${x.d} (${WD[wdi(x.d)]})</td><td>${pn(x.P)}<br><span class="muted">일 합계 ${fmt(x.dayBefore)}h</span></td><td>${wl(x.line)}</td>
-      <td>${fmt(x.before)}h → <b>${fmt(x.after) || 0}h</b> <span class="err-t">(-${fmt(x.cut)}h)</span></td><td><span class="muted">${esc(x.repNote || '대체 불필요')}</span></td><td class="small">${esc(x.why)}</td></tr>`;
-    else if (x.type === 'rep') h += `<tr><td><input type="checkbox" data-rec="${i}"></td><td><span class="tagk add" style="background:#e3f1cc;color:#26890D">주간 대체</span></td><td>${x.week} 주</td><td>${pn(x.rp)}${x.on ? '' : '<br><span class="muted">(업무 신규 배정)</span>'}</td><td>${wl(x.line)}</td>
-      <td>${x.alloc.map(([d, h]) => `${+d.slice(5, 7)}/${+d.slice(8)}(${WD[wdi(d)]}) <b>+${fmt(h)}h</b>`).join(' · ')}</td><td>대상: ${pn(x.P)} 보충 ${fmt(x.total)}h</td><td class="small">${esc(x.why)}</td></tr>`;
-    else if (x.type === 'bal') h += `<tr><td><input type="checkbox" data-rec="${i}"></td><td><span class="tagk bal">밸런스</span></td><td>기간 전체</td><td>${pn(x.P)}</td><td>${wl(x.line)}</td><td>배정 제외 <span class="err-t">(-${fmt(x.cut)}h)</span></td><td><span class="muted">-</span></td><td class="small">${esc(x.why)}</td></tr>`;
-    else h += `<tr><td></td><td><span class="tagk add">추가 배정 검토</span></td><td>기간 전체</td><td><span class="muted">-</span></td><td><span class="lnk" data-wbs="${esc(x.wbs)}">${esc(x.wbs)}</span> <span class="muted">${esc(x.x.proj || '')}</span></td><td>약 ${fmt(x.need)}h 추가 필요</td><td>${x.pool.map(z => pn(z.p) + ` <span class="muted">여유 ${fmt(z.free)}h · 주 최대 ${z.d3}일 가능</span>`).join('<br>') || '<span class="muted">주 3일 이상 가능한 여유 인원 없음</span>'}</td><td class="small">${esc(x.why)}</td></tr>`;
+`;
+  // 표 (엑셀식 필터 ▾ · 구분별 적용)
+  const TL = { dup: '중복 해소', rep: '주간 대체', bal: '밸런스', add: '추가 배정 검토' };
+  const nmOf = p => p ? p.split('|')[1] : '', grOf = p => p ? p.split('|')[0] : '';
+  RC.out.forEach(x => {
+    x.key = [x.type, x.line ? x.line.row : x.wbs, x.d || x.week || '', x.rp || ''].join('|');
+    x.who = x.type === 'rep' ? x.rp : x.P;
+    x.plan = x.type === 'dup' ? `${fmt(x.before)}h → ${fmt(x.after) || 0}h (-${fmt(x.cut)}h)` : x.type === 'rep' ? x.alloc.map(([d, v]) => `${+d.slice(5, 7)}/${+d.slice(8)}(${WD[wdi(d)]}) +${fmt(v)}h`).join(' · ')
+      : x.type === 'bal' ? `배정 제외 (-${fmt(x.cut)}h)` : `약 ${fmt(x.need)}h 추가 필요`;
+    x.target = x.type === 'dup' ? (x.repNote || '대체 불필요') : x.type === 'rep' ? `대상 ${nmOf(x.P)} 보충 ${fmt(x.total)}h${x.on ? '' : ' (업무 신규 배정)'}` : x.type === 'bal' ? '-'
+      : (x.pool.map(z => `${nmOf(z.p)}(${grOf(z.p)}) 여유 ${fmt(z.free)}h·주 ${z.d3}일`).join(', ') || '주 3일 이상 가능한 여유 인원 없음');
   });
-  if (!RC.out.length) h += `<tr><td colspan="8" class="muted" style="padding:12px">추천할 조정안이 없습니다. (중복 없음 · 업무 간 균형 양호)</td></tr>`;
-  h += `</tbody></table></div>${RC.out.length > 800 ? '<p class="muted">상위 800건만 표시</p>' : ''}`;
+  S.recSel = new Set([...(S.recSel || [])].filter(k => RC.out.some(x => x.key === k)));
+  const tipA = v => `data-tip="${esc(v)}"`;
+  makeTable('rec', [
+    { key: 'sel', label: '✔', w: 28, nofilter: 1, get: () => '', html: r => r.type === 'add' ? '' : `<input type="checkbox" data-rk="${esc(r.key)}" ${S.recSel.has(r.key) ? 'checked' : ''}>` },
+    { key: 'type', label: '구분', w: 92, get: r => TL[r.type], html: r => `<span class="tagk ${r.type === 'rep' ? 'add" style="background:#e3f1cc;color:#26890D' : r.type}">${TL[r.type]}</span>` },
+    { key: 'when', label: '날짜/주', w: 96, get: r => r.d || (r.week ? r.week + ' 주' : '기간 전체'), html: r => r.d ? `${r.d.slice(2)} (${WD[wdi(r.d)]})` : r.week ? `${r.week.slice(2)} 주` : '기간 전체' },
+    { key: 'dept', label: '부서', w: 84, get: r => r.who ? deptOf(r.who) : '' },
+    { key: 'grade', label: '직급', w: 48, get: r => grOf(r.who) },
+    { key: 'name', label: '인원', w: 62, get: r => nmOf(r.who), cls: () => 'b' },
+    { key: 'wbs', label: 'WBS', w: 92, get: r => r.line ? r.line.wbs : r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.line ? r.line.wbs : r.wbs)}"` },
+    { key: 'proj', label: '프로젝트명', w: 120, get: r => r.line ? r.line.proj : r.x.proj },
+    { key: 'plan', label: '조정안', w: 210, get: r => r.plan, attr: r => tipA(r.plan), cls: r => r.type === 'dup' || r.type === 'bal' ? 'over' : '' },
+    { key: 'target', label: '대체 / 추천 인원', w: 200, get: r => r.target, attr: r => tipA(r.target) },
+    { key: 'why', label: '근거', w: 300, get: r => r.why, attr: r => tipA(r.why) },
+  ], RC.out);
+  const t = S.tables.rec, vis = t.rows;
+  const cnt = ty => vis.filter(x => x.type === ty).length;
+  h += `<div class="tool">
+    <span class="muted">구분별 적용 (현재 필터 기준):</span>
+    <button data-rapply="dup" ${cnt('dup') ? '' : 'disabled'}>중복 해소 적용 (${cnt('dup')})</button>
+    <button data-rapply="rep" ${cnt('rep') ? '' : 'disabled'}>주간 대체 적용 (${cnt('rep')})</button>
+    <button data-rapply="bal" ${cnt('bal') ? '' : 'disabled'}>밸런스 적용 (${cnt('bal')})</button>
+    <span style="width:10px"></span>
+    <button class="ghost" id="recApply">선택 항목 적용 (${S.recSel.size})</button>
+    <button class="ghost" id="recAll">보이는 항목 모두 선택</button><button class="ghost" id="recNone">선택 해제</button>
+    <span class="muted">· 머리글 ▾: 필터·정렬 · 적용 시 스케줄 현황(초록색)·수정 내역에 반영 · 추가 배정 검토는 참고용</span></div>` + tableHtml('rec');
   return h;
 }
 function applyRec(x) {
@@ -1292,14 +1315,22 @@ function applyRec(x) {
   } else if (x.type === 'bal') { for (const d of periodDates()) if (x.line.days[d]) setHours(x.line, d, null); }
 }
 function bindRec() {
-  if ($('recAll')) $('recAll').onchange = e => document.querySelectorAll('[data-rec]').forEach(c => c.checked = e.target.checked);
-  if ($('recApply')) $('recApply').onclick = () => {
-    const sel = [...document.querySelectorAll('[data-rec]:checked')].map(c => S.recList[+c.dataset.rec]);
-    if (!sel.length) { alert('적용할 항목을 선택하세요.'); return; }
-    if (!confirm(`${sel.length}건의 조정안을 스케줄에 반영할까요? (수정 내역에 기록되며, [수정 모두 취소]로 되돌릴 수 있습니다)`)) return;
-    sel.forEach(applyRec); renderAll(true);
+  const TL = { dup: '중복 해소', rep: '주간 대체', bal: '밸런스' };
+  const run = (items, label) => {
+    if (!items.length) { alert('적용할 항목이 없습니다.'); return; }
+    if (!confirm(`${label} ${items.length}건을 스케줄에 반영할까요? (수정 내역에 기록되며, [수정 모두 취소]로 되돌릴 수 있습니다)`)) return;
+    items.forEach(applyRec); S.recSel = new Set(); renderAll(true);
   };
+  document.querySelectorAll('[data-rapply]').forEach(b => b.onclick = () => { const ty = b.dataset.rapply; run(S.tables.rec.rows.filter(x => x.type === ty), TL[ty]); });
+  $('recApply').onclick = () => run(S.recList.filter(x => S.recSel.has(x.key)), '선택 항목');
+  $('recAll').onclick = () => { S.tables.rec.rows.forEach(x => { if (x.type !== 'add') S.recSel.add(x.key); }); renderAll(true); };
+  $('recNone').onclick = () => { S.recSel = new Set(); renderAll(true); };
 }
+document.addEventListener('change', e => {
+  const c = e.target.closest && e.target.closest('[data-rk]'); if (!c) return;
+  if (c.checked) S.recSel.add(c.dataset.rk); else S.recSel.delete(c.dataset.rk);
+  const b = $('recApply'); if (b) b.textContent = `선택 항목 적용 (${S.recSel.size})`;
+});
 // ── 인원별 업무 배정: 업무 수, 인차지 수, 함께 일하는 인원의 다양성(일관성) ──
 function personStats(P, dates, R) {
   const ls = (R.byPerson.get(P) || []).filter(l => !isInternal(l.wbs));   // GAS* 내부 업무는 고려하지 않음
