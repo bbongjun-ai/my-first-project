@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v13</title>
+<title>스케줄 중복 조정 v14</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -53,7 +53,7 @@
   .sug div.on, .sug div:hover { background: #eef7e1; }
   .sug b { color: #26890D; }
   .rgt { display: flex; flex-direction: column; }
-  .rgt .wrap { min-height: 120px; }
+  .rgt .wrap { flex: 1 1 auto; min-height: 0; }
   td.over { color: #c4232b; font-weight: bold; } td.under { color: #0D8390; font-weight: bold; }
   .splitter { width: 8px; flex: none; cursor: col-resize; background: linear-gradient(to right, transparent 3px, #bfbfbf 3px, #bfbfbf 5px, transparent 5px); }
   .splitter:hover, .splitter.drag { background: linear-gradient(to right, transparent 2px, #86BC25 2px, #86BC25 6px, transparent 6px); }
@@ -67,7 +67,21 @@
   .bottom .check, .bottom .focus { margin: 6px 0 0; }
   .net { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 1100px) { .net { grid-template-columns: 1fr; } }
-  .card { background: #fff; border: 1px solid #d9d9d9; border-radius: 9px; padding: 12px 14px; }
+  .card { background: #fff; border: 1px solid #e6e6e6; border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+  .card h3 { display: flex; align-items: center; gap: 6px; }
+  .card h3::before { content: ''; width: 4px; height: 14px; background: #86BC25; border-radius: 2px; }
+  .kp { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+  .kp div { flex: 1; min-width: 110px; background: #fff; border: 1px solid #e6e6e6; border-radius: 10px; padding: 8px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+  .kp small { display: block; color: #666; font-size: 10.5px; }
+  .kp b { font-size: 18px; color: #000; } .kp b.g { color: #26890D; } .kp b.r { color: #c4232b; }
+  .kp i { font-style: normal; color: #8c8c8c; font-size: 10.5px; margin-left: 4px; }
+  .lnk { cursor: pointer; } .lnk:hover { color: #26890D; text-decoration: underline; }
+  .info th { width: 120px; text-align: left; background: #f2f2f2; } .info td { text-align: left; }
+  td.selc { background: #d6ebb4 !important; outline: 1px solid #26890D; outline-offset: -1px; }
+  #body_all td[data-k^="d"] { user-select: none; }
+  .fillbar { position: fixed; z-index: 45; background: #000; color: #fff; padding: 6px 8px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); display: flex; gap: 6px; align-items: center; font-size: 11px; }
+  .fillbar input { width: 60px; text-align: right; } .fillbar button { padding: 2px 8px; }
+  .chart { width: 100%; height: auto; display: block; }
   .card h3 { margin: 0 0 4px; font-size: 12.5px; }
   .card svg { width: 100%; height: auto; display: block; }
   .card svg .nd { cursor: pointer; }
@@ -129,8 +143,9 @@
   td.idle0 { background: #ffd966; cursor: help; font-weight: bold; }
   .split { display: flex; gap: 12px; flex: 1 1 auto; min-height: 0; }
   .split { gap: 4px; }
-  .split .lft { flex: 1; min-width: 200px; display: flex; flex-direction: column; }
-  .split .rgt { flex: none; min-width: 220px; overflow: auto; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; padding: 10px 12px; }
+  .split { overflow: hidden; }
+  .split .lft { flex: 1; min-width: 200px; min-height: 0; display: flex; flex-direction: column; }
+  .split .rgt { flex: none; min-width: 220px; min-height: 0; overflow: hidden; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; padding: 10px 12px; }
   .rgt h3 { margin: 0 0 4px; font-size: 12.5px; }
   .rgt table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; }
   .rgt th { position: sticky; top: -10px; background: #f2f2f2; height: 28px; padding: 0 5px; }
@@ -163,7 +178,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v13</div>
+  <div class="appname">스케줄 중복 조정 v14</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -172,6 +187,7 @@
     <button data-tab="wbsTab">업무 분석</button>
     <div class="grp">탤런트 케어</div>
     <button data-tab="net">인원별 케어</button>
+    <button data-tab="asg">인원별 업무 배정</button>
   </nav>
   <div class="sp"></div>
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
@@ -261,7 +277,8 @@ function analyze(wb) {
   let proj = { wbs: '', proj: '', amt: null }, rawSum = 0, cells = 0, noName = 0;
   for (let r = 1; r <= rng.e.r; r++) {
     const wbs = text(cell(r, COL.wbs));
-    if (wbs) proj = { wbs, proj: text(cell(r, COL.proj)), amt: amount(cell(r, COL.amt)), start: headerDate(cell(r, 10)), end: headerDate(cell(r, 11)) };   // 빈칸이면 위 프로젝트 상속
+    if (wbs) proj = { wbs, eng: text(cell(r, 1)), proj: text(cell(r, COL.proj)), client: text(cell(r, 4)), partner: text(cell(r, 5)), manager: text(cell(r, 6)), incharge: text(cell(r, 7)),
+      amt: amount(cell(r, COL.amt)), start: headerDate(cell(r, 10)), end: headerDate(cell(r, 11)) };   // 빈칸이면 위 프로젝트 상속
     const name = text(cell(r, COL.name));
     const days = {}; let has = false;
     for (const dc of dateCols) {
@@ -285,9 +302,11 @@ function analyze(wb) {
     const pd = personDay.get(l.person);
     for (const d in l.days) { pd[d] = (pd[d] || 0) + l.days[d]; tableSum += l.days[d]; }
   }
+  const byWbs = new Map();
+  for (const l of lines) { if (!byWbs.has(l.wbs)) byWbs.set(l.wbs, []); byWbs.get(l.wbs).push(l); }
   const byPerson = new Map();
   for (const l of lines) { if (!byPerson.has(l.person)) byPerson.set(l.person, []); byPerson.get(l.person).push(l); }
-  return { sheetName, dates: dateCols.map(x => x.d), dateCol: Object.fromEntries(dateCols.map(x => [x.d, x.c])), byPerson, lines, personDay, rawSum, tableSum, cells, fails, noName, notes,
+  return { byWbs, sheetName, dates: dateCols.map(x => x.d), dateCol: Object.fromEntries(dateCols.map(x => [x.d, x.c])), byPerson, lines, personDay, rawSum, tableSum, cells, fails, noName, notes,
     wbsCount: new Set(lines.map(l => l.wbs)).size };
 }
 const isDup = (person, d) => (S.R.personDay.get(person)[d] || 0) > q(DUP);
@@ -350,6 +369,7 @@ function drawBody(id) {
   if (end < n) h += `<tr style="height:${(n - end) * ROW_H}px"><td colspan="${span}" style="border:0;height:auto"></td></tr>`;
   if (!n) h = `<tr><td colspan="${span}" class="muted" style="padding:12px">조건에 맞는 데이터가 없습니다.</td></tr>`;
   body.innerHTML = h;
+  if (id === 'all' && S.sel) markSel();
 }
 function refreshTable(id) {
   const t = S.tables[id]; applyTable(t); t.drawn = null;
@@ -426,21 +446,91 @@ function setHours(l, d, v) {
   const e = S.edits.get(key); if ((e.orig ?? null) === (l.days[d] ?? null)) S.edits.delete(key);
 }
 function startEdit(td) {
-  if (td.querySelector('input')) return;
-  const r = S.tables.all.rows[+td.parentNode.dataset.i], d = td.dataset.k.slice(1);
+  if (!td || td.querySelector('input')) return;
+  closeFill();
+  const i = +td.parentNode.dataset.i, key = td.dataset.k, r = S.tables.all.rows[i], d = key.slice(1);
   const cur = r.days[d];
   td.innerHTML = `<input class="cell" value="${cur == null ? '' : cur / Q}">`;
   const inp = td.querySelector('input'); inp.focus(); inp.select();
   let done = false;
-  const commit = save => {
+  const keys = S.tables.all.cols.filter(c => c.date).map(c => c.key);
+  const commit = (save, move) => {
     if (done) return; done = true;
-    if (save) { const p = parseIn(inp.value); if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); }
+    if (save) { const p = parseIn(inp.value); if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); move = null; }
       else if ((p.v == null ? null : q(p.v)) !== (cur ?? null)) setHours(r, d, p.v); }
-    setTimeout(() => renderAll(true), 0);
+    setTimeout(() => {
+      renderAll(true);
+      if (move) {   // 엑셀처럼 Tab: 오른쪽, Shift+Tab: 왼쪽, Enter: 아래, Shift+Enter: 위
+        let ni = i, nk = keys.indexOf(key);
+        if (move === 'right') nk++; else if (move === 'left') nk--; else if (move === 'down') ni++; else if (move === 'up') ni--;
+        if (nk < 0 || nk >= keys.length || ni < 0 || ni >= S.tables.all.rows.length) return;
+        const w = $('wrap_all'), cell = () => document.querySelector(`#body_all tr[data-i="${ni}"] td[data-k="${keys[nk]}"]`);
+        let c = cell();
+        if (!c) { w.scrollTop = Math.max(0, ni * ROW_H - w.clientHeight / 2); drawBody('all'); c = cell(); }
+        if (c) { c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); startEdit(c); }
+      }
+    }, 0);
   };
-  inp.onkeydown = e => { if (e.key === 'Enter') commit(true); else if (e.key === 'Escape') commit(false); };
+  inp.onkeydown = e => {
+    if (e.key === 'Tab') { e.preventDefault(); commit(true, e.shiftKey ? 'left' : 'right'); }
+    else if (e.key === 'Enter') { e.preventDefault(); commit(true, e.shiftKey ? 'up' : 'down'); }
+    else if (e.key === 'Escape') commit(false);
+    else if (e.key === 'ArrowRight' && inp.selectionStart === inp.value.length) { e.preventDefault(); commit(true, 'right'); }
+    else if (e.key === 'ArrowLeft' && inp.selectionStart === 0 && inp.selectionEnd === 0) { e.preventDefault(); commit(true, 'left'); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); commit(true, 'down'); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); commit(true, 'up'); }
+  };
   inp.onblur = () => commit(true);
 }
+// 드래그로 여러 칸 선택 → 한 번에 숫자 입력 (엑셀 채우기)
+function selKeys() { return S.tables.all.cols.filter(c => c.date).map(c => c.key); }
+function markSel() {
+  document.querySelectorAll('#body_all td.selc').forEach(x => x.classList.remove('selc'));
+  const D = S.sel; if (!D) return;
+  const keys = selKeys(), k0 = Math.min(D.k0, D.k1), k1 = Math.max(D.k0, D.k1), i0 = Math.min(D.i0, D.i1), i1 = Math.max(D.i0, D.i1);
+  for (let i = i0; i <= i1; i++) { const tr = document.querySelector(`#body_all tr[data-i="${i}"]`); if (!tr) continue;
+    for (let k = k0; k <= k1; k++) { const c = tr.querySelector(`td[data-k="${keys[k]}"]`); if (c) c.classList.add('selc'); } }
+}
+function closeFill() { const f = document.querySelector('.fillbar'); if (f) f.remove(); if (S.sel) { S.sel = null; markSel(); } }
+function openFill(x, y) {
+  const D = S.sel, keys = selKeys();
+  const k0 = Math.min(D.k0, D.k1), k1 = Math.max(D.k0, D.k1), i0 = Math.min(D.i0, D.i1), i1 = Math.max(D.i0, D.i1);
+  const n = (k1 - k0 + 1) * (i1 - i0 + 1);
+  const old = document.querySelector('.fillbar'); if (old) old.remove();
+  const b = document.createElement('div'); b.className = 'fillbar';
+  b.innerHTML = `선택 ${n}칸 <input id="fillV" placeholder="시간"> <button id="fillOk">입력</button><button class="ghost" id="fillClr">지우기</button><button class="ghost" id="fillX">✕</button>`;
+  b.style.left = Math.min(x + 8, innerWidth - 300) + 'px'; b.style.top = Math.min(y + 8, innerHeight - 50) + 'px';
+  document.body.appendChild(b);
+  const apply = v => {
+    for (let i = i0; i <= i1; i++) { const r = S.tables.all.rows[i]; for (let k = k0; k <= k1; k++) { const d = keys[k].slice(1);
+      if ((v == null ? null : q(v)) !== (r.days[d] ?? null)) setHours(r, d, v); } }
+    closeFill(); renderAll(true);
+  };
+  $('fillOk').onclick = () => { const p = parseIn($('fillV').value); if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); return; } apply(p.v); };
+  $('fillClr').onclick = () => apply(null);
+  $('fillX').onclick = closeFill;
+  $('fillV').onkeydown = e => { if (e.key === 'Enter') $('fillOk').click(); else if (e.key === 'Escape') closeFill(); };
+  $('fillV').focus();
+}
+document.addEventListener('mousedown', e => {
+  if (e.target.closest('.fillbar')) return;
+  const td = e.target.closest && e.target.closest('#body_all td[data-k^="d"]');
+  if (!td || e.button !== 0 || td.querySelector('input')) { if (!e.target.closest('.fillbar')) { const f = document.querySelector('.fillbar'); if (f && !td) closeFill(); } return; }
+  const f = document.querySelector('.fillbar'); if (f) f.remove();
+  const k = selKeys().indexOf(td.dataset.k), i = +td.parentNode.dataset.i;
+  S.sel = { i0: i, k0: k, i1: i, k1: k, drag: true }; markSel();
+});
+document.addEventListener('mouseover', e => {
+  if (!S.sel || !S.sel.drag || !(e.buttons & 1)) return;
+  const td = e.target.closest && e.target.closest('#body_all td[data-k^="d"]'); if (!td) return;
+  S.sel.i1 = +td.parentNode.dataset.i; S.sel.k1 = selKeys().indexOf(td.dataset.k); markSel();
+});
+document.addEventListener('mouseup', e => {
+  const D = S.sel; if (!D || !D.drag) return; D.drag = false;
+  if (D.i0 === D.i1 && D.k0 === D.k1) { S.sel = null; markSel(); return; }   // 한 칸: 기존 클릭 동작
+  S.dragged = true; setTimeout(() => { S.dragged = false; }, 60);
+  openFill(e.clientX, e.clientY);
+});
 // 중복 셀 클릭 → 해당 인원의 1주일(월~금) 업무별 시간표, 드래그로 여러 칸 한 번에 수정
 function openDupDetail(person, d) {
   const old = document.querySelector('.modal-bg'); if (old) old.remove();
@@ -503,6 +593,24 @@ function openDupDetail(person, d) {
 function saveBlob(data, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+// ── 업무 정보 (WBS Code / 프로젝트명 클릭) ──
+function openWbsInfo(w) {
+  const ls = S.R.lines.filter(l => l.wbs === w); if (!ls.length) return;
+  const f = k => (ls.find(l => l[k] != null && l[k] !== '') || {})[k];
+  const dates = periodDates(); let h = 0; const ppl = new Set();
+  for (const l of ls) { const v = sumIn(l.days, dates); if (v) { h += v; ppl.add(l.person); } }
+  const old = document.querySelector('.modal-bg'); if (old) old.remove();
+  const m = document.createElement('div'); m.className = 'modal-bg';
+  const row = (k, v) => `<tr><th>${k}</th><td>${v || '<span class="muted">-</span>'}</td></tr>`;
+  m.innerHTML = `<div class="modal" style="min-width:440px"><header>업무 정보</header><div class="body"><table class="info">
+    ${row('WBS Code', '<b>' + esc(w) + '</b>')}${row('Eng. Description', esc(f('proj')))}${row('Client', esc(f('client')))}${row('Partner', esc(f('partner')))}
+    ${row('Manager', esc(f('manager')))}${row('In-charge', esc(f('incharge')))}${row('계약금액', f('amt') != null ? won(f('amt')) + '원' : '')}
+    ${row('업무기간', f('start') ? f('start') + ' ~ ' + (f('end') || '') : '')}${row('Eng. Code', esc(f('eng')))}
+    ${row('선택 기간 배정', `${ppl.size}명 · ${fmt(h) || 0}시간 (어사인 ${new Set(ls.map(l => l.person)).size}명)`)}</table></div>
+    <div class="ft"><button data-a="close">닫기</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { if (e.target === m || e.target.dataset.a === 'close') m.remove(); };
 }
 // ── 행 추가 / 삭제 ──
 function addLine(anchor, info) {
@@ -710,8 +818,8 @@ function renderAll(keep) {
       { key: 'dept', label: '부서', w: 90, fix: 1, get: r => r.dept },
       { key: 'grade', label: '직급', w: 60, fix: 1, get: r => r.grade },
       { key: 'name', label: '성명', w: 80, fix: 1, get: r => r.name, html: r => esc(r.name) + (r.isNew ? '<span class="newb">추가</span>' : '') },
-      { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs },
-      { key: 'proj', label: '프로젝트명', w: 150, fix: 1, get: r => r.proj },
+      { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
+      { key: 'proj', label: '프로젝트명', w: 150, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'amt', label: '계약금액', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
       { key: 'sum', label: '기간 합계', w: 84, fix: 1, num: 1, get: r => sumIn(r.days, dates), text: r => fmt(sumIn(r.days, dates)), html: r => fmt(sumIn(r.days, dates)), cls: () => 'b lastfix' },
       ...dates.map(d => ({ key: 'd' + d, date: d, w: 44, num: 1, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
@@ -720,7 +828,7 @@ function renderAll(keep) {
     ], lines);
     S.tables.all.rowCls = (r, i, rows) => i + 1 < rows.length && rows[i + 1].wbs !== r.wbs ? 'wbsEnd' : '';
     h += `<div class="tool"><button id="dupBtn" class="${S.dupOnly ? 'dupon' : 'ghost'}">${S.dupOnly ? '✔ ' : ''}중복 어사인 인원만 보기 (${dupPeople.size}명)</button>
-      <p class="legend">행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 칸 클릭: 수정 · 붉은 칸 클릭: 중복 내역<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과<i style="background:#c9e59a"></i>수정한 칸<i style="background:#f6f7f9"></i>주말</p></div>` + tableHtml('all');
+      <p class="legend">행 <b id="cnt_all">${S.tables.all.rows.length.toLocaleString()}</b>개 · 머리글 ▾: 정렬·필터 · 칸 클릭: 수정(Tab·Enter·방향키 이동) · 여러 칸 드래그: 일괄 입력 · 붉은 칸 클릭: 중복 내역 · WBS/프로젝트명 클릭: 업무 정보<i style="background:#ff8f8a"></i>같은 직급·성명의 하루 합계 ${DUP}시간 초과<i style="background:#c9e59a"></i>수정한 칸<i style="background:#f6f7f9"></i>주말</p></div>` + tableHtml('all');
   } else if (S.tab === 'w52') {
     makeTable('w52', [
       { key: 'w', label: '주간(월~일)', w: 160, get: r => r.w, text: r => `${r.w} ~ ${addDays(r.w, 6)}`, html: r => `${r.w} ~ ${addDays(r.w, 6).slice(5)}` },
@@ -750,8 +858,8 @@ function renderAll(keep) {
     const gs = r => [...r.grades].sort((a, b) => gRank(a[0]) - gRank(b[0]) || a[0].localeCompare(b[0]));
     if (!S.tables.wbsTab) S.tables.wbsTab = { sort: { key: 'amt', dir: 'desc' }, f: {} };
     makeTable('wbsTab', [
-      { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs },
-      { key: 'proj', label: '프로젝트명', w: 140, fix: 1, get: r => r.proj },
+      { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
+      { key: 'proj', label: '프로젝트명', w: 140, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'amt', label: '계약금액', w: 110, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt), cls: () => 'b' },
       { key: 'per', label: '업무기간', w: 125, fix: 1, get: r => r.start || '', text: r => r.start ? `${shortD(r.start)}~${shortD(r.end)}` : '', html: r => r.start ? `${shortD(r.start)} ~ ${shortD(r.end)}` : '<span class="muted">-</span>' },
       { key: 'grd', label: '직급 구성', w: 190, fix: 1, get: r => gs(r).map(([g, p]) => `${g} ${p.size}`).join(' · '), html: r => gs(r).map(([g, p]) => gChip(g, p.size)).join(''),
@@ -771,8 +879,8 @@ function renderAll(keep) {
     const noAmt = rows.length - withAmt.length;
     if (!S.tables.rank) S.tables.rank = { sort: { key: 'amt', dir: 'desc' }, f: {} };
     makeTable('rank', [
-      { key: 'wbs', label: 'WBS', w: 92, get: r => r.wbs, html: r => `<b>${esc(r.wbs)}</b>` },
-      { key: 'proj', label: '프로젝트명', w: 100, get: r => r.proj },
+      { key: 'wbs', label: 'WBS', w: 92, get: r => r.wbs, html: r => `<b>${esc(r.wbs)}</b>`, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
+      { key: 'proj', label: '프로젝트명', w: 100, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'amt', label: '계약금액', w: 92, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
       { key: 'n', label: '인원', w: 44, num: 1, get: r => r.ppl.size },
       { key: 'h', label: '시간', w: 56, num: 1, get: r => r.h, text: r => fmt(r.h), html: r => fmt(r.h) },
@@ -817,11 +925,13 @@ function renderAll(keep) {
       { key: 'ah', label: '변경 후 시간', w: 95, num: 1, get: r => r.ah, text: r => fmt(r.ah), html: r => fmt(r.ah), cls: () => 'b' },
     ], editRows());
     h += `<div class="tool"><button id="dlEdits">수정 내역 다운로드 (.xlsx)</button><p class="legend">인원·일자별로 직접 수정한 업무만 표시 · ${S.tables.edit.all.length}건 (수정 셀 ${S.edits.size}개)</p></div>` + tableHtml('edit');
+  } else if (S.tab === 'asg') {
+    h += renderAsg(lines, dates);
   } else {
     h += renderNet(lines, dates);
   }
   const m = $('main');
-  m.classList.toggle('scroll', S.tab === 'net');
+  m.classList.toggle('scroll', S.tab === 'net' || S.tab === 'asg');
   m.innerHTML = h + `<div class="bottom">${bottom}${check}</div>`;
   if ($('dlEdits')) $('dlEdits').onclick = downloadEdits;
   document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.tab = b.dataset.sub; renderAll(); });
@@ -833,7 +943,7 @@ function renderAll(keep) {
       document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); };
   }
   if ($('wrap_rank')) { $('wrap_rank').onscroll = () => drawBody('rank'); drawBody('rank');
-    $('body_rank').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; const t = S.tables.wbsTab, w = S.tables.rank.rows[+tr.dataset.i].wbs;
+    $('body_rank').onclick = e => { if (e.target.closest('[data-wbs]')) return; const tr = e.target.closest('tr[data-i]'); if (!tr) return; const t = S.tables.wbsTab, w = S.tables.rank.rows[+tr.dataset.i].wbs;
       if (t.f.wbs && t.f.wbs.size === 1 && t.f.wbs.has(w)) delete t.f.wbs; else t.f.wbs = new Set([w]); renderAll(true); }; }
   if ($('idGo')) $('idGo').onclick = () => { const f = $('idFrom').value || S.R.dates[0], t = $('idTo').value || S.R.dates[S.R.dates.length - 1];
     S.from = f <= t ? f : t; S.to = f <= t ? t : f; $('from').value = S.from; $('to').value = S.to;
@@ -844,6 +954,9 @@ function renderAll(keep) {
   if ($('undoAll')) $('undoAll').onclick = e => { e.preventDefault(); if (!confirm('수정한 내용을 모두 원래 값으로 되돌릴까요?')) return;
     for (const x of [...S.edits.values()]) setHours(x.line, x.d, x.orig == null ? null : x.orig / Q); renderAll(true); };
   if (S.tab === 'net') { bindNet(); m.scrollTop = mainTop; return; }
+  if (S.tab === 'asg') { const ppl = [...S.R.byPerson.keys()].filter(p => S.R.byPerson.get(p).some(l => !S.dept || l.dept === S.dept)).sort((a, b) => pLabel(a).localeCompare(pLabel(b), 'ko'))
+      .map(p => ({ key: p, label: pLabel(p) + ' · ' + S.R.byPerson.get(p)[0].dept }));
+    suggest($('asgQ'), ppl, p => { S.asgP = p; renderAll(); }); m.scrollTop = mainTop; return; }
   const id = S.tab, w = $('wrap_' + id);
   w.onscroll = () => drawBody(id);
   if (sc) { w.scrollTop = sc[0]; w.scrollLeft = sc[1]; }
@@ -931,15 +1044,18 @@ function renderNet(lines, dates) {
       `${n}님 투입: ${fmt(x.v)}h — ${n}님 전체 시간의 ${pct(x.v, myTot)}\n` +
       `업무 전체 투입 ${fmt(wbsTot.get(x.wbs))}h 중 ${n}님 비율: ${pct(x.v, wbsTot.get(x.wbs))}\n` +
       `함께한 인원 ${ppl.length}명:` + (ppl.length ? '\n' + ppl.slice(0, 12).map(([p, v]) => `• ${pLabel(p)} ${fmt(v)}h (${pct(v, wbsTot.get(x.wbs))})`).join('\n') + (ppl.length > 12 ? `\n… 외 ${ppl.length - 12}명` : '') : ' 없음'); };
-  h += `<div class="net">
+  h += `<div class="kp"><div><small>선택 인원</small><b>${esc(n)}</b><i>${esc(g)} · ${esc(R.byPerson.get(P)[0].dept)}</i></div><div><small>총 투입시간</small><b class="g">${fmt(myTot)}h</b></div>
+    <div><small>참여 업무</small><b>${projs.size}</b><i>개</i></div><div><small>함께 일한 인원</small><b>${mt.length}</b><i>명</i></div>
+    <div><small>가장 많이 함께한 인원</small><b>${mt[0] ? esc(mt[0].p.split('|')[1]) : '-'}</b><i>${mt[0] ? fmt(mt[0].same) + 'h' : ''}</i></div></div>
+  <div class="net">
     <div class="card"><h3>함께 일한 인원 <span class="muted">${mt.length}명 · 기준: ${NET_MODES[mode]}${mt.length > 24 ? ' (상위 24명 표시)' : ''}</span></h3>
-      ${graph(n, g, fmt(myTot) + 'h', mt.slice(0, 24).map(x => { const [gg, nn] = x.p.split('|'); return { id: x.p, t1: nn, t2: gg, v: metric(x), tip: mateTip(x) }; }), '#86BC25', true)}
+      ${graph(n, g, fmt(myTot) + 'h', mt.slice(0, 24).map(x => { const [gg, nn] = x.p.split('|'); const [bg, fg] = gColor(GBASE(gg)); return { id: x.p, t1: nn, t2: gg, v: metric(x), tip: mateTip(x), col: bg, fg }; }), '#86BC25', true)}
       <table class="rank"><tr><th>#</th><th>성명</th><th>직급</th><th style="text-align:right">함께한 업무</th><th style="text-align:right">상대 투입</th><th style="text-align:right">같은 날 함께</th></tr>
       ${mt.slice(0, 15).map((x, i) => { const [gg, nn] = x.p.split('|'); return `<tr><td>${i + 1}</td><td>${esc(nn)}</td><td>${esc(gg)}</td><td class="n">${x.ws.size}개</td><td class="n">${fmt(x.hours)}h</td><td class="n">${fmt(x.same)}h</td></tr>`; }).join('')}</table></div>
     <div class="card"><h3>참여한 업무 <span class="muted">${pr.length}개 · 크기: ${n}님 투입시간${pr.length > 24 ? ' (상위 24개 표시)' : ''}</span></h3>
-      ${graph(n, g, fmt(myTot) + 'h', pr.slice(0, 24).map(x => ({ id: '', t1: x.wbs, t2: x.proj, v: x.v, tip: projTip(x) })), '#26890D', false)}
+      ${graph(n, g, fmt(myTot) + 'h', pr.slice(0, 24).map((x, i) => ({ id: '', t1: x.wbs, t2: x.proj, v: x.v, tip: projTip(x), col: ['#0D8390', '#26890D', '#00ABAB', '#6FC2B4'][i % 4] })), '#26890D', false)}
       <table class="rank"><tr><th>#</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">투입시간</th><th style="text-align:right">내 시간 중</th><th style="text-align:right">업무 중 내 비율</th></tr>
-      ${pr.slice(0, 15).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.wbs)}</td><td>${esc(x.proj)}</td><td class="n">${fmt(x.v)}</td><td class="n">${pct(x.v, myTot)}</td><td class="n">${pct(x.v, wbsTot.get(x.wbs))}</td></tr>`).join('')}</table></div>
+      ${pr.slice(0, 15).map((x, i) => `<tr><td>${i + 1}</td><td class="lnk" data-wbs="${esc(x.wbs)}">${esc(x.wbs)}</td><td class="lnk" data-wbs="${esc(x.wbs)}">${esc(x.proj)}</td><td class="n">${fmt(x.v)}</td><td class="n">${pct(x.v, myTot)}</td><td class="n">${pct(x.v, wbsTot.get(x.wbs))}</td></tr>`).join('')}</table></div>
   </div>`;
   return h + renderWbsNet(lines, dates);
 }
@@ -967,9 +1083,9 @@ function renderWbsNet(lines, dates) {
 같은 기간 그 인원 전체 시간 중 이 업무 비중: ${pct(x.v, sumIn(R.personDay.get(x.p), dates))}${dupDays ? `
 중복 어사인(일 ${DUP}h 초과) 일수: ${dupDays}일` : ''}`; };
   h += `<div class="net"><div class="card"><h3>${esc(W)} 참여 인원 <span class="muted">${arr.length}명${arr.length > 24 ? ' (상위 24명 표시)' : ''}</span></h3>
-      ${graph(W, (info.proj || '').slice(0, 12), fmt(tot) + 'h', arr.slice(0, 24).map(x => { const [gg, nn] = x.p.split('|'); return { id: x.p, t1: nn, t2: gg, v: x.v, tip: tip(x) }; }), '#86BC25', true)}</div>
+      ${graph(W, (info.proj || '').slice(0, 12), fmt(tot) + 'h', arr.slice(0, 24).map(x => { const [gg, nn] = x.p.split('|'); const [bg, fg] = gColor(GBASE(gg)); return { id: x.p, t1: nn, t2: gg, v: x.v, tip: tip(x), col: bg, fg }; }), '#86BC25', true)}</div>
     <div class="card"><h3>업무 정보</h3><table class="rank">
-      <tr><th>WBS Code</th><td>${esc(W)}</td></tr><tr><th>프로젝트명</th><td>${esc(info.proj)}</td></tr><tr><th>계약금액</th><td>${won(info.amt)}</td></tr>
+      <tr><th>WBS Code</th><td class="lnk" data-wbs="${esc(W)}">${esc(W)} ⓘ</td></tr><tr><th>프로젝트명</th><td>${esc(info.proj)}</td></tr><tr><th>계약금액</th><td>${won(info.amt)}</td></tr>
       <tr><th>선택 기간 투입시간</th><td>${fmt(tot)}h</td></tr><tr><th>참여 인원</th><td>${arr.length}명 (어사인 ${new Set(ls.map(l => l.person)).size}명)</td></tr></table>
       <table class="rank"><tr><th>#</th><th>성명</th><th>직급</th><th>부서</th><th style="text-align:right">투입시간</th><th style="text-align:right">비율</th><th style="text-align:right">투입일수</th></tr>
       ${arr.map((x, i) => { const [gg, nn] = x.p.split('|'); return `<tr><td>${i + 1}</td><td>${esc(nn)}</td><td>${esc(gg)}</td><td>${esc(x.dept)}</td><td class="n">${fmt(x.v)}</td><td class="n">${pct(x.v, tot)}</td><td class="n">${x.days.size}일</td></tr>`; }).join('')}</table></div></div>`;
@@ -977,27 +1093,116 @@ function renderWbsNet(lines, dates) {
 }
 // 가운데 원(선택 인원) + 주위 원(크기 = 시간) + 연결선
 function graph(cName, cSub, cVal, nodes, color, clickable) {
-  const W = 620, H = 560, cx = W / 2, cy = H / 2;
+  const W = 620, H = 540, cx = W / 2, cy = H / 2;
   if (!nodes.length) return `<p class="muted">선택한 기간에 해당 데이터가 없습니다.</p>`;
   const max = Math.max(...nodes.map(x => x.v));
   const two = nodes.length > 12;
-  let lines = '', circles = '';
+  const uid = 'g' + Math.random().toString(36).slice(2, 7);
+  let links = '', circles = '';
   nodes.forEach((x, i) => {
     const a = -Math.PI / 2 + i * 2 * Math.PI / nodes.length;
-    const rr = two ? (i % 2 ? 235 : 165) : 200;
-    const x0 = cx + rr * Math.cos(a), y0 = cy + rr * Math.sin(a) * 0.92;
-    const r = 15 + 27 * Math.sqrt(x.v / max);
-    lines += `<line x1="${cx}" y1="${cy}" x2="${x0}" y2="${y0}" stroke="${color}" stroke-opacity=".35" stroke-width="${1 + 5 * x.v / max}"/>`;
-    const fs = Math.max(9, Math.min(13, r / 2.6));
+    const rr = two ? (i % 2 ? 228 : 160) : 195;
+    const x0 = cx + rr * Math.cos(a), y0 = cy + rr * Math.sin(a) * 0.9;
+    const r = 14 + 26 * Math.sqrt(x.v / max), col = x.col || color, k = x.v / max;
+    const mx = (cx + x0) / 2 + Math.sin(a) * 18, my = (cy + y0) / 2 - Math.cos(a) * 18;   // 살짝 휘어진 연결선
+    links += `<path d="M${cx},${cy} Q${mx},${my} ${x0},${y0}" fill="none" stroke="${col}" stroke-opacity="${.18 + .4 * k}" stroke-width="${1 + 6 * k}" stroke-linecap="round"/>`;
+    const fs = Math.max(8.5, Math.min(12.5, r / 2.6));
     const t1 = x.t1.length > 9 ? x.t1.slice(0, 8) + '…' : x.t1, t2 = (x.t2 || '').length > 8 ? x.t2.slice(0, 7) + '…' : (x.t2 || '');
+    const fg = x.fg || '#fff';
     circles += `<g class="nd" ${clickable ? `data-p="${esc(x.id)}"` : ''} data-tip="${esc(x.tip)}">
-      <circle cx="${x0}" cy="${y0}" r="${r}" fill="${color}" fill-opacity="${.25 + .6 * x.v / max}" stroke="#fff" stroke-width="2"/>
-      <text x="${x0}" y="${y0 + (r > 24 ? -1 : 4)}" text-anchor="middle" font-size="${fs}" font-weight="bold" fill="#1a1a1a">${esc(t1)}</text>
-      ${r > 24 ? `<text x="${x0}" y="${y0 + fs + 1}" text-anchor="middle" font-size="${fs - 2}" fill="#333">${esc(t2)}</text>` : ''}</g>`;
+      <circle cx="${x0}" cy="${y0}" r="${r + 3}" fill="${col}" fill-opacity=".15"/>
+      <circle cx="${x0}" cy="${y0}" r="${r}" fill="url(#${uid}h)" style="fill:${col}" filter="url(#${uid}s)"/>
+      <circle cx="${x0}" cy="${y0}" r="${r}" fill="url(#${uid}h)"/>
+      <text x="${x0}" y="${y0 + (r > 24 ? -1 : 4)}" text-anchor="middle" font-size="${fs}" font-weight="bold" fill="${fg}">${esc(t1)}</text>
+      ${r > 24 ? `<text x="${x0}" y="${y0 + fs + 1}" text-anchor="middle" font-size="${fs - 2}" fill="${fg}" fill-opacity=".85">${esc(t2)}</text>` : ''}</g>`;
   });
-  return `<svg viewBox="0 0 ${W} ${H}" role="img">${lines}${circles}
-    <circle cx="${cx}" cy="${cy}" r="56" fill="#000000"/><text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="16" font-weight="bold" fill="#fff">${esc(cName)}</text>
-    <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="11" fill="#bfbfbf">${esc(cSub)}</text><text x="${cx}" y="${cy + 28}" text-anchor="middle" font-size="11" fill="#bfbfbf">${esc(cVal)}</text></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img"><defs>
+      <radialGradient id="${uid}h" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></radialGradient>
+      <radialGradient id="${uid}c" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#2b2b2b"/><stop offset="1" stop-color="#000"/></radialGradient>
+      <filter id="${uid}s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity=".18"/></filter></defs>
+    <circle cx="${cx}" cy="${cy}" r="${two ? 228 : 195}" fill="none" stroke="#eef1f5" stroke-dasharray="3 5"/>${two ? `<circle cx="${cx}" cy="${cy}" r="160" fill="none" stroke="#eef1f5" stroke-dasharray="3 5"/>` : ''}
+    ${links}${circles}
+    <circle cx="${cx}" cy="${cy}" r="62" fill="#86BC25" fill-opacity=".18"/>
+    <circle cx="${cx}" cy="${cy}" r="55" fill="url(#${uid}c)" stroke="#86BC25" stroke-width="3" filter="url(#${uid}s)"/>
+    <text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="15" font-weight="bold" fill="#fff">${esc(cName)}</text>
+    <text x="${cx}" y="${cy + 11}" text-anchor="middle" font-size="10.5" fill="#86BC25">${esc(cSub)}</text><text x="${cx}" y="${cy + 27}" text-anchor="middle" font-size="10.5" fill="#bfbfbf">${esc(cVal)}</text></svg>`;
+}
+// ── 인원별 업무 배정: 업무 수, 인차지 수, 함께 일하는 인원의 다양성(일관성) ──
+function personStats(P, dates, R) {
+  const ls = R.byPerson.get(P) || [];
+  const name = P.split('|')[1];
+  const wbs = new Set(), inch = new Set(), mates = new Set(), weekW = {}, weekM = {}, dayW = {};
+  for (const l of ls) for (const d of dates) if (l.days[d]) {
+    wbs.add(l.wbs); const w = weekStart(d);
+    (weekW[w] = weekW[w] || new Set()).add(l.wbs); (dayW[d] = dayW[d] || new Set()).add(l.wbs);
+    if (l.incharge && l.incharge.includes(name)) inch.add(l.wbs);
+    for (const o of R.byWbs.get(l.wbs) || []) if (o.person !== P && o.days[d]) { mates.add(o.person); (weekM[w] = weekM[w] || new Set()).add(o.person); }
+  }
+  // In-charge는 같은 업무의 첫 행에만 있으므로 업무 단위로 다시 확인
+  for (const w of wbs) { const f = (R.byWbs.get(w) || []).find(x => x.incharge); if (f && f.incharge.includes(name)) inch.add(w); }
+  return { wbs, inch, mates, weekW, weekM, dayW };
+}
+function renderAsg(lines, dates) {
+  const R = S.R, P = S.asgP;
+  let h = `<div class="tool"><b>성명 검색</b> <span class="sugw"><input id="asgQ" autocomplete="off" placeholder="성명 일부 입력" value="${P ? esc(pLabel(P)) : ''}" style="width:220px"></span>
+    <span class="legend">선택한 부서·기간 기준 · 배정 업무 수, 인차지 업무 수, 함께 일하는 인원의 다양성(많을수록 팀 일관성 낮음)</span></div>`;
+  if (!P || !R.byPerson.has(P)) return h + `<div class="card"><p class="muted">성명을 검색해 선택하세요.</p></div>`;
+  const st = personStats(P, dates, R);
+  // 비교 기준: 같은 부서·기간 전체 인원 평균
+  const peers = [...new Set(lines.map(l => l.person))];
+  let sw = 0, sm = 0, si = 0, n = 0;
+  for (const p of peers) { const x = personStats(p, dates, R); if (!x.wbs.size) continue; sw += x.wbs.size; sm += x.mates.size; si += x.inch.size; n++; }
+  const avgW = n ? sw / n : 0, avgM = n ? sm / n : 0, avgI = n ? si / n : 0;
+  const weeks = [...new Set(dates.map(weekStart))];
+  const wd = dates.filter(d => !isWE(d));
+  const multiDays = wd.filter(d => st.dayW[d] && st.dayW[d].size >= 2).length;
+  const workDays = wd.filter(d => st.dayW[d]).length;
+  // 새로 만나는 동료 (주별 누적에 없던 인원)
+  const seen = new Set(), newM = weeks.map(w => { const s = st.weekM[w] || new Set(); let k = 0; for (const p of s) if (!seen.has(p)) { k++; seen.add(p); } return k; });
+  const lvl = (v, a) => !a ? '' : v > a * 1.3 ? 'r' : v < a * 0.8 ? 'g' : '';
+  const [g, nm] = P.split('|');
+  h += `<div class="kp">
+    <div><small>선택 인원</small><b>${esc(nm)}</b><i>${esc(g)} · ${esc(R.byPerson.get(P)[0].dept)}</i></div>
+    <div><small>배정 업무 수</small><b class="${lvl(st.wbs.size, avgW)}">${st.wbs.size}</b><i>평균 ${avgW.toFixed(1)}</i></div>
+    <div><small>인차지 업무 수</small><b>${st.inch.size}</b><i>평균 ${avgI.toFixed(1)}</i></div>
+    <div><small>함께 일하는 인원</small><b class="${lvl(st.mates.size, avgM)}">${st.mates.size}</b><i>명 · 평균 ${avgM.toFixed(1)}</i></div>
+    <div><small>하루 2개 이상 업무</small><b class="${workDays && multiDays / workDays > .4 ? 'r' : ''}">${multiDays}</b><i>일 / 근무 ${workDays}일</i></div></div>`;
+  // 주별 차트: 막대=업무 수, 선=함께 일한 인원, 점선=새로 만난 인원
+  const W = 900, H = 260, pl = 40, pr = 40, pt = 20, pb = 40, iw = W - pl - pr, ih = H - pt - pb;
+  const bw = iw / Math.max(1, weeks.length);
+  const wv = weeks.map(w => (st.weekW[w] || new Set()).size), mv = weeks.map(w => (st.weekM[w] || new Set()).size);
+  const maxW = Math.max(4, ...wv), maxM = Math.max(5, ...mv, ...newM);
+  const y1 = v => pt + ih - v / maxW * ih, y2 = v => pt + ih - v / maxM * ih;
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}">`;
+  for (let k = 0; k <= 4; k++) { const y = pt + ih * k / 4; svg += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="#eee"/><text x="${pl - 6}" y="${y + 3}" text-anchor="end" font-size="10" fill="#26890D">${Math.round(maxW * (4 - k) / 4)}</text><text x="${W - pr + 6}" y="${y + 3}" font-size="10" fill="#0D8390">${Math.round(maxM * (4 - k) / 4)}</text>`; }
+  weeks.forEach((w, i) => { const x = pl + i * bw;
+    svg += `<rect x="${x + bw * .22}" y="${y1(wv[i])}" width="${bw * .56}" height="${pt + ih - y1(wv[i])}" rx="3" fill="#86BC25"><title>${w} 주: 업무 ${wv[i]}개 · 함께 ${mv[i]}명 · 새 인원 ${newM[i]}명</title></rect>
+      <text x="${x + bw / 2}" y="${H - pb + 14}" text-anchor="middle" font-size="10" fill="#666">${+w.slice(5, 7)}/${+w.slice(8)}</text>${wv[i] ? `<text x="${x + bw / 2}" y="${y1(wv[i]) - 4}" text-anchor="middle" font-size="10" font-weight="bold" fill="#26890D">${wv[i]}</text>` : ''}`; });
+  const pts = arr => arr.map((v, i) => `${pl + i * bw + bw / 2},${y2(v)}`).join(' ');
+  svg += `<polyline points="${pts(mv)}" fill="none" stroke="#0D8390" stroke-width="2.5"/>${mv.map((v, i) => `<circle cx="${pl + i * bw + bw / 2}" cy="${y2(v)}" r="3.5" fill="#0D8390"/>`).join('')}
+    <polyline points="${pts(newM)}" fill="none" stroke="#c4232b" stroke-width="1.8" stroke-dasharray="5 4"/>${newM.map((v, i) => `<circle cx="${pl + i * bw + bw / 2}" cy="${y2(v)}" r="2.5" fill="#c4232b"/>`).join('')}
+    <text x="${pl}" y="${H - 8}" font-size="10.5" fill="#26890D">■ 주별 배정 업무 수(왼쪽 축)</text><text x="${pl + 190}" y="${H - 8}" font-size="10.5" fill="#0D8390">● 함께 일한 인원(오른쪽 축)</text><text x="${pl + 370}" y="${H - 8}" font-size="10.5" fill="#c4232b">- - 새로 만난 인원</text></svg>`;
+  // 비교 막대: 본인 vs 평균
+  const cmp = (label, v, a, col) => { const mx = Math.max(v, a, 1); return `<div style="margin:6px 0"><div class="legend" style="margin:0">${label}</div>
+    <div style="display:flex;align-items:center;gap:6px"><span style="width:34px">본인</span><div style="flex:1;background:#f2f2f2;border-radius:4px"><div style="width:${v / mx * 100}%;background:${col};height:12px;border-radius:4px"></div></div><b style="width:42px;text-align:right">${v}</b></div>
+    <div style="display:flex;align-items:center;gap:6px"><span style="width:34px">평균</span><div style="flex:1;background:#f2f2f2;border-radius:4px"><div style="width:${a / mx * 100}%;background:#bfbfbf;height:12px;border-radius:4px"></div></div><b style="width:42px;text-align:right">${a.toFixed(1)}</b></div></div>`; };
+  const frag = st.wbs.size && avgW ? (st.mates.size / Math.max(1, avgM) + st.wbs.size / avgW) / 2 : 0;
+  const msg = frag > 1.3 ? ['r', '업무·동료가 평균보다 많이 분산되어 팀 일관성이 낮고 업무 전환 부담이 큽니다.'] : frag > 1 ? ['', '평균보다 다소 분산되어 있습니다.'] : ['g', '평균 수준 이하로 비교적 일관된 팀에서 일하고 있습니다.'];
+  const mates = [...st.mates].map(p => { let v = 0; for (const l of R.byPerson.get(p) || []) if (st.wbs.has(l.wbs)) v += sumIn(l.days, dates); return [p, v]; }).sort((a, b) => b[1] - a[1]);
+  h += `<div class="net" style="grid-template-columns:2fr 1fr">
+    <div class="card"><h3>주별 업무 배정과 함께 일하는 인원 변화</h3>${svg}</div>
+    <div class="card"><h3>평균 대비 (같은 부서·기간)</h3>
+      <p style="margin:4px 0 8px"><b class="${msg[0] === 'r' ? 'err-t' : ''}" style="color:${msg[0] === 'r' ? '#c4232b' : msg[0] === 'g' ? '#26890D' : '#000'}">분산 지수 ${frag.toFixed(2)}</b> <span class="muted">(1.0 = 평균)</span><br><span class="small">${msg[1]}</span></p>
+      ${cmp('배정 업무 수', st.wbs.size, avgW, '#86BC25')}${cmp('함께 일하는 인원 수', st.mates.size, avgM, '#0D8390')}${cmp('인차지 업무 수', st.inch.size, avgI, '#26890D')}</div></div>
+  <div class="net" style="margin-top:12px">
+    <div class="card"><h3>배정 업무 (${st.wbs.size}개)</h3><table class="rank"><tr><th>WBS</th><th>프로젝트명</th><th>역할</th><th style="text-align:right">본인 시간</th><th style="text-align:right">함께한 인원</th></tr>
+      ${[...st.wbs].map(w => { const mine = (R.byPerson.get(P) || []).filter(l => l.wbs === w).reduce((a, l) => a + sumIn(l.days, dates), 0);
+        const others = new Set((R.byWbs.get(w) || []).filter(o => o.person !== P && sumIn(o.days, dates)).map(o => o.person)).size; const pj = (R.byWbs.get(w) || [])[0] || {};
+        return [mine, `<tr><td class="lnk" data-wbs="${esc(w)}">${esc(w)}</td><td class="lnk" data-wbs="${esc(w)}">${esc(pj.proj)}</td><td>${st.inch.has(w) ? '<span class="gr" style="background:#86BC25;color:#000">In-charge</span>' : ''}</td><td class="n">${fmt(mine)}</td><td class="n">${others}명</td></tr>`]; })
+        .sort((a, b) => b[0] - a[0]).map(x => x[1]).join('')}</table></div>
+    <div class="card"><h3>함께 일하는 인원 (${mates.length}명)</h3><table class="rank"><tr><th>성명</th><th>직급</th><th>부서</th><th style="text-align:right">공동 업무 시간</th></tr>
+      ${mates.slice(0, 40).map(([p, v]) => { const [gg, nn] = p.split('|'); return `<tr><td>${esc(nn)}</td><td>${gChip(GBASE(gg), '').replace(' </span>', '</span>')} ${esc(gg)}</td><td>${esc(R.byPerson.get(p)[0].dept)}</td><td class="n">${fmt(v)}</td></tr>`; }).join('')}</table></div></div>`;
+  return h;
 }
 // 입력하는 동안 검색어가 포함된 대상을 아래에 목록으로 표시
 function suggest(inp, items, onPick) {   // items: [{label, key}]
@@ -1076,6 +1281,8 @@ $('reset').onclick = () => { S.dept = ''; S.focus = null; S.dupOnly = false; S.f
   $('dept').value = ''; $('from').value = S.from; $('to').value = S.to; renderAll(); };
 $('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (!b) return; S.tab = b.dataset.tab; renderAll(); };
 document.addEventListener('click', e => {
+  if (S.dragged) { S.dragged = false; return; }
+  const wb = e.target.closest('[data-wbs]'); if (wb && !e.target.closest('.modal')) { openWbsInfo(wb.dataset.wbs); return; }
   const fb = e.target.closest('.fb');
   if (fb) { e.stopPropagation(); const th = fb.closest('th'); openFilter(th.dataset.t, fb.dataset.fb, fb); return; }
   if (!e.target.closest('.pop')) closePop();
