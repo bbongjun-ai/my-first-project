@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v20</title>
+<title>스케줄 중복 조정 v21</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -186,7 +186,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v20</div>
+  <div class="appname">스케줄 중복 조정 v21</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -558,11 +558,11 @@ function openDupDetail(person, d) {
   m.innerHTML = `<div class="modal wk" style="max-width:1100px"><header>중복 어사인 — ${esc(name)} (${esc(grade)}) · ${days[0]} ~ ${days[4].slice(5)} (월~금)</header>
     <div class="body"><p style="margin:0 0 8px">선택 칸 일괄 입력 <input class="h" id="wkAll" placeholder="시간"> <button class="ghost" id="wkApply">선택 칸에 적용</button> <button class="ghost" id="wkClr">선택 칸 비우기</button>
       <span class="muted">· 칸을 드래그해 여러 칸 선택 · 숫자 수정 후 [저장]</span></p>
-    <table><thead><tr><th>WBS Code</th><th>프로젝트명</th>${days.map(x => `<th class="${x === d ? 'cur' : ''}" style="text-align:right">${x.slice(5).replace('-', '/')} (${WD[wdi(x)]})</th>`).join('')}<th style="text-align:right">주 합계</th></tr></thead><tbody>
-    ${ls.map((l, r) => `<tr><td>${dupWbs.has(l.wbs) ? '<b>' + esc(l.wbs) + '</b>' : esc(l.wbs)}</td><td>${esc(l.proj)}</td>
+    <table><thead><tr><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th>${days.map(x => `<th class="${x === d ? 'cur' : ''}" style="text-align:right">${x.slice(5).replace('-', '/')} (${WD[wdi(x)]})</th>`).join('')}<th style="text-align:right">주 합계</th></tr></thead><tbody>
+    ${ls.map((l, r) => `<tr><td>${dupWbs.has(l.wbs) ? '<b>' + esc(l.wbs) + '</b>' : esc(l.wbs)}</td><td>${esc(l.proj)}</td><td class="n">${won(l.amt)}</td>
       ${days.map((x, c) => `<td class="c n${x === d ? ' cur' : ''}" data-r="${r}" data-c="${c}">${inR(x) ? `<input class="h" data-r="${r}" data-c="${c}" value="${l.days[x] == null ? '' : l.days[x] / Q}">` : '<span class="muted">-</span>'}</td>`).join('')}
       <td class="n" id="wkR${r}"></td></tr>`).join('')}
-    <tr><td colspan="2"><b>일 합계</b></td>${days.map((x, c) => `<td class="n tot" id="wkC${c}"></td>`).join('')}<td class="n tot" id="wkT"></td></tr></tbody></table>
+    <tr><td colspan="3"><b>일 합계</b></td>${days.map((x, c) => `<td class="n tot" id="wkC${c}"></td>`).join('')}<td class="n tot" id="wkT"></td></tr></tbody></table>
     ${(() => { const dd = days.filter(x => ((S.R.personDay.get(person) || {})[x] || 0) > q(DUP)); if (!dd.length) return '';
       return `<h4 style="margin:12px 0 4px;font-size:12px">추천 변경안 <span class="muted" style="font-weight:normal">1인 1일 한 업무 8시간 전담 · 제외 업무는 그날 비어 있는 같은 부서·직급(M·SN·SF) 인원이 8시간 대체</span></h4>
       <table><thead><tr><th>날짜</th><th>유지 (8h 전담)</th><th>그날 제외</th><th>대체 추천 인원 (8h)</th><th></th></tr></thead><tbody>${dd.map(x => { const pl = planOneDay(person, x);
@@ -627,8 +627,8 @@ function openWbsInfo(w) {
   const m = document.createElement('div'); m.className = 'modal-bg';
   const row = (k, v) => `<tr><th>${k}</th><td>${v || '<span class="muted">-</span>'}</td></tr>`;
   m.innerHTML = `<div class="modal" style="min-width:440px"><header>업무 정보</header><div class="body"><table class="info">
-    ${row('WBS Code', '<b>' + esc(w) + '</b>')}${row('Eng. Description', esc(f('proj')))}${row('Client', esc(f('client')))}${row('Partner', esc(f('partner')))}
-    ${row('Manager', esc(f('manager')))}${row('In-charge', esc(f('incharge')))}${row('계약금액', f('amt') != null ? won(f('amt')) + '원' : '')}
+    ${row('WBS Code', '<b>' + esc(w) + '</b>')}${row('Eng. Description', esc(f('proj')))}${row('계약금액', f('amt') != null ? won(f('amt')) + '원' : '')}${row('Client', esc(f('client')))}${row('Partner', esc(f('partner')))}
+    ${row('Manager', esc(f('manager')))}${row('In-charge', esc(f('incharge')))}
     ${row('업무기간', f('start') ? f('start') + ' ~ ' + (f('end') || '') : '')}${row('Eng. Code', esc(f('eng')))}
     ${row('선택 기간 배정', `${ppl.size}명 · ${fmt(h) || 0}시간 (어사인 ${new Set(ls.map(l => l.person)).size}명)`)}</table></div>
     <div class="ft"><button data-a="close">닫기</button></div></div>`;
@@ -825,6 +825,7 @@ function renderAll(keep) {
     ${R.fails.length ? `<small><b>숫자 인식 실패 ${R.fails.length}건 (합계에서 빠짐):</b> ${esc(R.fails.slice(0, 20).join(', '))}${R.fails.length > 20 ? ' …' : ''}</small>` : ''}
     ${R.noName ? `<small><b>성명이 비어 있는 행 ${R.noName}개</b>의 시간이 표에 반영되지 않았습니다.</small>` : ''}
     ${R.notes.map(n => `<small>※ ${esc(n)}</small>`).join('')}
+    ${S.staffAuto ? `<small>👤 저장된 휴직·퇴사 설정 ${S.staffAuto.n}명을 자동 적용했습니다 (배정 ${S.staffAuto.cells}셀 삭제 · 스케줄 현황 → 인원 설정에서 변경)</small>` : ''}
     ${S.edits.size ? `<small><b>✎ 수정된 셀 ${S.edits.size}개</b> (초록색) — [엑셀 내려받기]로 원본 양식에 반영해 저장할 수 있습니다. <a href="#" id="undoAll">수정 모두 취소</a></small>` : ''}</div>`;
   let h = '', bottom = '';
 
@@ -840,12 +841,12 @@ function renderAll(keep) {
     if (S.dupOnly) bottom += `<div class="focus">🔴 중복 어사인 인원 <b>${dupPeople.size}</b>명만 보는 중 <button class="ghost" id="undup">전체 보기</button></div>`;
     makeTable('all', [
       { key: 'add', label: '', w: 30, fix: 1, nofilter: 1, get: () => '', cls: () => 'addc', html: r => r.isNew ? `<button class="del" data-del="${r.row}" title="추가한 행 삭제">×</button>` : `<button data-add="${r.row}" title="아래에 행 추가">＋</button>` },
-      { key: 'dept', label: '부서', w: 90, fix: 1, get: r => r.dept },
-      { key: 'grade', label: '직급', w: 60, fix: 1, get: r => r.grade },
-      { key: 'name', label: '성명', w: 80, fix: 1, get: r => r.name, html: r => { const st = S.staff && S.staff.get(r.person); return esc(r.name) + (r.isNew ? '<span class="newb">추가</span>' : '') + (st && (st.leave || st.quit) ? `<span class="newb" style="background:#fde2e2;color:#c4232b" title="${st.quit ? '퇴사 ' + st.qd : '휴직 ' + st.lf + '~' + (st.lt || '')}">${st.quit ? '퇴사' : '휴직'}</span>` : ''); } },
       { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'proj', label: '프로젝트명', w: 150, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'amt', label: '계약금액', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
+      { key: 'dept', label: '부서', w: 90, fix: 1, get: r => r.dept },
+      { key: 'grade', label: '직급', w: 60, fix: 1, get: r => r.grade },
+      { key: 'name', label: '성명', w: 80, fix: 1, get: r => r.name, html: r => { const st = S.staff && S.staff.get(r.person); return esc(r.name) + (r.isNew ? '<span class="newb">추가</span>' : '') + (st && (st.leave || st.quit) ? `<span class="newb" style="background:#fde2e2;color:#c4232b" title="${st.quit ? '퇴사 ' + st.qd : '휴직 ' + st.lf + '~' + (st.lt || '')}">${st.quit ? '퇴사' : '휴직'}</span>` : ''); } },
       { key: 'sum', label: '기간 합계', w: 84, fix: 1, num: 1, get: r => sumIn(r.days, dates), text: r => fmt(sumIn(r.days, dates)), html: r => fmt(sumIn(r.days, dates)), cls: () => 'b lastfix' },
       ...dates.map(d => ({ key: 'd' + d, date: d, w: 44, num: 1, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
         get: r => r.days[d], text: r => fmt(r.days[d]), html: r => fmt(r.days[d]),
@@ -1094,12 +1095,12 @@ function renderNet(lines, dates) {
   <div class="net">
     <div class="card"><h3>함께 일한 인원 <span class="muted">${mt.length}명 · 기준: ${NET_MODES[mode]}${mt.length > 24 ? ' (상위 24명 표시)' : ''}</span></h3>
       ${graph(n, g, fmt(myTot) + 'h', mt.slice(0, 24).map(x => { const [gg, nn] = x.p.split('|'); const [bg, fg] = gColor(GBASE(gg)); return { id: x.p, t1: nn, t2: gg, v: metric(x), tip: mateTip(x), col: bg, fg }; }), '#86BC25', true)}
-      <table class="rank"><tr><th>#</th><th>성명</th><th>직급</th><th style="text-align:right">함께한 업무</th><th style="text-align:right">상대 투입</th><th style="text-align:right">같은 날 함께</th></tr>
-      ${mt.slice(0, 15).map((x, i) => { const [gg, nn] = x.p.split('|'); return `<tr><td>${i + 1}</td><td>${esc(nn)}</td><td>${esc(gg)}</td><td class="n">${x.ws.size}개</td><td class="n">${fmt(x.hours)}h</td><td class="n">${fmt(x.same)}h</td></tr>`; }).join('')}</table></div>
+      <table class="rank"><tr><th>#</th><th>부서</th><th>직급</th><th>성명</th><th style="text-align:right">함께한 업무</th><th style="text-align:right">상대 투입</th><th style="text-align:right">같은 날 함께</th></tr>
+      ${mt.slice(0, 15).map((x, i) => { const [gg, nn] = x.p.split('|'); return `<tr><td>${i + 1}</td><td>${esc(x.dept)}</td><td>${esc(gg)}</td><td><b>${esc(nn)}</b></td><td class="n">${x.ws.size}개</td><td class="n">${fmt(x.hours)}h</td><td class="n">${fmt(x.same)}h</td></tr>`; }).join('')}</table></div>
     <div class="card"><h3>참여한 업무 <span class="muted">${pr.length}개 · 크기: ${n}님 투입시간${pr.length > 24 ? ' (상위 24개 표시)' : ''}</span></h3>
       ${graph(n, g, fmt(myTot) + 'h', pr.slice(0, 24).map((x, i) => ({ id: '', t1: x.wbs, t2: x.proj, v: x.v, tip: projTip(x), col: ['#0D8390', '#26890D', '#00ABAB', '#6FC2B4'][i % 4] })), '#26890D', false)}
-      <table class="rank"><tr><th>#</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">투입시간</th><th style="text-align:right">내 시간 중</th><th style="text-align:right">업무 중 내 비율</th></tr>
-      ${pr.slice(0, 15).map((x, i) => `<tr><td>${i + 1}</td><td class="lnk" data-wbs="${esc(x.wbs)}">${esc(x.wbs)}</td><td class="lnk" data-wbs="${esc(x.wbs)}">${esc(x.proj)}</td><td class="n">${fmt(x.v)}</td><td class="n">${pct(x.v, myTot)}</td><td class="n">${pct(x.v, wbsTot.get(x.wbs))}</td></tr>`).join('')}</table></div>
+      <table class="rank"><tr><th>#</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th><th style="text-align:right">투입시간</th><th style="text-align:right">내 시간 중</th><th style="text-align:right">업무 중 내 비율</th></tr>
+      ${pr.slice(0, 15).map((x, i) => `<tr><td>${i + 1}</td><td class="lnk" data-wbs="${esc(x.wbs)}">${esc(x.wbs)}</td><td class="lnk" data-wbs="${esc(x.wbs)}">${esc(x.proj)}</td><td class="n">${won(x.amt)}</td><td class="n">${fmt(x.v)}</td><td class="n">${pct(x.v, myTot)}</td><td class="n">${pct(x.v, wbsTot.get(x.wbs))}</td></tr>`).join('')}</table></div>
   </div>`;
   return h + renderWbsNet(lines, dates);
 }
@@ -1131,8 +1132,8 @@ function renderWbsNet(lines, dates) {
     <div class="card"><h3>업무 정보</h3><table class="rank">
       <tr><th>WBS Code</th><td class="lnk" data-wbs="${esc(W)}">${esc(W)} ⓘ</td></tr><tr><th>프로젝트명</th><td>${esc(info.proj)}</td></tr><tr><th>계약금액</th><td>${won(info.amt)}</td></tr>
       <tr><th>선택 기간 투입시간</th><td>${fmt(tot)}h</td></tr><tr><th>참여 인원</th><td>${arr.length}명 (어사인 ${new Set(ls.map(l => l.person)).size}명)</td></tr></table>
-      <table class="rank"><tr><th>#</th><th>성명</th><th>직급</th><th>부서</th><th style="text-align:right">투입시간</th><th style="text-align:right">비율</th><th style="text-align:right">투입일수</th></tr>
-      ${arr.map((x, i) => { const [gg, nn] = x.p.split('|'); return `<tr><td>${i + 1}</td><td>${esc(nn)}</td><td>${esc(gg)}</td><td>${esc(x.dept)}</td><td class="n">${fmt(x.v)}</td><td class="n">${pct(x.v, tot)}</td><td class="n">${x.days.size}일</td></tr>`; }).join('')}</table></div></div>`;
+      <table class="rank"><tr><th>#</th><th>부서</th><th>직급</th><th>성명</th><th style="text-align:right">투입시간</th><th style="text-align:right">비율</th><th style="text-align:right">투입일수</th></tr>
+      ${arr.map((x, i) => { const [gg, nn] = x.p.split('|'); return `<tr><td>${i + 1}</td><td>${esc(x.dept)}</td><td>${esc(gg)}</td><td><b>${esc(nn)}</b></td><td class="n">${fmt(x.v)}</td><td class="n">${pct(x.v, tot)}</td><td class="n">${x.days.size}일</td></tr>`; }).join('')}</table></div></div>`;
   return h;
 }
 // 가운데 원(선택 인원) + 주위 원(크기 = 시간) + 연결선
@@ -1329,11 +1330,12 @@ function renderRec(lines, dates0) {
     { key: 'sel', label: '✔', w: 28, nofilter: 1, get: () => '', html: r => r.type === 'add' ? '' : `<input type="checkbox" data-rk="${esc(r.key)}" ${S.recSel.has(r.key) ? 'checked' : ''}>` },
     { key: 'type', label: '구분', w: 92, get: r => TL[r.type], html: r => `<span class="tagk ${r.type === 'rep' ? 'add" style="background:#e3f1cc;color:#26890D' : r.type}">${TL[r.type]}</span>` },
     { key: 'when', label: '날짜/주', w: 96, get: r => r.d || (r.week ? r.week + ' 주' : '기간 전체'), html: r => r.d ? `${r.d.slice(2)} (${WD[wdi(r.d)]})` : r.week ? `${r.week.slice(2)} 주` : '기간 전체' },
+    { key: 'wbs', label: 'WBS Code', w: 92, get: r => r.line ? r.line.wbs : r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.line ? r.line.wbs : r.wbs)}"` },
+    { key: 'proj', label: '프로젝트명', w: 120, get: r => r.line ? r.line.proj : r.x.proj },
+    { key: 'amt', label: '계약금액', w: 92, num: 1, get: r => r.line ? r.line.amt : r.x.amt, text: r => won(r.line ? r.line.amt : r.x.amt), html: r => won(r.line ? r.line.amt : r.x.amt) },
     { key: 'dept', label: '부서', w: 84, get: r => r.who ? deptOf(r.who) : '' },
     { key: 'grade', label: '직급', w: 48, get: r => grOf(r.who) },
-    { key: 'name', label: '인원', w: 62, get: r => nmOf(r.who), cls: () => 'b' },
-    { key: 'wbs', label: 'WBS', w: 92, get: r => r.line ? r.line.wbs : r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.line ? r.line.wbs : r.wbs)}"` },
-    { key: 'proj', label: '프로젝트명', w: 120, get: r => r.line ? r.line.proj : r.x.proj },
+    { key: 'name', label: '성명', w: 62, get: r => nmOf(r.who), cls: () => 'b' },
     { key: 'plan', label: '조정안', w: 210, get: r => r.plan, attr: r => tipA(r.plan), cls: r => r.type === 'dup' || r.type === 'bal' ? 'over' : '' },
     { key: 'target', label: '대체 / 추천 인원', w: 200, get: r => r.target, attr: r => tipA(r.target) },
     { key: 'why', label: '근거', w: 300, get: r => r.why, attr: r => tipA(r.why) },
@@ -1381,13 +1383,28 @@ document.addEventListener('change', e => {
   const b = $('recApply'); if (b) b.textContent = `선택 항목 적용 (${S.recSel.size})`;
 });
 // ── 인원 설정: 휴직(기간)·퇴사(일자) → 해당 기간 업무 배정 삭제 ──
+// 휴직·퇴사 설정 저장 (이 PC 브라우저에만 저장, 서버 전송 없음)
+const STAFF_KEY = 'scheduleV.staff';
+function saveStaff() { try { const o = {}; for (const [p, x] of S.staff) o[p] = { leave: x.leave, lf: x.lf, lt: x.lt, quit: x.quit, qd: x.qd }; localStorage.setItem(STAFF_KEY, JSON.stringify(o)); return true; } catch (e) { alert('브라우저 저장소에 저장하지 못했습니다: ' + e.message); return false; } }
+function loadStaff() {
+  S.staff = new Map(); let o = {};
+  try { o = JSON.parse(localStorage.getItem(STAFF_KEY) || '{}') || {}; } catch (e) {}
+  let n = 0, cells = 0;
+  for (const [p, x] of Object.entries(o)) {
+    S.staff.set(p, x);
+    if (!S.R.byPerson.has(p)) continue;
+    let c = 0; for (const l of S.R.byPerson.get(p)) for (const d of Object.keys(l.days)) if (unav(p, d)) { setHours(l, d, null); c++; }
+    x.applied = true; x.cleared = c; n++; cells += c;
+  }
+  S.staffAuto = n ? { n, cells } : null;
+}
 function renderStaff(lines) {
   if (!S.staff) S.staff = new Map();
   const R = S.R, ppl = [...new Set(lines.map(l => l.person))].map(p => ({ p, dept: deptOf(p), g: p.split('|')[0], n: p.split('|')[1] }))
     .sort((a, b) => (a.dept || '').localeCompare(b.dept || '', 'ko') || gRank(GBASE(a.g)) - gRank(GBASE(b.g)) || a.n.localeCompare(b.n, 'ko'));
   const mn = R.dates[0], mx = R.dates[R.dates.length - 1];
   const q0 = (S.staffQ || '').trim();
-  let h = `<div class="tool"><b>인원 설정</b> <span class="muted">${S.dept ? esc(S.dept) : '전체 부서'} ${ppl.length}명 · 휴직은 기간, 퇴사는 일자를 입력하고 체크한 뒤 [적용] → 해당 기간 스케줄 배정이 삭제됩니다 (수정 내역에 기록, [수정 모두 취소]로 되돌림 가능)</span>
+  let h = `<div class="tool"><b>인원 설정</b> <span class="muted">${S.dept ? esc(S.dept) : '전체 부서'} ${ppl.length}명 · 설정은 이 PC 브라우저에 저장되어 다음에 파일을 열 때 자동 적용 · 휴직은 기간, 퇴사는 일자를 입력하고 체크한 뒤 [적용] → 해당 기간 스케줄 배정이 삭제됩니다 (수정 내역에 기록, [수정 모두 취소]로 되돌림 가능)</span>
     <input id="stQ" placeholder="성명 검색" value="${esc(q0)}" style="width:120px"><button id="stApply">적용</button></div>
     <div class="card" style="padding:0"><table class="rec"><thead><tr><th>부서</th><th>직급</th><th>성명</th><th>휴직</th><th>휴직 기간</th><th>퇴사</th><th>퇴사 일자</th><th>상태</th></tr></thead><tbody>
     ${ppl.filter(x => !q0 || x.n.includes(q0)).map(x => { const st = S.staff.get(x.p) || {};
@@ -1409,16 +1426,17 @@ function bindStaff() {
       if (quit && !qd) { alert(`${p.split('|')[1]}: 퇴사 일자를 입력하세요.`); return; }
       const prev = S.staff.get(p) || {};
       if (leave || quit) todo.push([p, { leave, lf, lt: lt && lt >= lf ? lt : lt, quit, qd }]);
-      else if (prev.leave || prev.quit) S.staff.delete(p);
+      else if (prev.leave || prev.quit) S.staff.delete(p);   // 체크 해제 시 저장된 설정 삭제
     }
-    if (!todo.length) { alert('휴직 또는 퇴사를 체크한 인원이 없습니다.'); renderAll(true); return; }
+    if (!todo.length) { saveStaff(); alert('휴직 또는 퇴사를 체크한 인원이 없습니다. (해제한 설정은 저장소에서 삭제)'); renderAll(true); return; }
     let cells = 0;
     for (const [p, st] of todo) {
       S.staff.set(p, st); let n = 0;
       for (const l of S.R.byPerson.get(p) || []) for (const d of Object.keys(l.days)) if (unav(p, d)) { setHours(l, d, null); n++; }
       st.applied = true; st.cleared = n; cells += n;
     }
-    alert(`${todo.length}명 적용 · 배정 ${cells}셀 삭제 (수정 내역에 기록)`); renderAll(true);
+    saveStaff();
+    alert(`${todo.length}명 적용 · 배정 ${cells}셀 삭제 (수정 내역에 기록)\n설정은 이 PC 브라우저에 저장되어 다음에 파일을 열 때 자동 적용됩니다.`); renderAll(true);
   };
 }
 // ── 인원별 업무 배정: 업무 수, 인차지 수, 함께 일하는 인원의 다양성(일관성) ──
@@ -1521,13 +1539,13 @@ function renderAsg(lines, dates) {
       <p style="margin:4px 0 8px"><b class="${msg[0] === 'r' ? 'err-t' : ''}" style="color:${msg[0] === 'r' ? '#c4232b' : msg[0] === 'g' ? '#26890D' : '#000'}">분산 지수 ${frag.toFixed(2)}</b> <span class="muted">(1.0 = 평균)</span><br><span class="small">${msg[1]}</span></p>
       ${cmp('배정 업무 수', st.wbs.size, avgW, '#86BC25')}${cmp('함께 일하는 인원 수', st.mates.size, avgM, '#0D8390')}${cmp('인차지 업무 수 (평균 = 인차지 보유자 ' + holders.length + '명)', st.inch.size, avgI, '#26890D')}</div></div>
   <div class="net" style="margin-top:12px">
-    <div class="card"><h3>배정 업무 (${st.wbs.size}개)</h3><table class="rank"><tr><th>WBS</th><th>프로젝트명</th><th>역할</th><th style="text-align:right">본인 시간</th><th style="text-align:right">함께한 인원</th></tr>
+    <div class="card"><h3>배정 업무 (${st.wbs.size}개)</h3><table class="rank"><tr><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th><th>역할</th><th style="text-align:right">본인 시간</th><th style="text-align:right">함께한 인원</th></tr>
       ${[...st.wbs].map(w => { const mine = (R.byPerson.get(P) || []).filter(l => l.wbs === w).reduce((a, l) => a + sumIn(l.days, dates), 0);
         const others = new Set((R.byWbs.get(w) || []).filter(o => o.person !== P && sumIn(o.days, dates)).map(o => o.person)).size; const pj = (R.byWbs.get(w) || [])[0] || {};
-        return [mine, `<tr><td class="lnk" data-wbs="${esc(w)}">${esc(w)}</td><td class="lnk" data-wbs="${esc(w)}">${esc(pj.proj)}</td><td>${st.inch.has(w) ? '<span class="gr" style="background:#86BC25;color:#000">In-charge</span>' : ''}</td><td class="n">${fmt(mine)}</td><td class="n">${others}명</td></tr>`]; })
+        return [mine, `<tr><td class="lnk" data-wbs="${esc(w)}">${esc(w)}</td><td class="lnk" data-wbs="${esc(w)}">${esc(pj.proj)}</td><td class="n">${won(((R.byWbs.get(w) || []).find(x => x.amt != null) || {}).amt)}</td><td>${st.inch.has(w) ? '<span class="gr" style="background:#86BC25;color:#000">In-charge</span>' : ''}</td><td class="n">${fmt(mine)}</td><td class="n">${others}명</td></tr>`]; })
         .sort((a, b) => b[0] - a[0]).map(x => x[1]).join('')}</table></div>
-    <div class="card"><h3>함께 일하는 인원 (${mates.length}명)</h3><table class="rank"><tr><th>성명</th><th>직급</th><th>부서</th><th style="text-align:right">공동 업무 시간</th></tr>
-      ${mates.slice(0, 40).map(([p, v]) => { const [gg, nn] = p.split('|'); return `<tr><td>${esc(nn)}</td><td>${gChip(GBASE(gg), '').replace(' </span>', '</span>')} ${esc(gg)}</td><td>${esc(R.byPerson.get(p)[0].dept)}</td><td class="n">${fmt(v)}</td></tr>`; }).join('')}</table></div></div>`;
+    <div class="card"><h3>함께 일하는 인원 (${mates.length}명)</h3><table class="rank"><tr><th>부서</th><th>직급</th><th>성명</th><th style="text-align:right">공동 업무 시간</th></tr>
+      ${mates.slice(0, 40).map(([p, v]) => { const [gg, nn] = p.split('|'); return `<tr><td>${esc(R.byPerson.get(p)[0].dept)}</td><td>${gChip(GBASE(gg), '').replace(' </span>', '</span>')} ${esc(gg)}</td><td><b>${esc(nn)}</b></td><td class="n">${fmt(v)}</td></tr>`; }).join('')}</table></div></div>`;
   return h;
 }
 // 입력하는 동안 검색어가 포함된 대상을 아래에 목록으로 표시
@@ -1582,6 +1600,7 @@ function openWb(wb, fileName, buf) {
   for (const id of ['from', 'to']) { $(id).min = R.dates[0]; $(id).max = R.dates[R.dates.length - 1]; }
   $('from').value = S.from; $('to').value = S.to;
   $('bar').hidden = $('tabs').hidden = $('dl').hidden = false;
+  loadStaff();
   renderAll();
 }
 $('open').onclick = () => $('file').click();
