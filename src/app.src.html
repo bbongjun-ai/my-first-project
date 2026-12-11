@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v16</title>
+<title>스케줄 중복 조정 v17</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -186,7 +186,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v16</div>
+  <div class="appname">스케줄 중복 조정 v17</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -1150,7 +1150,7 @@ function graph(cName, cSub, cVal, nodes, color, clickable) {
     <text x="${cx}" y="${cy + 11}" text-anchor="middle" font-size="10.5" fill="#86BC25">${esc(cSub)}</text><text x="${cx}" y="${cy + 27}" text-anchor="middle" font-size="10.5" fill="#bfbfbf">${esc(cVal)}</text></svg>`;
 }
 // ── 스케줄 추천: 중복 해소 + 업무 간 형평성(계약금액 대비 시간·인원, 직급 구성) ──
-const REC_GRADES = ['M', 'SN', 'STF'];   // 스케줄 추천 대상 직급 (이외 직급은 추천에서 제외)
+const REC_GRADES = ['M', 'SN', 'SF'];   // 스케줄 추천 대상 직급 (이외 직급은 추천에서 제외)
 const recOK = p => REC_GRADES.includes(GBASE(p.split('|')[0]));
 const deptOf = p => ((S.R.byPerson.get(p) || [])[0] || {}).dept;
 function buildRec(lines, dates) {
