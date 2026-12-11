@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v21</title>
+<title>스케줄 중복 조정 v22</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -82,6 +82,13 @@
   .fillbar { position: fixed; z-index: 45; background: #000; color: #fff; padding: 6px 8px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); display: flex; gap: 6px; align-items: center; font-size: 11px; }
   .fillbar input { width: 60px; text-align: right; } .fillbar button { padding: 2px 8px; }
   .chart { width: 100%; height: auto; display: block; }
+  .kp.sm div { padding: 6px 10px; } .kp.sm b { font-size: 16px; }
+  .deptc { display: inline-block; margin: 2px 4px 0 0; padding: 0 6px; border-radius: 8px; background: #f2f2f2; font-size: 10.5px; }
+  .grp { margin-bottom: 8px; max-height: 210px; overflow: auto; }
+  .grp table td { vertical-align: middle; }
+  .wbtn { display: inline-flex; flex-direction: column; align-items: flex-start; margin: 2px 4px 2px 0; padding: 3px 8px; border: 1px solid #c8e19a; border-radius: 6px; background: #fff; color: #1a1a1a; font-weight: normal; text-align: left; line-height: 1.3; }
+  .wbtn:hover { background: #eef7e1; } .wbtn b { color: #26890D; } .wbtn small { color: #666; }
+  #body_w52 td[data-k^="d"], #body_idle td.idle, #body_idle td.idle0 { cursor: pointer; }
   .rec { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 11px; }
   .rec th { background: #f2f2f2; position: sticky; top: 0; height: 26px; padding: 0 6px; text-align: left; z-index: 1; }
   .rec td { height: auto; padding: 4px 6px; border-bottom: 1px solid #eee; white-space: normal; vertical-align: top; }
@@ -186,7 +193,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v21</div>
+  <div class="appname">스케줄 중복 조정 v22</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -866,7 +873,12 @@ function renderAll(keep) {
       ...['월', '화', '수', '목', '금', '토', '일'].map((x, i) => ({ key: 'd' + i, label: x, w: 48, num: 1, get: r => r.days[i] || null, text: r => fmt(r.days[i] || null), html: r => fmt(r.days[i] || null), cls: r => r.days[i] > q(DUP) ? 'b' : '', attr: r => r.tips[i] ? `data-tip="${esc(r.tips[i])}"` : '' })),
       { key: 'n', label: '프로젝트 수', w: 95, num: 1, get: r => r.n },
     ], w52Rows);
-    h += `<p class="legend">52시간 초과: 같은 직급·성명의 월~일 주간 합계가 ${W52}시간 초과 (모든 프로젝트 합산) · 인원 <b>${w52People.size}</b>명 · <b>${w52Rows.length}</b>건 (선택한 부서·기간과 겹치는 주) · 요일 칸에 커서: 업무 구성</p>` + tableHtml('w52');
+    const dc = new Map(); for (const p of w52People) { const dp = deptOf(p) || '-'; dc.set(dp, (dc.get(dp) || 0) + 1); }
+    const maxW = w52Rows.reduce((a, r) => Math.max(a, r.total), 0), sumOver = w52Rows.reduce((a, r) => a + r.over, 0);
+    h += `<div class="kp sm"><div><small>52h 초과 인원</small><b class="r">${w52People.size}</b><i>명</i></div><div><small>초과 건수</small><b>${w52Rows.length}</b><i>인원·주</i></div>
+      <div><small>최대 주간 합계</small><b class="r">${fmt(maxW) || 0}</b><i>h</i></div><div><small>초과 시간 합계</small><b>${fmt(sumOver) || 0}</b><i>h</i></div>
+      <div style="flex:2"><small>부서별 초과 인원</small>${[...dc].sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="deptc">${esc(k)} <b>${v}</b></span>`).join('') || '<span class="muted">없음</span>'}</div></div>
+      <p class="legend">같은 직급·성명의 월~일 주간 합계가 ${W52}시간 초과 · 선택한 부서·기간과 겹치는 주 · <b>요일 칸 클릭: 그 주 업무별 시간을 바로 수정·추천안 적용</b> (수정하면 현황판·표가 즉시 갱신) · 커서: 업무 구성</p>` + tableHtml('w52');
   } else if (S.tab === 'wbsTab') {
     // 업무 분석: 업무(WBS) 1행, 계약금액 높은 순, 업무기간·직급 구성 요약 + 일자별 배정 인원 (GAS* 내부 업무 제외)
     // 부서 선택 시: 그 부서 소속 Partner(부서·직급·성명으로 확인)가 Partner인 WBS만 (참여 인원은 부서와 무관하게 전체)
@@ -947,7 +959,27 @@ function renderAll(keep) {
     h += `<div class="tool"><b>기간</b> <input type="date" id="idFrom" value="${S.from}" min="${R.dates[0]}" max="${R.dates[R.dates.length - 1]}"> ~ <input type="date" id="idTo" value="${S.to}" min="${R.dates[0]}" max="${R.dates[R.dates.length - 1]}">
       <b>유휴 시간</b> <select id="idMode"><option value="sum" ${S.idleMode !== 'day' ? 'selected' : ''}>기간 합계</option><option value="day" ${S.idleMode === 'day' ? 'selected' : ''}>하루 기준</option></select>
       <input type="number" id="idMin" min="0" step="1" value="${S.idleMin || 0}" style="width:70px"> 시간 이상 <button id="idGo">적용</button></div>
-      <p class="legend">유휴 인원: 평일 하루 합계가 ${IDLE}시간 미만인 인원 (모든 업무 합산) · ${rows.length.toLocaleString()}명 · 칸에 커서: 현재 어사인 정보<i style="background:#ffd966"></i>어사인 없음(0h)<i style="background:#fff1c2"></i>${IDLE}시간 미만</p>` + tableHtml('idle');
+      ${(() => {
+        const wdd = dates.filter(d => !isWE(d));
+        let d0 = 0, dp = 0; const dc = new Map();
+        for (const r of rows) { for (const d of wdd) { const v = r.pd[d] || 0; if (v === 0) d0++; else if (v < q(IDLE)) dp++; } const k = r.dept || '-'; dc.set(k, (dc.get(k) || 0) + 1); }
+        const gap = rows.reduce((a, r) => a + r.gap, 0);
+        // 유휴 조건이 같은 인원 묶기: 같은 부서 + 하루 종일 비어 있는(0h) 평일이 같은 인원
+        const G = new Map();
+        // 주 단위로 비교: 같은 부서 + 같은 주에 하루 종일 비어 있는 평일이 같은 인원
+        for (const r of rows) for (const w of [...new Set(wdd.map(weekStart))]) { const fd = wdd.filter(d => weekStart(d) === w && !(r.pd[d] || 0) && !unav(r.person, d)); if (!fd.length) continue; const k = (r.dept || '') + '|' + fd.join(','); if (!G.has(k)) G.set(k, { dept: r.dept, days: fd, ppl: [] }); G.get(k).ppl.push(r.person); }
+        const groups = [...G.values()].sort((a, b) => (b.ppl.length - a.ppl.length) || (b.days.length - a.days.length) || a.days[0].localeCompare(b.days[0])).slice(0, 40);
+        const W = wbsNeed(dates); S.idleGroups = groups;
+        const dl = ds => ds.length > 4 ? `${ds[0].slice(5)} ~ ${ds[ds.length - 1].slice(5)} 중 ${ds.length}일` : ds.map(d => d.slice(5) + '(' + WD[wdi(d)] + ')').join(', ');
+        return `<div class="kp sm"><div><small>유휴 인원</small><b class="r">${rows.length}</b><i>명</i></div><div><small>미배정(0h) 인원·일</small><b class="r">${d0}</b></div>
+          <div><small>8h 미만 인원·일</small><b>${dp}</b></div><div><small>총 부족 시간</small><b>${fmt(gap) || 0}</b><i>h</i></div>
+          <div style="flex:2"><small>부서별 유휴 인원</small>${[...dc].sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="deptc">${esc(k)} <b>${v}</b></span>`).join('') || '<span class="muted">없음</span>'}</div></div>
+          <div class="card grp"><h3>유휴 조건이 같은 인원별 WBS 추천 <span class="muted" style="font-weight:normal">같은 부서 · 같은 주에 하루 종일 비어 있는 평일이 같은 인원끼리 묶음 (인원 많은 순) · 추천 WBS 클릭 시 묶음 전체를 그 날들에 8h씩 배정 (1인 1일 8h 한 업무)</span></h3>
+          <table class="rank"><tr><th>부서</th><th>유휴일 (0h)</th><th>인원</th><th>추천 WBS (계약금액 대비 시간 부족 · 같은 부서 참여 · 소속 Partner 우선)</th></tr>
+          ${groups.map((gq, gi) => `<tr><td>${esc(gq.dept)}</td><td>${dl(gq.days)}</td><td>${gq.ppl.map(p => `${gChip(GBASE(p.split('|')[0]), '').replace(' </span>', '</span>')}${esc(p.split('|')[1])}`).join(' ')}</td>
+            <td>${recWbsFor(gq.dept, gq.ppl, gq.days, W).map(x => wbsBtn(x, `data-gw="${gi}|${esc(x.wbs)}"`)).join('') || '<span class="muted">추천할 업무 없음</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">하루 종일 비어 있는 평일이 있는 인원이 없습니다.</td></tr>'}</table></div>`;
+      })()}
+      <p class="legend">유휴 인원: 평일 하루 합계가 ${IDLE}시간 미만인 인원 (모든 업무 합산) · ${rows.length.toLocaleString()}명 · <b>노란 칸 클릭: 바로 업무 배정</b> · 칸에 커서: 현재 어사인 정보<i style="background:#ffd966"></i>어사인 없음(0h)<i style="background:#fff1c2"></i>${IDLE}시간 미만</p>` + tableHtml('idle');
   } else if (S.tab === 'edit') {
     makeTable('edit', [
       { key: 'd', label: '일자', w: 105, get: r => r.d, html: r => `${r.d} (${WD[wdi(r.d)]})` },
@@ -973,6 +1005,12 @@ function renderAll(keep) {
   m.classList.toggle('scroll', S.tab === 'net' || S.tab === 'asg' || S.tab === 'staff');
   m.innerHTML = h + `<div class="bottom">${bottom}${check}</div>`;
   if ($('dlEdits')) $('dlEdits').onclick = downloadEdits;
+  document.querySelectorAll('[data-gw]').forEach(b => b.onclick = () => {
+    const [gi, w] = [b.dataset.gw.split('|')[0], b.dataset.gw.split('|').slice(1).join('|')], gq = S.idleGroups[+gi];
+    if (!confirm(`${w}에 ${gq.ppl.length}명을 ${gq.days.length}일씩 하루 8시간 배정할까요?\n(${gq.ppl.map(p => p.split('|')[1]).join(', ')})`)) return;
+    for (const p of gq.ppl) assignDays(p, w, gq.days.filter(d => !unav(p, d)));
+    renderAll(true);
+  });
   document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.tab = b.dataset.sub; renderAll(); });
   if ($('splitter')) {
     const sp = $('splitter'), rg = sp.nextElementSibling;
@@ -1382,6 +1420,57 @@ document.addEventListener('change', e => {
   if (c.checked) S.recSel.add(c.dataset.rk); else S.recSel.delete(c.dataset.rk);
   const b = $('recApply'); if (b) b.textContent = `선택 항목 적용 (${S.recSel.size})`;
 });
+// ── 유휴 인원 → WBS 추천: 계약금액 대비 시간이 부족한 업무(평균 기준) + 같은 부서 인원이 많은 업무 + 같은 부서 Partner 업무 ──
+function wbsNeed(dates) {
+  const R = S.R, W = [];
+  for (const [w, ls] of R.byWbs) {
+    if (isInternal(w)) continue;
+    const amt = (ls.find(l => l.amt > 0) || {}).amt || 0; if (!amt) continue;
+    let H = 0; const depts = new Map(), ppl = new Set();
+    for (const l of ls) { const v = sumIn(l.days, dates); if (!v) continue; H += v; ppl.add(l.person); depts.set(l.dept, (depts.get(l.dept) || 0) + 1); }
+    if (!H) continue;
+    W.push({ wbs: w, proj: ls[0].proj, amt, H, depts, ppl, partner: (ls.find(l => l.partner) || {}).partner || '', end: (ls.find(l => l.end) || {}).end });
+  }
+  const rbar = W.reduce((a, x) => a + x.H, 0) / Math.max(1, W.reduce((a, x) => a + x.amt, 0));
+  W.forEach(x => { x.idx = x.H / (x.amt * rbar); x.need = x.amt * rbar - x.H; });
+  return W;
+}
+function recWbsFor(dept, persons, days, W) {
+  const ptrs = new Set(S.R.lines.filter(l => l.dept === dept && (GBASE(l.grade) === 'PTR' || /파트너|partner/i.test(l.grade))).map(l => l.name));
+  return W.filter(x => x.need > 0 && (!x.end || days.every(d => d <= x.end)) && !persons.every(p => x.ppl.has(p)))
+    .map(x => { const pm = [...ptrs].some(n => n && x.partner.includes(n)); return { ...x, pm, score: Math.min(10, x.need / q(IDLE)) + (x.depts.get(dept) || 0) * 1.5 + (pm ? 4 : 0) }; })
+    .sort((a, b) => b.score - a.score).slice(0, 3);
+}
+function assignDays(person, wbs, days, hours) {
+  let rl = (S.R.byPerson.get(person) || []).find(l => l.wbs === wbs);
+  if (!rl) { const src = S.R.byPerson.get(person)[0]; rl = addLine(S.R.lines.filter(l => l.wbs === wbs).slice(-1)[0], { name: src.name, grade: src.grade, dept: src.dept }); }
+  for (const d of days) setHours(rl, d, hours != null ? hours : IDLE);
+}
+const wbsBtn = (x, attrs) => `<button class="wbtn" ${attrs}><b>${esc(x.wbs)}</b><span>${esc((x.proj || '').slice(0, 16))}</span><small>${won(x.amt)} · 강도 ${x.idx.toFixed(2)}배 · 부족 ${fmt(Math.max(0, x.need))}h${x.pm ? ' · 소속 Partner' : ''}</small></button>`;
+// 유휴 칸 클릭 → 그 인원·날짜에 바로 배정
+function openAssign(person, d) {
+  const R = S.R, cur = (R.personDay.get(person) || {})[d] || 0, dept = deptOf(person), [g, n] = person.split('|');
+  const W = wbsNeed(periodDates()), recs = recWbsFor(dept, [person], [d], W);
+  const old = document.querySelector('.modal-bg'); if (old) old.remove();
+  const m = document.createElement('div'); m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal" style="min-width:480px"><header>유휴 인원 배정 — ${esc(n)} (${esc(g)} · ${esc(dept)}) · ${d} (${WD[wdi(d)]})</header><div class="body">
+    <p style="margin:0 0 6px">현재 어사인 <b>${fmt(cur) || 0}h</b> · 여유 <b>${fmt(q(IDLE) - cur)}h</b>${cur ? ' <span class="muted">(이미 다른 업무가 있어 1일 8h 한 업무 원칙과 다를 수 있음)</span>' : ''}</p>
+    ${(R.byPerson.get(person) || []).filter(l => l.days[d]).map(l => `<div class="muted">• ${esc(l.wbs)} ${esc(l.proj)} ${fmt(l.days[d])}h</div>`).join('')}
+    <h4 style="margin:10px 0 4px;font-size:12px">추천 WBS <span class="muted" style="font-weight:normal">계약금액 대비 시간 부족 · 같은 부서 참여 · 같은 부서 Partner 업무 우선</span></h4>
+    <div>${recs.map(x => wbsBtn(x, `data-aw="${esc(x.wbs)}"`)).join('') || '<span class="muted">추천할 업무가 없습니다.</span>'}</div>
+    <h4 style="margin:10px 0 4px;font-size:12px">직접 선택</h4>
+    <span class="sugw"><input id="asW" autocomplete="off" placeholder="WBS Code 또는 프로젝트명" style="width:300px"></span> 시간 <input id="asH" class="h" value="${(q(IDLE) - cur) / Q}" style="width:60px"></div>
+    <div class="ft"><button class="ghost" data-a="close">닫기</button><button data-a="ok">배정</button></div></div>`;
+  document.body.appendChild(m);
+  let pick = null;
+  const wm = new Map(); for (const l of R.lines) if (!isInternal(l.wbs) && !wm.has(l.wbs)) wm.set(l.wbs, l.proj);
+  suggest($('asW'), [...wm].map(([w, pj]) => ({ key: w, label: w + (pj ? ' · ' + pj : '') })), w => { pick = w; $('asW').value = w + ' · ' + (wm.get(w) || ''); });
+  const go = w => { const p = parseIn($('asH').value); if (p.bad || !p.v) { alert('0~24 사이 시간을 입력하세요.'); return; }
+    const rl = (R.byPerson.get(person) || []).find(l => l.wbs === w);
+    assignDays(person, w, [d], ((rl && rl.days[d]) || 0) / Q + p.v); m.remove(); renderAll(true); };
+  m.querySelectorAll('[data-aw]').forEach(b => b.onclick = () => go(b.dataset.aw));
+  m.onclick = e => { const a = e.target.dataset.a; if (e.target === m || a === 'close') m.remove(); if (a === 'ok') { if (!pick) { alert('WBS를 선택하세요.'); return; } go(pick); } };
+}
 // ── 인원 설정: 휴직(기간)·퇴사(일자) → 해당 기간 업무 배정 삭제 ──
 // 휴직·퇴사 설정 저장 (이 PC 브라우저에만 저장, 서버 전송 없음)
 const STAFF_KEY = 'scheduleV.staff';
@@ -1634,6 +1723,8 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.pop')) closePop();
   const ad = e.target.closest('[data-add]'); if (ad) { openAddLine(S.R.lines.find(l => String(l.row) === ad.dataset.add)); return; }
   const dl = e.target.closest('[data-del]'); if (dl) { const l = S.R.lines.find(x => x.row === dl.dataset.del); if (confirm(`추가한 행(${l.name})을 삭제할까요?`)) { delLine(l); renderAll(true); } return; }
+  if (S.tab === 'w52') { const c = e.target.closest('#body_w52 td[data-k^="d"]'); if (c && c.dataset.tip) { const r = S.tables.w52.rows[+c.parentNode.dataset.i]; openDupDetail(r.person, addDays(r.w, +c.dataset.k.slice(1))); return; } }
+  if (S.tab === 'idle') { const c = e.target.closest('#body_idle td.idle, #body_idle td.idle0'); if (c) { const r = S.tables.idle.rows[+c.parentNode.dataset.i]; openAssign(r.person, c.dataset.k.slice(1)); return; } }
   const td = e.target.closest('td.dup');
   if (td && S.tab === 'all') { const r = S.tables.all.rows[+td.parentNode.dataset.i]; openDupDetail(r.person, td.dataset.k.slice(1)); return; }
   const ed = e.target.closest('td.ed'); if (ed && S.tab === 'all') startEdit(ed);
