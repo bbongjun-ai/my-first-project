@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v15</title>
+<title>스케줄 중복 조정 v16</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -186,7 +186,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v15</div>
+  <div class="appname">스케줄 중복 조정 v16</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -1150,6 +1150,9 @@ function graph(cName, cSub, cVal, nodes, color, clickable) {
     <text x="${cx}" y="${cy + 11}" text-anchor="middle" font-size="10.5" fill="#86BC25">${esc(cSub)}</text><text x="${cx}" y="${cy + 27}" text-anchor="middle" font-size="10.5" fill="#bfbfbf">${esc(cVal)}</text></svg>`;
 }
 // ── 스케줄 추천: 중복 해소 + 업무 간 형평성(계약금액 대비 시간·인원, 직급 구성) ──
+const REC_GRADES = ['M', 'SN', 'STF'];   // 스케줄 추천 대상 직급 (이외 직급은 추천에서 제외)
+const recOK = p => REC_GRADES.includes(GBASE(p.split('|')[0]));
+const deptOf = p => ((S.R.byPerson.get(p) || [])[0] || {}).dept;
 function buildRec(lines, dates) {
   const R = S.R, T8 = q(IDLE);
   const sim = new Map();                                   // line → {date: Q} 시뮬레이션 값
@@ -1170,7 +1173,7 @@ function buildRec(lines, dates) {
   const idx0 = x => x.internal ? 3 : !x.amt ? 1.5 : x.H / (x.amt * rbar);                              // 1.0 = 평균 강도
   const idxNow = x => { const H = x.H + (Hd.get(x.wbs) || 0); return x.internal ? 3 : !x.amt ? 1.5 : H / (x.amt * rbar); };
   const out = [];
-  const persons = [...new Set(lines.map(l => l.person))];
+  const persons = [...new Set(lines.map(l => l.person))].filter(recOK);
   // 1) 중복(하루 10h 초과) 해소: 하루 8h로 맞춤. 강도 높은 업무·내부 업무·같은 직급이 여럿인 업무부터 줄임
   for (const P of persons) for (const d of dates) {
     const tot = pday(P, d); if (tot <= q(DUP)) continue;
@@ -1188,7 +1191,7 @@ function buildRec(lines, dates) {
       // 강도가 평균 미만이 되는 업무는 같은 직급의 여유 인원으로 대체 제안
       let rep = null;
       if (!c.x.internal && idxNow(c.x) < 1.0) {
-        const pool = [...R.byPerson.keys()].filter(p2 => p2 !== P && GBASE(p2.split('|')[0]) === b)
+        const pool = [...R.byPerson.keys()].filter(p2 => p2 !== P && recOK(p2) && GBASE(p2.split('|')[0]) === b && deptOf(p2) === deptOf(P))
           .map(p2 => ({ p: p2, free: T8 - pday(p2, d), on: (R.byPerson.get(p2) || []).some(l => l.wbs === c.l.wbs), dept: ((R.byPerson.get(p2) || [])[0] || {}).dept }))
           .filter(z => z.free >= q(1)).sort((a, z) => (z.on - a.on) || ((z.dept === c.l.dept) - (a.dept === c.l.dept)) || (z.free - a.free));
         if (pool[0]) {
@@ -1205,7 +1208,7 @@ function buildRec(lines, dates) {
   // 2) 밸런스: 계약금액 대비 시간 과다(평균 1.5배 이상) 업무에서, 같은 직급이 중복되고 기여가 가장 적은 인원 제외
   for (const x of fair) {
     if (idxNow(x) < 1.5 || x.ppl.size < 3) continue;
-    const l = (R.byWbs.get(x.wbs) || []).filter(l => dates.some(d => gv(l, d) > 0))
+    const l = (R.byWbs.get(x.wbs) || []).filter(l => recOK(l.person) && (!S.dept || l.dept === S.dept) && dates.some(d => gv(l, d) > 0))
       .filter(l => x.grades.get(GBASE(l.grade)) && x.grades.get(GBASE(l.grade)).size > 1)
       .sort((a, c) => dates.reduce((s, d) => s + gv(a, d), 0) - dates.reduce((s, d) => s + gv(c, d), 0))[0];
     if (!l) continue;
@@ -1220,8 +1223,9 @@ function buildRec(lines, dates) {
   for (const x of fair) {
     if (idxNow(x) >= 0.5) continue;
     const need = x.amt * rbar * 0.8 - (x.H + (Hd.get(x.wbs) || 0));
-    const gNeed = [...x.grades.keys()].sort((a, c) => gRank(a) - gRank(c))[0] || '';
-    const pool = [...R.byPerson.keys()].filter(p => !x.ppl.has(p)).map(p => ({ p, free: idleTot(p) })).filter(z => z.free > 0)
+    const gNeed = [...x.grades.keys()].filter(g => REC_GRADES.includes(g)).sort((a, c) => gRank(a) - gRank(c))[0] || '';
+    const wDepts = new Set([...x.ppl].map(deptOf));
+    const pool = [...R.byPerson.keys()].filter(p => !x.ppl.has(p) && recOK(p) && wDepts.has(deptOf(p)) && (!S.dept || deptOf(p) === S.dept)).map(p => ({ p, free: idleTot(p) })).filter(z => z.free > 0)
       .sort((a, z) => ((GBASE(z.p.split('|')[0]) === gNeed) - (GBASE(a.p.split('|')[0]) === gNeed)) || z.free - a.free).slice(0, 3);
     out.push({ type: 'add', wbs: x.wbs, x, need, pool, why: `업무 강도 ${idxNow(x).toFixed(2)}배 (평균 기준 대비 약 ${fmt(need)}h 부족)` });
   }
@@ -1239,7 +1243,7 @@ function renderRec(lines, dates) {
     <div><small>밸런스 조정 (과다 업무 인원 제외)</small><b>${bal.length}</b><i>건</i></div>
     <div><small>추가 배정 검토 (부족 업무)</small><b>${add.length}</b><i>건</i></div>
     <div><small>업무 간 강도 편차 (형평성)</small><b class="g">${RC.sdBefore.toFixed(2)} → ${RC.sdAfter.toFixed(2)}</b><i>낮을수록 균형</i></div></div>
-    <p class="legend">업무 강도 = 실제 시간 ÷ (계약금액 × 전체 평균 시간/금액), 1.0 = 평균. 중복 해소 시 강도가 높은 업무·내부(GASH/GASK) 업무·같은 직급이 여럿인 업무의 시간부터 줄이고, 시간이 평균 아래로 내려가는 업무는 같은 직급의 여유 인원으로 대체를 제안합니다. 선택한 부서·기간 기준.</p>
+    <p class="legend">업무 강도 = 실제 시간 ÷ (계약금액 × 전체 평균 시간/금액), 1.0 = 평균. 중복 해소 시 강도가 높은 업무·내부(GASH/GASK) 업무·같은 직급이 여럿인 업무의 시간부터 줄이고, 시간이 평균 아래로 내려가는 업무는 같은 직급의 여유 인원으로 대체를 제안합니다. 추천 대상: 같은 부서 내 ${REC_GRADES.join(' · ')} 직급만 (대체·추천 인원도 같은 부서·같은 직급). 선택한 부서·기간 기준.</p>
     <div class="tool"><button id="recApply">선택 항목 적용</button><label><input type="checkbox" id="recAll"> 전체 선택</label><span class="muted">적용하면 스케줄 현황에 반영(초록색)되고 수정 내역에 기록됩니다. 추가 배정 검토는 참고용입니다.</span></div>
     <div class="card" style="padding:0"><table class="rec"><thead><tr><th style="width:24px"></th><th>구분</th><th>날짜</th><th>인원</th><th>업무</th><th>조정안</th><th>대체 / 추천 인원</th><th>근거</th></tr></thead><tbody>`;
   RC.out.slice(0, 800).forEach((x, i) => {
@@ -1295,7 +1299,7 @@ function renderAsg(lines, dates) {
   const peers = [...new Set(lines.map(l => l.person))];
   const all = peers.map(p => ({ p, st: personStats(p, dates, R) })).filter(x => x.st.wbs.size);
   const n = all.length;
-  const avgW = n ? all.reduce((a, x) => a + x.st.wbs.size, 0) / n : 0, avgM = n ? all.reduce((a, x) => a + x.st.mates.size, 0) / n : 0, avgI = n ? all.reduce((a, x) => a + x.st.inch.size, 0) / n : 0;
+  const avgW = n ? all.reduce((a, x) => a + x.st.wbs.size, 0) / n : 0, avgM = n ? all.reduce((a, x) => a + x.st.mates.size, 0) / n : 0, holders = all.filter(x => x.st.inch.size > 0), avgI = holders.length ? holders.reduce((a, x) => a + x.st.inch.size, 0) / holders.length : 0;   // 인차지 비교: 인차지가 있는 사람들 기준
   const wdays = dates.filter(d => !isWE(d)), weeks0 = [...new Set(dates.map(weekStart))];
   const listRows = all.map(({ p, st }) => {
     const pd = R.personDay.get(p) || {};
@@ -1308,7 +1312,7 @@ function renderAsg(lines, dates) {
     if (w52) flags.push(['', `52h 초과 ${w52}주`]);
     if (st.wbs.size >= Math.max(3, avgW * 1.5)) flags.push(['y', '업무 과다']);
     if (st.mates.size >= Math.max(5, avgM * 1.5)) flags.push(['y', '동료 과다(일관성↓)']);
-    if (st.inch.size >= 2 && st.inch.size >= avgI * 2) flags.push(['b', '인차지 과다']);
+    if (st.inch.size >= 2 && st.inch.size >= avgI * 1.5) flags.push(['b', '인차지 과다']);
     if (work >= 3 && multi / work > 0.4) flags.push(['y', '잦은 업무 전환']);
     const [g, nm] = p.split('|');
     return { p, g, nm, dept: ((R.byPerson.get(p) || [])[0] || {}).dept, w: st.wbs.size, inch: st.inch.size, mates: st.mates.size, multi, frag, flags, nf: flags.length };
@@ -1341,7 +1345,7 @@ function renderAsg(lines, dates) {
   h += `<div class="kp">
     <div><small>선택 인원</small><b>${esc(nm)}</b><i>${esc(g)} · ${esc(R.byPerson.get(P)[0].dept)}</i></div>
     <div><small>배정 업무 수</small><b class="${lvl(st.wbs.size, avgW)}">${st.wbs.size}</b><i>평균 ${avgW.toFixed(1)}</i></div>
-    <div><small>인차지 업무 수</small><b>${st.inch.size}</b><i>평균 ${avgI.toFixed(1)}</i></div>
+    <div><small>인차지 업무 수</small><b class="${st.inch.size >= 2 && st.inch.size >= avgI * 1.5 ? 'r' : ''}">${st.inch.size}</b><i>인차지 보유자 평균 ${avgI.toFixed(1)}</i></div>
     <div><small>함께 일하는 인원</small><b class="${lvl(st.mates.size, avgM)}">${st.mates.size}</b><i>명 · 평균 ${avgM.toFixed(1)}</i></div>
     <div><small>하루 2개 이상 업무</small><b class="${workDays && multiDays / workDays > .4 ? 'r' : ''}">${multiDays}</b><i>일 / 근무 ${workDays}일</i></div></div>`;
   // 주별 차트: 막대=업무 수, 선=함께 일한 인원, 점선=새로 만난 인원
@@ -1370,7 +1374,7 @@ function renderAsg(lines, dates) {
     <div class="card"><h3>주별 업무 배정과 함께 일하는 인원 변화</h3>${svg}</div>
     <div class="card"><h3>평균 대비 (같은 부서·기간)</h3>
       <p style="margin:4px 0 8px"><b class="${msg[0] === 'r' ? 'err-t' : ''}" style="color:${msg[0] === 'r' ? '#c4232b' : msg[0] === 'g' ? '#26890D' : '#000'}">분산 지수 ${frag.toFixed(2)}</b> <span class="muted">(1.0 = 평균)</span><br><span class="small">${msg[1]}</span></p>
-      ${cmp('배정 업무 수', st.wbs.size, avgW, '#86BC25')}${cmp('함께 일하는 인원 수', st.mates.size, avgM, '#0D8390')}${cmp('인차지 업무 수', st.inch.size, avgI, '#26890D')}</div></div>
+      ${cmp('배정 업무 수', st.wbs.size, avgW, '#86BC25')}${cmp('함께 일하는 인원 수', st.mates.size, avgM, '#0D8390')}${cmp('인차지 업무 수 (평균 = 인차지 보유자 ' + holders.length + '명)', st.inch.size, avgI, '#26890D')}</div></div>
   <div class="net" style="margin-top:12px">
     <div class="card"><h3>배정 업무 (${st.wbs.size}개)</h3><table class="rank"><tr><th>WBS</th><th>프로젝트명</th><th>역할</th><th style="text-align:right">본인 시간</th><th style="text-align:right">함께한 인원</th></tr>
       ${[...st.wbs].map(w => { const mine = (R.byPerson.get(P) || []).filter(l => l.wbs === w).reduce((a, l) => a + sumIn(l.days, dates), 0);
