@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v23</title>
+<title>스케줄 중복 조정 v24</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -82,6 +82,11 @@
   .fillbar { position: fixed; z-index: 45; background: #000; color: #fff; padding: 6px 8px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); display: flex; gap: 6px; align-items: center; font-size: 11px; }
   .fillbar input { width: 60px; text-align: right; } .fillbar button { padding: 2px 8px; }
   .chart { width: 100%; height: auto; display: block; }
+  #body_rec td { height: 36px; line-height: 1.35; } td.wrapc { white-space: normal; }
+  .den1 { background: #eef7e1; } .den2 { background: #c9e59a; } .den3 { background: #86BC25; } .den4 { background: #26890D; color: #fff; }
+  th.denpick, td.denpick { box-shadow: inset 0 0 0 2px #c4232b; }
+  .calc th { text-align: left; width: 150px; background: #f2f2f2; }
+  .kp div[data-ucat], .kp div[data-wcat] { cursor: pointer; }
   .kp div[data-rcat], .kp div[data-acat] { cursor: pointer; transition: border-color .15s; }
   .kp div[data-rcat]:hover, .kp div[data-acat]:hover { border-color: #86BC25; }
   .kp div.kon { border: 2px solid #26890D; background: #f4faea; }
@@ -198,19 +203,18 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v23</div>
+  <div class="appname">스케줄 중복 조정 v24</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
     <button data-tab="w52">초과 어사인 인원 관리 <span class="cnt" id="w52Cnt"></span></button>
     <button data-tab="idle">유휴 인원 관리 <span class="cnt" id="idleCnt"></span></button>
-    <button data-tab="wbsTab">업무 분석</button>
+    <button data-tab="wbsTab">본부 업무 분석</button>
     <div class="grp">탤런트 케어</div>
     <button data-tab="net">인원별 케어</button>
     <button data-tab="asg">인원별 업무 배정</button>
     <div class="grp">기타 기능</div>
     <button data-tab="util">가동률 현황</button>
-    <button data-tab="outp">업무기간 외 배정 점검 <span class="cnt" id="outCnt"></span></button>
     <button data-tab="wrep">주간 리포트</button>
   </nav>
   <div class="sp"></div>
@@ -243,6 +247,7 @@ const W52 = 52;                       // 같은 직급+성명의 월~일 주간 
 const IDLE = 8;                       // 평일 하루 합계가 8시간 미만 → 유휴
 const DUP = 10;                       // 같은 직급+성명의 하루 합계가 10시간 초과 → 중복 어사인
 const ROW_H = 21;
+const rowH = id => id === 'rec' ? 36 : ROW_H;   // 추천 표는 2줄 행
 const Q = 10000, q = v => Math.round(v * Q);
 const fmt = n => n == null ? '' : (n / Q).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -381,12 +386,12 @@ function tableHtml(id) {
 function drawBody(id) {
   const t = S.tables[id], wrap = $('wrap_' + id), body = $('body_' + id);
   if (!t || !wrap || !body) return;
-  const n = t.rows.length, vis = Math.ceil(wrap.clientHeight / ROW_H) + 10;
-  const start = Math.max(0, Math.floor(wrap.scrollTop / ROW_H) - 5), end = Math.min(n, start + vis);
+  const RH = rowH(id), n = t.rows.length, vis = Math.ceil(wrap.clientHeight / RH) + 10;
+  const start = Math.max(0, Math.floor(wrap.scrollTop / RH) - 5), end = Math.min(n, start + vis);
   if (t.drawn && t.drawn[0] === start && t.drawn[1] === end && t.drawn[2] === t.rows) return;
   t.drawn = [start, end, t.rows];
   const span = t.cols.length;
-  let h = start ? `<tr style="height:${start * ROW_H}px"><td colspan="${span}" style="border:0;height:auto"></td></tr>` : '';
+  let h = start ? `<tr style="height:${start * RH}px"><td colspan="${span}" style="border:0;height:auto"></td></tr>` : '';
   for (let i = start; i < end; i++) {
     const r = t.rows[i];
     h += `<tr data-i="${i}"${t.rowCls ? ` class="${t.rowCls(r, i, t.rows)}"` : ''}>`;
@@ -396,7 +401,7 @@ function drawBody(id) {
     }
     h += '</tr>';
   }
-  if (end < n) h += `<tr style="height:${(n - end) * ROW_H}px"><td colspan="${span}" style="border:0;height:auto"></td></tr>`;
+  if (end < n) h += `<tr style="height:${(n - end) * RH}px"><td colspan="${span}" style="border:0;height:auto"></td></tr>`;
   if (!n) h = `<tr><td colspan="${span}" class="muted" style="padding:12px">조건에 맞는 데이터가 없습니다.</td></tr>`;
   body.innerHTML = h;
   if (id === 'all' && S.sel) markSel();
@@ -581,10 +586,14 @@ function openDupDetail(person, d) {
     <tr><td colspan="3"><b>일 합계</b></td>${days.map((x, c) => `<td class="n tot" id="wkC${c}"></td>`).join('')}<td class="n tot" id="wkT"></td></tr></tbody></table>
     ${(() => { const dd = days.filter(x => ((S.R.personDay.get(person) || {})[x] || 0) > q(DUP)); if (!dd.length) return '';
       return `<h4 style="margin:12px 0 4px;font-size:12px">추천 변경안 <span class="muted" style="font-weight:normal">1인 1일 한 업무 8시간 전담 · 제외 업무는 그날 비어 있는 같은 부서·직급(M·SN·SF) 인원이 8시간 대체</span></h4>
-      <table><thead><tr><th>날짜</th><th>유지 (8h 전담)</th><th>그날 제외</th><th>대체 추천 인원 (8h)</th><th></th></tr></thead><tbody>${dd.map(x => { const pl = planOneDay(person, x);
-        return `<tr><td>${x.slice(5)} (${WD[wdi(x)]})</td><td><b>${esc(pl.keep.wbs)}</b> ${fmt(pl.keep.days[x])}h → 8h</td><td>${pl.drops.map(z => `${esc(z.l.wbs)} ${fmt(z.h)}h → 0`).join('<br>')}</td>
-          <td>${pl.drops.map(z => z.rep ? `<b>${esc(z.rep.split('|')[1])}</b> <span class="muted">${esc(z.rep.split('|')[0])}</span> → ${esc(z.l.wbs)} 8h` : `<span class="muted">${isInternal(z.l.wbs) ? '내부 업무(대체 불필요)' : recOK(person) ? '그날 비어 있는 같은 부서·직급 인원 없음' : '추천 대상 직급 아님'}</span>`).join('<br>')}</td>
-          <td><button class="ghost" data-dplan="${x}">이 안 적용</button></td></tr>`; }).join('')}</tbody></table>`; })()}</div>
+      ${(() => { const G = new Map();   // 같은 안(유지 업무·제외 업무·대체 인원)은 날짜를 묶어서 한 줄로
+        for (const x of dd) { const pl = planOneDay(person, x); const k = pl.keep.wbs + '|' + pl.drops.map(z => z.l.wbs + ':' + (z.rep || '')).sort().join(',');
+          if (!G.has(k)) G.set(k, { pl, days: [] }); G.get(k).days.push(x); }
+        const noRep = z => `<span class="muted">${isInternal(z.l.wbs) ? '내부 업무(대체 불필요)' : recOK(person) ? '종일 비어 있는 같은 부서·직급 인원 없음' : '추천 대상 직급 아님'}</span>`;
+        return `<table><thead><tr><th>날짜</th><th>유지 (하루 8h 전담)</th><th>그날 제외</th><th>대체 추천 인원 (8h)</th><th></th></tr></thead><tbody>${[...G.values()].map(g => `<tr><td><b>${dayRanges(g.days)}</b></td>
+          <td><b>${esc(g.pl.keep.wbs)}</b> <span class="muted">${esc(g.pl.keep.proj || '')}</span></td><td>${g.pl.drops.map(z => `${esc(z.l.wbs)} <span class="muted">${esc(z.l.proj || '')}</span>`).join('<br>')}</td>
+          <td>${g.pl.drops.map(z => z.rep ? `<b>${esc(z.rep.split('|')[1])}</b> ${gTag(z.rep.split('|')[0])} → ${esc(z.l.wbs)}` : noRep(z)).join('<br>')}</td>
+          <td><button class="ghost" data-dplan="${g.days.join(',')}">이 안 적용${g.days.length > 1 ? ` (${g.days.length}일)` : ''}</button></td></tr>`).join('')}</tbody></table>`; })()}`; })()}</div>
     <div class="ft"><button class="ghost" data-a="close">닫기</button><button class="ghost" data-a="me">중복 업무 보기</button><button class="ghost" data-a="all">중복 업무 전체 인원 보기</button><button data-a="save">저장</button></div></div>`;
   document.body.appendChild(m);
   const inputs = [...m.querySelectorAll('input.h[data-r]')];
@@ -612,9 +621,9 @@ function openDupDetail(person, d) {
   $('wkApply').onclick = () => { const p = parseIn($('wkAll').value); if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); return; } selected().forEach(i => i.value = $('wkAll').value.trim()); upd(); };
   $('wkClr').onclick = () => { selected().forEach(i => i.value = ''); upd(); };
   $('wkAll').onkeydown = e => { if (e.key === 'Enter') $('wkApply').click(); };
-  m.querySelectorAll('[data-dplan]').forEach(b => b.onclick = () => { const x = b.dataset.dplan;
-    if (!confirm(`${x} 추천안을 적용할까요? (수정 내역에 기록됩니다)`)) return;
-    applyDayPlan(person, x, planOneDay(person, x)); m.remove(); renderAll(true); openDupDetail(person, d); });
+  m.querySelectorAll('[data-dplan]').forEach(b => b.onclick = () => { const xs = b.dataset.dplan.split(',');
+    if (!confirm(`${dayRanges(xs)} 추천안을 적용할까요? (수정 내역에 기록됩니다)`)) return;
+    for (const x of xs) applyDayPlan(person, x, planOneDay(person, x)); m.remove(); renderAll(true); openDupDetail(person, d); });
   m.onclick = e => {
     const a = e.target.dataset.a;
     if (e.target === m || a === 'close') m.remove();
@@ -832,7 +841,6 @@ function renderAll(keep) {
     if (n && pass) idleRows.push({ person: l.person, grade: l.grade, name: l.name, dept: [...new Set(R.byPerson.get(l.person).map(x => x.dept))].join(', '), pd, n, gap });
   }
   $('idleCnt').textContent = idleRows.length || '';
-  { let n = 0; for (const l of lines) { if (!l.start || !l.end) continue; for (const d of dates) if (l.days[d] && (d < l.start || d > l.end)) { n++; break; } } $('outCnt').textContent = n || ''; }
   $('edCnt').textContent = S.edits.size ? new Set([...S.edits.values()].map(e => e.line.person + '|' + e.d)).size : '';
   $('info').textContent = `표시 ${lines.length.toLocaleString()}행 · ${dates.length}일`;
 
@@ -890,65 +898,69 @@ function renderAll(keep) {
       <div style="flex:2"><small>부서별 초과 인원</small>${[...dc].sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="deptc">${esc(k)} <b>${v}</b></span>`).join('') || '<span class="muted">없음</span>'}</div></div>
       <p class="legend">같은 직급·성명의 월~일 주간 합계가 ${W52}시간 초과 · 선택한 부서·기간과 겹치는 주 · <b>요일 칸 클릭: 그 주 업무별 시간을 바로 수정·추천안 적용</b> (수정하면 현황판·표가 즉시 갱신) · 커서: 업무 구성</p>` + tableHtml('w52');
   } else if (S.tab === 'wbsTab') {
-    // 업무 분석: 업무(WBS) 1행, 계약금액 높은 순, 업무기간·직급 구성 요약 + 일자별 배정 인원 (GAS* 내부 업무 제외)
-    // 부서 선택 시: 그 부서 소속 Partner(부서·직급·성명으로 확인)가 Partner인 WBS만 (참여 인원은 부서와 무관하게 전체)
+    // 본부 업무 분석: 일자별 어사인 밀집도(그래프 + 업무별 일자 표) + 계약금액 대비 인원 배정 순위 (GAS* 내부 업무 제외)
     let wl0 = S.R.lines.filter(l => !isInternal(l.wbs)), pnote = '';
-    if (S.dept) {
+    if (S.dept) {   // 부서 선택 시: 그 부서 소속 Partner가 Partner인 WBS만 (참여 인원은 부서와 무관하게 전체)
       const ptrs = new Set(S.R.lines.filter(l => l.dept === S.dept && (GBASE(l.grade) === 'PTR' || /파트너|partner/i.test(l.grade))).map(l => l.name));
       const wp = new Map(); for (const l of wl0) if (l.partner && !wp.has(l.wbs)) wp.set(l.wbs, l.partner);
       const okW = new Set([...wp].filter(([, pt]) => [...ptrs].some(n => n && pt.includes(n))).map(([w]) => w));
       wl0 = wl0.filter(l => okW.has(l.wbs));
-      pnote = ` · ${esc(S.dept)} 소속 Partner ${ptrs.size}명(${[...ptrs].slice(0, 4).map(esc).join(', ')}${ptrs.size > 4 ? ' 외' : ''})이 Partner인 업무만`;
+      pnote = ` · ${esc(S.dept)} 소속 Partner ${ptrs.size}명(${[...ptrs].slice(0, 4).map(esc).join(', ')}${ptrs.size > 4 ? ' 외' : ''})이 Partner인 업무`;
     }
-    const gOrder = g => gRank(GBASE(g));
     const map = new Map();
     for (const l of wl0) {
-      let x = map.get(l.wbs); if (!x) { x = { wbs: l.wbs, proj: l.proj, amt: null, start: l.start, end: l.end, day: {}, ppl: new Set(), grades: new Map(), h: 0 }; map.set(l.wbs, x); }
-      if (x.amt == null && l.amt != null) x.amt = l.amt;   // 같은 WBS의 계약금액은 1번만 (합산하지 않음)
-      if (!x.start && l.start) { x.start = l.start; x.end = l.end; }
-      let any = false;
-      for (const d of dates) if (l.days[d]) { any = true; x.h += l.days[d]; (x.day[d] = x.day[d] || []).push(l); }
-      if (any) { x.ppl.add(l.person); const b = GBASE(l.grade); if (!x.grades.has(b)) x.grades.set(b, new Set()); x.grades.get(b).add(l.person); }
+      let x = map.get(l.wbs); if (!x) { x = { wbs: l.wbs, proj: l.proj, amt: null, day: {}, ppl: new Set(), h: 0 }; map.set(l.wbs, x); }
+      if (x.amt == null && l.amt != null) x.amt = l.amt;
+      for (const d of dates) if (l.days[d]) { x.h += l.days[d]; (x.day[d] = x.day[d] || []).push(l); x.ppl.add(l.person); }
     }
     const rows = [...map.values()].filter(x => x.ppl.size);
-    const shortD = d => d ? d.slice(2).replace(/-/g, '.') : '';
-    const gs = r => [...r.grades].sort((a, b) => gRank(a[0]) - gRank(b[0]) || a[0].localeCompare(b[0]));
-    if (!S.tables.wbsTab) S.tables.wbsTab = { sort: { key: 'amt', dir: 'desc' }, f: {} };
-    makeTable('wbsTab', [
-      { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
-      { key: 'proj', label: '프로젝트명', w: 140, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
-      { key: 'amt', label: '계약금액', w: 110, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt), cls: () => 'b' },
-      { key: 'per', label: '업무기간', w: 125, fix: 1, get: r => r.start || '', text: r => r.start ? `${shortD(r.start)}~${shortD(r.end)}` : '', html: r => r.start ? `${shortD(r.start)} ~ ${shortD(r.end)}` : '<span class="muted">-</span>' },
-      { key: 'grd', label: '직급 구성', w: 190, fix: 1, get: r => gs(r).map(([g, p]) => `${g} ${p.size}`).join(' · '), html: r => gs(r).map(([g, p]) => gChip(g, p.size)).join(''),
-        attr: r => `data-tip="${esc(gs(r).map(([g, p]) => `${g} ${p.size}명: ` + [...p].map(x => x.split('|')[1] + '(' + x.split('|')[0] + ')').join(', ')).join('\n'))}"` },
-      { key: 'n', label: '인원', w: 50, fix: 1, num: 1, get: r => r.ppl.size, cls: () => 'b' },
-      { key: 'h', label: '시간', w: 65, fix: 1, num: 1, get: r => r.h, text: r => fmt(r.h), html: r => fmt(r.h), cls: () => 'lastfix' },
-      ...dates.map(d => ({ key: 'd' + d, date: d, w: 40, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
-        get: r => r.day[d] ? r.day[d].length : null, cls: r => { const n = r.day[d] ? new Set(r.day[d].map(l => l.person)).size : 0; return n ? 'cntc cnt' + Math.min(3, n) : (isWE(d) ? 'we' : ''); },
-        html: r => r.day[d] ? new Set(r.day[d].map(l => l.person)).size : '',
-        attr: r => r.day[d] ? `data-tip="${esc(`${r.wbs} ${r.proj} · ${d} (${WD[wdi(d)]})\n` + r.day[d].slice().sort((a, b) => gOrder(a.grade) - gOrder(b.grade)).map(l => `• ${l.grade} ${l.name} (${l.dept}) ${fmt(l.days[d])}h`).join('\n'))}"` : '' })),
+    rows.forEach(x => { x.dn = {}; let pk = 0, pd0 = ''; for (const d in x.day) { const n2 = new Set(x.day[d].map(l => l.person)).size; x.dn[d] = n2; if (n2 > pk) { pk = n2; pd0 = d; } } x.peak = pk; x.peakD = pd0; x.nd = Object.keys(x.day).length; });
+    // 일자별 밀집도
+    const dens = dates.map(d => { const ps = new Set(); let hh = 0, nw = 0; for (const x of rows) if (x.day[d]) { nw++; for (const l of x.day[d]) { ps.add(l.person); hh += l.days[d]; } } return { d, n: ps.size, h: hh, nw }; });
+    const mxN = Math.max(1, ...dens.map(x => x.n));
+    const top = dens.slice().sort((a, b) => b.n - a.n).slice(0, 3).filter(x => x.n);
+    const GW = Math.max(600, dates.length * 22), GH = 170, gl = 34, gb = 30, gt = 14, bw = (GW - gl - 8) / Math.max(1, dates.length);
+    let svg = `<svg class="chart" viewBox="0 0 ${GW} ${GH}" style="min-width:${Math.min(GW, 700)}px">`;
+    for (let k = 0; k <= 4; k++) { const y = gt + (GH - gt - gb) * k / 4; svg += `<line x1="${gl}" x2="${GW - 8}" y1="${y}" y2="${y}" stroke="#eee"/><text x="${gl - 4}" y="${y + 3}" text-anchor="end" font-size="9.5" fill="#888">${Math.round(mxN * (4 - k) / 4)}</text>`; }
+    dens.forEach((x, i) => { const bh = (GH - gt - gb) * x.n / mxN, X = gl + i * bw, lvl = x.n / mxN;
+      svg += `<rect data-dd="${x.d}" x="${X + bw * .12}" y="${GH - gb - bh}" width="${bw * .76}" height="${Math.max(0, bh)}" rx="2" style="cursor:pointer" fill="${S.denDay === x.d ? '#c4232b' : isWE(x.d) ? '#bfbfbf' : lvl > .8 ? '#26890D' : lvl > .5 ? '#86BC25' : '#c9e59a'}"><title>${x.d} (${WD[wdi(x.d)]}) 배정 인원 ${x.n}명 · 업무 ${x.nw}개 · ${fmt(x.h)}h</title></rect>`;
+      if (dates.length <= 45 || wdi(x.d) === 1) svg += `<text x="${X + bw / 2}" y="${GH - gb + 12}" text-anchor="middle" font-size="9" fill="${isWE(x.d) ? '#c44' : '#666'}">${+x.d.slice(5, 7)}/${+x.d.slice(8)}</text>`; });
+    svg += `</svg>`;
+    if (!S.tables.den) S.tables.den = { sort: { key: 'amt', dir: 'desc' }, f: {} };
+    makeTable('den', [
+      { key: 'wbs', label: 'WBS Code', w: 98, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
+      { key: 'proj', label: '프로젝트명', w: 130, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
+      { key: 'amt', label: '계약금액(보수)', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt), cls: () => 'b' },
+      { key: 'peak', label: '최다 인원', w: 64, fix: 1, num: 1, get: r => r.peak, attr: r => `data-tip="최다 배정일 ${r.peakD} · ${r.peak}명"`, cls: () => 'lastfix' },
+      ...dates.map(d => ({ key: 'd' + d, date: d, w: 34, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
+        get: r => r.dn[d] || null, html: r => r.dn[d] || '',
+        cls: r => { const n2 = r.dn[d] || 0, c = n2 ? 'cntc den' + Math.min(4, Math.ceil(n2 / Math.max(1, r.peak) * 4)) : (isWE(d) ? 'we' : ''); return c + (S.denDay === d ? ' denpick' : ''); },
+        attr: r => r.day[d] ? `data-tip="${esc(`${r.wbs} ${r.proj} · ${d} (${WD[wdi(d)]}) ${r.dn[d]}명\n` + r.day[d].map(l => `• ${l.grade} ${l.name} ${fmt(l.days[d])}h`).join('\n'))}"` : '' })),
     ], rows);
-    // 우측: 계약금액 대비 배정 인원 현황 (평균 시간/금액 비율 대비 과다·과소)
+    const tD = S.tables.den; tD.pre = S.denDay ? (r => r.day[S.denDay]) : null; applyTable(tD);
+    // 우측: 계약금액 대비 인원 배정 순위 (계산 근거는 과다/과소 클릭 시)
     const withAmt = rows.filter(x => x.amt > 0);
-    const totH = withAmt.reduce((a, x) => a + x.h, 0), totA = withAmt.reduce((a, x) => a + x.amt, 0);
-    const ratio = totA ? totH / totA : 0;                         // 금액 1원당 평균 시간(Q 단위)
-    const expH = x => x.amt * ratio, diff = x => x.h - expH(x);
-    const noAmt = rows.length - withAmt.length;
-    if (!S.tables.rank) S.tables.rank = { sort: { key: 'amt', dir: 'desc' }, f: {} };
+    const totH = withAmt.reduce((a, x) => a + x.h, 0), totA = withAmt.reduce((a, x) => a + x.amt, 0), ratio = totA ? totH / totA : 0;
+    withAmt.forEach(x => { x.exp = x.amt * ratio; x.diff = x.h - x.exp; x.ri = x.exp ? x.h / x.exp : 0; });
+    withAmt.slice().sort((a, b) => b.ri - a.ri).forEach((x, i) => x.rank = i + 1);
+    S.rankCalc = { ratio, totH, totA };
+    if (!S.tables.rank || !S.tables.rank.v2) S.tables.rank = { v2: 1, sort: { key: 'rank', dir: 'asc' }, f: {} };
     makeTable('rank', [
-      { key: 'wbs', label: 'WBS', w: 92, get: r => r.wbs, html: r => `<b>${esc(r.wbs)}</b>`, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
-      { key: 'proj', label: '프로젝트명', w: 100, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
-      { key: 'amt', label: '계약금액', w: 92, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
-      { key: 'n', label: '인원', w: 44, num: 1, get: r => r.ppl.size },
-      { key: 'h', label: '시간', w: 56, num: 1, get: r => r.h, text: r => fmt(r.h), html: r => fmt(r.h) },
-      { key: 'exp', label: '평균 기준', w: 64, num: 1, get: r => expH(r), text: r => fmt(Math.round(expH(r))), html: r => fmt(Math.round(expH(r) / Q) * Q) },
-      { key: 'diff', label: '평균 대비', w: 92, num: 1, get: r => diff(r), text: r => diff(r) >= 0 ? '과다' : '과소',
-        html: r => { const v = Math.round(diff(r) / Q) * Q; return v > 0 ? `+${fmt(v)}h 과다` : v < 0 ? `${fmt(v)}h 과소` : '평균'; }, cls: r => diff(r) > 0 ? 'over' : diff(r) < 0 ? 'under' : '' },
+      { key: 'rank', label: '순위', w: 44, num: 1, get: r => r.rank, cls: () => 'b' },
+      { key: 'wbs', label: 'WBS Code', w: 96, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
+      { key: 'proj', label: '프로젝트명', w: 120, get: r => r.proj },
+      { key: 'amt', label: '계약금액', w: 98, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
+      { key: 'diff', label: '평균 대비', w: 100, num: 1, get: r => r.diff, text: r => r.diff >= 0 ? '과다' : '과소',
+        html: r => { const v = Math.round(r.diff / Q) * Q; return `<span data-rkcalc="${esc(r.wbs)}" style="cursor:pointer;text-decoration:underline dotted">${v > 0 ? `+${fmt(v)}h 과다` : v < 0 ? `${fmt(v)}h 과소` : '평균'}</span>`; }, cls: r => r.diff > 0 ? 'over' : r.diff < 0 ? 'under' : '' },
     ], withAmt);
-    S.tables.rank.rowCls = r => S.tables.wbsTab.f.wbs && S.tables.wbsTab.f.wbs.has(r.wbs) ? 'pickrow' : '';
-    const right = `<div class="rgt" style="width:${S.splitW || 590}px"><h3>계약금액 대비 배정 인원 현황</h3>
-      <p class="legend" style="margin:0 0 4px">평균 기준 = 계약금액 × 전체 평균(총 ${fmt(totH)}h ÷ ${won(totA)}원) · 선택 기간·부서 기준${noAmt ? ` · 계약금액 없는 업무 ${noAmt}개 제외` : ''} · 머리글 ▾: 정렬·필터 · 행 클릭: 왼쪽 표에서 보기</p>` + tableHtml('rank') + `</div>`;
-    h += `<div class="split"><div class="lft"><p class="legend">업무 ${rows.length.toLocaleString()}개 (GAS로 시작하는 내부 업무 제외${pnote}) · 기본 정렬: 계약금액 높은 순 · 직급 구성·숫자에 커서: 인원 상세 · 날짜 칸 = 그날 배정 인원 수<i style="background:#eef7e1"></i>1명<i style="background:#c9e59a"></i>2명<i style="background:#86BC25"></i>3명 이상</p>` + tableHtml('wbsTab') + `</div><div class="splitter" id="splitter" title="드래그하여 크기 조절"></div>${right}</div>`;
+    S.rankRows = withAmt;
+    const right = `<div class="rgt" style="width:${S.splitW || 520}px"><h3>계약금액 대비 인원 배정 순위</h3>
+      <p class="legend" style="margin:0 0 4px">계약금액에 비해 배정 시간이 많은 순 · <b>과다/과소 시간을 클릭하면 계산 근거</b> · 행 클릭: 왼쪽 표에서 그 업무만 보기${withAmt.length < rows.length ? ` · 계약금액 없는 업무 ${rows.length - withAmt.length}개 제외` : ''}</p>` + tableHtml('rank') + `</div>`;
+    h += `<div class="split"><div class="lft">
+      <div class="card" style="padding:8px 10px;margin-bottom:6px;flex:none"><h3>일자별 어사인 밀집도 <span class="muted" style="font-weight:normal">막대 = 그날 배정 인원 수 · 진할수록 밀집 · 막대 클릭: 그날 배정된 업무만 보기${S.denDay ? ` · <b style="color:#c4232b">${S.denDay} 선택됨</b> <a href="#" id="denClr">해제</a>` : ''}</span></h3>
+        <div style="overflow-x:auto">${svg}</div>
+        <p class="legend" style="margin:2px 0 0">최다 밀집일: ${top.map(x => `<b>${x.d.slice(5)}(${WD[wdi(x.d)]})</b> ${x.n}명·${x.nw}개 업무`).join(' · ') || '-'}</p></div>
+      <p class="legend">업무 ${rows.length}개 (GAS로 시작하는 내부 업무 제외${pnote}) · 계약금액 높은 순 · 날짜 칸 = 그날 배정 인원 수 (업무별 최다 대비 진하기) · 커서: 인원</p>` + tableHtml('den') + `</div><div class="splitter" id="splitter" title="드래그하여 크기 조절"></div>${right}</div>`;
   } else if (S.tab === 'idle') {
     const rows = idleRows;
     makeTable('idle', [
@@ -1010,8 +1022,6 @@ function renderAll(keep) {
     h += renderAsg(lines, dates);
   } else if (S.tab === 'util') {
     h += renderUtil(lines, dates);
-  } else if (S.tab === 'outp') {
-    h += renderOutp(lines, dates);
   } else if (S.tab === 'wrep') {
     h += renderWrep(lines);
   } else {
@@ -1032,12 +1042,19 @@ function renderAll(keep) {
     const sp = $('splitter'), rg = sp.nextElementSibling;
     sp.onmousedown = e => { e.preventDefault(); sp.classList.add('drag'); const x0 = e.clientX, w0 = rg.offsetWidth;
       const k = zk(); const mv = ev => { S.splitW = Math.max(220, Math.min(sp.parentNode.offsetWidth - 260, w0 - (ev.clientX - x0) / k)); rg.style.width = S.splitW + 'px'; };
-      const up = () => { sp.classList.remove('drag'); document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); S.tables.wbsTab.drawn = null; drawBody('wbsTab'); S.tables.rank.drawn = null; drawBody('rank'); };
+      const up = () => { sp.classList.remove('drag'); document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); S.tables.den.drawn = null; drawBody('den'); S.tables.rank.drawn = null; drawBody('rank'); };
       document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); };
   }
   if ($('wrap_rank')) { $('wrap_rank').onscroll = () => drawBody('rank'); drawBody('rank');
-    $('body_rank').onclick = e => { if (e.target.closest('[data-wbs]')) return; const tr = e.target.closest('tr[data-i]'); if (!tr) return; const t = S.tables.wbsTab, w = S.tables.rank.rows[+tr.dataset.i].wbs;
+    $('body_rank').onclick = e => { if (e.target.closest('[data-wbs]')) return;
+      const ck = e.target.closest('[data-rkcalc]'); if (ck) { openRankCalc(ck.dataset.rkcalc); return; }
+      const tr = e.target.closest('tr[data-i]'); if (!tr) return; const t = S.tables.den, w = S.tables.rank.rows[+tr.dataset.i].wbs;
       if (t.f.wbs && t.f.wbs.size === 1 && t.f.wbs.has(w)) delete t.f.wbs; else t.f.wbs = new Set([w]); renderAll(true); }; }
+  if (S.tab === 'wbsTab') {
+    document.querySelectorAll('rect[data-dd]').forEach(r => r.onclick = () => { S.denDay = S.denDay === r.dataset.dd ? '' : r.dataset.dd; renderAll(true); });
+    if ($('denClr')) $('denClr').onclick = e => { e.preventDefault(); S.denDay = ''; renderAll(true); };
+    if ($('wrap_den')) { $('wrap_den').onscroll = () => drawBody('den'); S.tables.den.drawn = null; drawBody('den'); }
+  }
   if ($('idGo')) $('idGo').onclick = () => { const f = $('idFrom').value || S.R.dates[0], t = $('idTo').value || S.R.dates[S.R.dates.length - 1];
     S.from = f <= t ? f : t; S.to = f <= t ? t : f; $('from').value = S.from; $('to').value = S.to;
     S.idleMode = $('idMode').value; S.idleMin = Math.max(0, parseFloat($('idMin').value) || 0); renderAll(); };
@@ -1050,7 +1067,7 @@ function renderAll(keep) {
   if (S.tab === 'rec') bindRec();
   if (S.tab === 'staff') { bindStaff(); m.scrollTop = mainTop; return; }
   if (S.tab === 'wrep') { bindWrep(); m.scrollTop = mainTop; return; }
-  if (S.tab === 'outp') bindOutp();
+  document.querySelectorAll('[data-ucat]').forEach(c => c.onclick = () => { S.ucat = c.dataset.ucat && S.ucat !== c.dataset.ucat ? c.dataset.ucat : ''; renderAll(true); });
   if (S.tab === 'asg') { const ppl = [...S.R.byPerson.keys()].filter(p => S.R.byPerson.get(p).some(l => !S.dept || l.dept === S.dept)).sort((a, b) => pLabel(a).localeCompare(pLabel(b), 'ko'))
       .map(p => ({ key: p, label: pLabel(p) + ' · ' + S.R.byPerson.get(p)[0].dept }));
     suggest($('asgQ'), ppl, p => { S.asgP = p; renderAll(true); });
@@ -1098,6 +1115,14 @@ const OTHER_COL = [['#808080', '#fff'], ['#999999', '#000'], ['#3a3a3a', '#fff']
 const gColor = b => GCOL[b] || OTHER_COL[[...b].reduce((a, c) => a + c.charCodeAt(0), 0) % OTHER_COL.length];
 const gTag = g => { const [bg, fg] = gColor(GBASE(g)); return `<span class="gr" style="background:${bg};color:${fg}">${esc(g)}</span>`; };
 const gChip = (b, n) => { const [bg, fg] = gColor(b); return `<span class="gr" style="background:${bg};color:${fg}">${esc(b)} ${n}</span>`; };
+// 날짜 목록 → "12/7~12/9, 12/11 (4일)"
+function dayRanges(ds) {
+  ds = [...new Set(ds)].sort(); if (!ds.length) return '';
+  const out = []; let a = ds[0], b = ds[0];
+  const md2 = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  for (let i = 1; i <= ds.length; i++) { const d = ds[i]; if (d && d === addDays(b, 1)) { b = d; continue; } out.push(a === b ? md2(a) : `${md2(a)}~${md2(b)}`); a = b = d; }
+  return out.join(', ') + (ds.length > 1 ? ` (${ds.length}일)` : '');
+}
 const isInternal = w => /^GAS/i.test(String(w).trim());   // GAS로 시작하는 내부 업무 (분석 제외)
 function renderNet(lines, dates) {
   lines = lines.filter(l => !isInternal(l.wbs) && recOK(l.person));   // 인원별 케어: GAS* 제외, M·SN·SF만
@@ -1374,33 +1399,45 @@ function renderRec(lines, dates0) {
     <div data-rcat="" class="${curT ? '' : 'kon'}"><small>업무 간 강도 편차 (형평성) · 클릭: 전체 보기</small><b class="g">${RC.sdBefore.toFixed(2)} → ${RC.sdAfter.toFixed(2)}</b><i>낮을수록 균형</i></div></div>
     <p class="legend">중복 해소: <b>1인 1일 한 업무만 8시간 전담</b>(유지 업무는 내부 업무가 아닌 것 중 그날 시간이 가장 많은 업무)하고 나머지 업무는 그날 제외합니다. 제외로 시간이 평균 아래로 내려가는 업무는 같은 부서·직급에서 <b>그 주 3일 이상 하루 종일 비어 있는 1명</b>에게 하루 8시간 단위로만 주간 대체를 제안합니다. 업무 강도(= 실제 시간 ÷ 계약금액 × 전체 평균 시간/금액, 1.0 = 평균)는 보조 기준입니다. 휴직·퇴사 기간 인원은 대체에서 제외됩니다. 추천 대상: 같은 부서 내 ${REC_GRADES.join(' · ')} 직급만 (대체·추천 인원도 같은 부서·같은 직급). 선택한 부서·기간 기준.</p>
 `;
-  // 표 (엑셀식 필터 ▾ · 구분별 적용)
+  // 표: 같은 내용(인원·유지 업무·제외 업무·대체 결과)은 날짜를 묶어 한 줄로
   const TL = { dup: '중복 해소', rep: '주간 대체', bal: '밸런스', add: '추가 배정 검토' };
   const nmOf = p => p ? p.split('|')[1] : '', grOf = p => p ? p.split('|')[0] : '';
-  RC.out.forEach(x => {
-    x.key = [x.type, x.line ? x.line.row : x.wbs, x.d || x.week || '', x.rp || ''].join('|');
-    x.who = x.type === 'rep' ? x.rp : x.P;
-    x.plan = x.type === 'dup' ? `${x.line.wbs} ${fmt(x.keepBefore)}h→8h 전담 · ` + x.drops.map(z => `${z.l.wbs} ${fmt(z.h)}h→0`).join(', ') : x.type === 'rep' ? x.alloc.map(([d, v]) => `${+d.slice(5, 7)}/${+d.slice(8)}(${WD[wdi(d)]}) 8h`).join(' · ')
-      : x.type === 'bal' ? `배정 제외 (-${fmt(x.cut)}h)` : `약 ${fmt(x.need)}h 추가 필요`;
-    x.target = x.type === 'dup' ? (x.repNote || '대체 불필요') : x.type === 'rep' ? `대상 ${nmOf(x.P)} 제외분 ${fmt(x.cutTotal)}h → 8h×${x.alloc.length}일${x.on ? '' : ' (업무 신규 배정)'}` : x.type === 'bal' ? '-'
-      : (x.pool.map(z => `${nmOf(z.p)}(${grOf(z.p)}) 여유 ${fmt(z.free)}h·주 ${z.d3}일`).join(', ') || '주 3일 이상 종일 가능한 여유 인원 없음');
+  const wtag = (w, pj) => `<span class="lnk" data-wbs="${esc(w)}"><b>${esc(w)}</b></span> <span class="muted">${esc(pj || '')}</span>`;
+  const GM = new Map();
+  for (const x of RC.out) {
+    const k = x.type === 'dup' ? ['dup', x.P, x.line.wbs, x.drops.map(z => z.l.wbs).sort().join(','), x.repNote || ''].join('|')
+      : x.type === 'rep' ? ['rep', x.rp, x.line.wbs, x.P].join('|') : x.type === 'bal' ? ['bal', x.line.row].join('|') : ['add', x.wbs].join('|');
+    if (!GM.has(k)) GM.set(k, { key: k, type: x.type, items: [], P: x.P, rp: x.rp, line: x.line, wbs: x.wbs, x: x.x, why: x.why, repNote: x.repNote, on: x.on, pool: x.pool, need: x.need, cut: 0, days: [] });
+    const g = GM.get(k); g.items.push(x);
+    if (x.type === 'dup') { g.days.push(x.d); g.cut += x.drops.reduce((a, z) => a + z.h, 0); g.dropsW = [...new Set([...(g.dropsW || []), ...x.drops.map(z => z.l.wbs + '\u0001' + (z.l.proj || ''))])]; }
+    if (x.type === 'rep') { g.days.push(...x.alloc.map(a => a[0])); g.cut += x.cutTotal; }
+    if (x.type === 'bal') g.cut = x.cut;
+  }
+  const grows = [...GM.values()];
+  grows.forEach(g => {
+    g.who = g.type === 'rep' ? g.rp : g.P;
+    g.when = g.days.length ? dayRanges(g.days) : '기간 전체';
+    g.planH = g.type === 'dup' ? `유지 ${wtag(g.line.wbs, g.line.proj)} 하루 8h<br>제외 ${g.dropsW.map(s2 => { const [w, pj] = s2.split('\u0001'); return wtag(w, pj); }).join(', ')}`
+      : g.type === 'rep' ? `${wtag(g.line.wbs, g.line.proj)}에 하루 8h × ${g.days.length}일` : g.type === 'bal' ? `${wtag(g.line.wbs, g.line.proj)} 배정 제외 (-${fmt(g.cut)}h)` : `${wtag(g.wbs, g.x.proj)} 약 ${fmt(g.need)}h 추가 필요`;
+    g.plan = g.planH.replace(/<[^>]+>/g, '');
+    g.target = g.type === 'dup' ? (g.repNote || '대체 불필요') : g.type === 'rep' ? `대상 ${nmOf(g.P)} 제외분 보충${g.on ? '' : ' (업무 신규 배정)'}` : g.type === 'bal' ? '-'
+      : (g.pool.map(z => `${nmOf(z.p)}(${grOf(z.p)}) 여유 ${fmt(z.free)}h·주 ${z.d3}일`).join(', ') || '주 3일 이상 종일 가능한 여유 인원 없음');
+    g.detail = g.type === 'dup' ? g.items.map(i => `${i.d} (${WD[wdi(i.d)]}) 일 합계 ${fmt(i.dayBefore)}h: ${i.line.wbs} ${fmt(i.keepBefore)}→8h, ` + i.drops.map(z => `${z.l.wbs} ${fmt(z.h)}→0`).join(', ')).join('\n') : g.why;
   });
-  S.recSel = new Set([...(S.recSel || [])].filter(k => RC.out.some(x => x.key === k)));
+  S.recList = grows;
+  S.recSel = new Set([...(S.recSel || [])].filter(k => grows.some(x => x.key === k)));
   const tipA = v => `data-tip="${esc(v)}"`;
   makeTable('rec', [
     { key: 'sel', label: '✔', w: 28, nofilter: 1, get: () => '', html: r => r.type === 'add' ? '' : `<input type="checkbox" data-rk="${esc(r.key)}" ${S.recSel.has(r.key) ? 'checked' : ''}>` },
-    { key: 'type', label: '구분', w: 92, get: r => TL[r.type], html: r => `<span class="tagk ${r.type === 'rep' ? 'add" style="background:#e3f1cc;color:#26890D' : r.type}">${TL[r.type]}</span>` },
-    { key: 'when', label: '날짜/주', w: 96, get: r => r.d || (r.week ? r.week + ' 주' : '기간 전체'), html: r => r.d ? `${r.d.slice(2)} (${WD[wdi(r.d)]})` : r.week ? `${r.week.slice(2)} 주` : '기간 전체' },
-    { key: 'wbs', label: 'WBS Code', w: 92, get: r => r.line ? r.line.wbs : r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.line ? r.line.wbs : r.wbs)}"` },
-    { key: 'proj', label: '프로젝트명', w: 120, get: r => r.line ? r.line.proj : r.x.proj },
-    { key: 'amt', label: '계약금액', w: 92, num: 1, get: r => r.line ? r.line.amt : r.x.amt, text: r => won(r.line ? r.line.amt : r.x.amt), html: r => won(r.line ? r.line.amt : r.x.amt) },
+    { key: 'type', label: '구분', w: 88, get: r => TL[r.type], html: r => `<span class="tagk ${r.type === 'rep' ? 'add" style="background:#e3f1cc;color:#26890D' : r.type}">${TL[r.type]}</span>` },
     { key: 'dept', label: '부서', w: 84, get: r => r.who ? deptOf(r.who) : '' },
     { key: 'grade', label: '직급', w: 52, get: r => grOf(r.who), html: r => r.who ? gTag(grOf(r.who)) : '' },
     { key: 'name', label: '성명', w: 62, get: r => nmOf(r.who), cls: () => 'b' },
-    { key: 'plan', label: '조정안', w: 210, get: r => r.plan, attr: r => tipA(r.plan), cls: r => r.type === 'dup' || r.type === 'bal' ? 'over' : '' },
-    { key: 'target', label: '대체 / 추천 인원', w: 200, get: r => r.target, attr: r => tipA(r.target) },
-    { key: 'why', label: '근거', w: 300, get: r => r.why, attr: r => tipA(r.why) },
-  ], RC.out);
+    { key: 'when', label: '날짜', w: 150, get: r => r.when, attr: r => tipA(r.detail) },
+    { key: 'plan', label: '조정안', w: 360, get: r => r.plan, html: r => r.planH, attr: r => tipA(r.detail), cls: () => 'wrapc' },
+    { key: 'target', label: '대체 / 추천 인원', w: 220, get: r => r.target, attr: r => tipA(r.target) },
+    { key: 'why', label: '근거', w: 260, get: r => r.why, attr: r => tipA(r.why) },
+  ], grows);
   const t = S.tables.rec, vis = t.rows;
   const cnt = ty => vis.filter(x => x.type === ty).length;
   h += `<div class="tool">
@@ -1414,7 +1451,8 @@ function renderRec(lines, dates0) {
     <span class="muted">· 머리글 ▾: 필터·정렬 · 적용 시 스케줄 현황(초록색)·수정 내역에 반영 · 추가 배정 검토는 참고용</span></div>` + tableHtml('rec');
   return h;
 }
-function applyRec(x) {
+function applyRec(g) { for (const x of (g.items || [g])) applyRec1(x); }
+function applyRec1(x) {
   if (x.type === 'dup') { setHours(x.line, x.d, IDLE); for (const z of x.drops) setHours(z.l, x.d, null); }
   else if (x.type === 'rep') {
     let rl = (S.R.byPerson.get(x.rp) || []).find(l => l.wbs === x.line.wbs);
@@ -1502,6 +1540,7 @@ function openAssign(person, d) {
   m.onclick = e => { const a = e.target.dataset.a; if (e.target === m || a === 'close') m.remove(); if (a === 'ok') { if (!pick) { alert('WBS를 선택하세요.'); return; } go(pick); } };
 }
 // ── 기타 기능 1: 가동률 현황 ──
+const UCATS = [['lo', '70% 미만 (여력)', r => r.u < 0.7, ''], ['hi', '110% 초과 (과부하)', r => r.u > 1.1, 'r'], ['mid', '70~110% (적정)', r => r.u >= 0.7 && r.u <= 1.1, 'g'], ['int', '내부 업무 30% 이상', r => r.h && r.hi / r.h >= 0.3, ''], ['we', '주말 투입 있음', r => r.hw > 0, '']];
 function renderUtil(lines, dates) {
   const R = S.R, wd = dates.filter(d => !isWE(d));
   const rows = [...new Set(lines.map(l => l.person))].map(p => {
@@ -1524,39 +1563,13 @@ function renderUtil(lines, dates) {
     { key: 'hi', label: '내부 업무 비중', w: 95, num: 1, get: r => r.h ? r.hi / r.h : 0, text: r => r.h ? pc(r.hi / r.h) : '-', html: r => r.h ? pc(r.hi / r.h) : '-' },
     { key: 'hw', label: '주말 투입', w: 70, num: 1, get: r => r.hw, text: r => fmt(r.hw), html: r => fmt(r.hw) || '' },
   ], rows);
-  return `<div class="desc"><b>가동률 현황</b> — 선택한 부서·기간에서 인원별 <b>배정 시간 ÷ 근무 가능 시간</b>(평일 × 8h, 휴직·퇴사일 제외)을 보여줍니다. 70% 미만(노랑)은 추가 배정 여력, 110% 초과(빨강)는 과부하입니다. 내부(GAS*) 업무 비중과 주말 투입도 함께 확인합니다.</div>
-    <div class="kp sm"><div><small>전체 가동률</small><b class="g">${pc(tot.cap ? tot.h / tot.cap : 0)}</b><i>${fmt(tot.h)}h / ${fmt(tot.cap)}h</i></div>
-    <div><small>70% 미만 인원</small><b>${rows.filter(r => r.u < 0.7).length}</b><i>명</i></div><div><small>110% 초과 인원</small><b class="r">${rows.filter(r => r.u > 1.1).length}</b><i>명</i></div>
+  const ut = S.tables.util, uf = (UCATS.find(c => c[0] === S.ucat) || [])[2]; ut.pre = uf || null; applyTable(ut);
+  return `<div class="desc"><b>가동률 현황</b> — 선택한 부서·기간에서 인원별 <b>배정 시간 ÷ 근무 가능 시간</b>(평일 × 8h, 휴직·퇴사일 제외)을 보여줍니다. 70% 미만(노랑)은 추가 배정 여력, 110% 초과(빨강)는 과부하입니다. 내부(GAS*) 업무 비중과 주말 투입도 함께 확인합니다. <b>위 카드를 클릭하면 해당 인원만 보입니다.</b></div>
+    <div class="kp sm"><div data-ucat="" class="${S.ucat ? '' : 'kon'}"><small>전체 가동률 · 전체 보기</small><b class="g">${pc(tot.cap ? tot.h / tot.cap : 0)}</b><i>${rows.length}명 · ${fmt(tot.h)}h / ${fmt(tot.cap)}h</i></div>
+    ${UCATS.map(([k, t, f, c]) => `<div data-ucat="${k}" class="${S.ucat === k ? 'kon' : ''}"><small>${t}</small><b class="${c}">${rows.filter(f).length}</b><i>명</i></div>`).join('')}
     <div style="flex:2"><small>부서별 가동률</small>${[...dm].sort((a, b) => (b[1].cap ? b[1].h / b[1].cap : 0) - (a[1].cap ? a[1].h / a[1].cap : 0)).map(([k, a]) => `<span class="deptc">${esc(k)} <b>${pc(a.cap ? a.h / a.cap : 0)}</b></span>`).join('')}</div></div>` + tableHtml('util');
 }
-// ── 기타 기능 2: 업무기간 외 배정 점검 ──
-function renderOutp(lines, dates) {
-  const rows = [];
-  for (const l of lines) {
-    if (!l.start || !l.end) continue;
-    const out = dates.filter(d => l.days[d] && (d < l.start || d > l.end)); if (!out.length) continue;
-    rows.push({ l, out, h: out.reduce((a, d) => a + l.days[d], 0) });
-  }
-  S.outRows = rows;
-  makeTable('outp', [
-    { key: 'wbs', label: 'WBS Code', w: 100, get: r => r.l.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.l.wbs)}"` },
-    { key: 'proj', label: '프로젝트명', w: 140, get: r => r.l.proj },
-    { key: 'amt', label: '계약금액', w: 100, num: 1, get: r => r.l.amt, text: r => won(r.l.amt), html: r => won(r.l.amt) },
-    { key: 'dept', label: '부서', w: 90, get: r => r.l.dept }, { key: 'g', label: '직급', w: 60, get: r => r.l.grade, html: r => gTag(r.l.grade) }, { key: 'nm', label: '성명', w: 70, get: r => r.l.name, cls: () => 'b' },
-    { key: 'per', label: '업무기간', w: 150, get: r => r.l.start, text: r => `${r.l.start} ~ ${r.l.end}`, html: r => `${r.l.start.slice(2)} ~ ${r.l.end.slice(2)}` },
-    { key: 'n', label: '기간 외 일수', w: 80, num: 1, get: r => r.out.length, cls: () => 'over' },
-    { key: 'h', label: '기간 외 시간', w: 80, num: 1, get: r => r.h, text: r => fmt(r.h), html: r => fmt(r.h), attr: r => `data-tip="${esc(r.out.map(d => `${d} ${fmt(r.l.days[d])}h`).join('\n'))}"` },
-    { key: 'act', label: '조치', w: 90, nofilter: 1, get: () => '', html: r => `<button class="ghost" data-outdel="${S.outRows.indexOf(r)}" style="padding:0 6px">기간 외 삭제</button>` },
-  ], rows);
-  return `<div class="desc"><b>업무기간 외 배정 점검</b> — 원본 K·L열의 <b>업무 시작일~종료일 밖에 시간이 배정된 행</b>을 찾습니다. 종료된 업무에 남은 배정, 시작 전 배정 등 데이터 오류나 연장 필요 여부를 확인할 때 씁니다. [기간 외 삭제]로 해당 시간만 지울 수 있습니다 (수정 내역에 기록).</div>
-    <div class="tool"><b>${rows.length}</b>행 · 기간 외 ${fmt(rows.reduce((a, r) => a + r.h, 0)) || 0}시간 <button class="ghost" id="outAll" ${rows.length ? '' : 'disabled'}>보이는 행 모두 기간 외 삭제</button></div>` + tableHtml('outp');
-}
-function bindOutp() {
-  const del = rs => { for (const r of rs) for (const d of r.out) setHours(r.l, d, null); renderAll(true); };
-  if ($('outAll')) $('outAll').onclick = () => { const rs = S.tables.outp.rows; if (confirm(`${rs.length}행의 업무기간 외 배정을 모두 삭제할까요?`)) del(rs); };
-  if ($('body_outp')) $('body_outp').addEventListener('click', e => { const b = e.target.closest('[data-outdel]'); if (b) { e.stopPropagation(); const r = S.outRows[+b.dataset.outdel]; if (confirm(`${r.l.name} · ${r.l.wbs}의 업무기간 외 ${r.out.length}일(${fmt(r.h)}h)을 삭제할까요?`)) del([r]); } });
-}
-// ── 기타 기능 3: 주간 리포트 ──
+// ── 기타 기능 2: 주간 리포트 ──
 function weekReport(lines, w) {
   const R = S.R, days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(w, i)).filter(d => R.dates.includes(d)), wd = days.filter(d => !isWE(d));
   const ppl = [...new Set(lines.map(l => l.person))], dm = new Map(), issues = [];
@@ -1585,11 +1598,13 @@ function renderWrep(lines) {
       <button id="wrDl">엑셀로 내려받기</button><span class="muted">선택한 부서 기준 · 현재 수정 내용 반영</span></div>
     <div class="card"><h3>부서별 요약 (${W} 주)</h3><table class="rank"><tr><th>부서</th><th style="text-align:right">인원</th><th style="text-align:right">배정 시간</th><th style="text-align:right">가동률</th><th style="text-align:right">중복 인원·일</th><th style="text-align:right">52h 초과 인원</th><th style="text-align:right">유휴 인원·일</th><th style="text-align:right">휴직·퇴사</th></tr>
       ${rows.map(([k, a]) => tr(k, a)).join('')}${rows.length > 1 ? tr('합계', T, 1) : ''}</table></div>
-    <div class="card" style="margin-top:10px"><h3>주요 이슈 (${rp.issues.length}건)</h3><table class="rank"><tr><th>구분</th><th>부서</th><th>직급</th><th>성명</th><th>날짜/주</th><th>내용</th></tr>
-      ${rp.issues.slice(0, 300).map(x => `<tr><td><span class="flag ${x[0] === '유휴' ? 'y' : ''}">${x[0]}</span></td><td>${esc(x[1])}</td><td>${gTag(x[2].split('|')[0])}</td><td><b>${esc(x[2].split('|')[1])}</b></td><td>${x[3]}</td><td>${esc(x[4])}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">이슈 없음</td></tr>'}</table></div>`;
+    <div class="kp sm" style="margin-top:10px">${[['', '전체 이슈'], ['중복', '중복 (일 10h 초과)'], ['52h 초과', '52h 초과'], ['유휴', '유휴 (종일 미배정 3일+)']].map(([k, t]) => `<div data-wcat="${k}" class="${(S.wcat || '') === k ? 'kon' : ''}"><small>${t}</small><b class="${k && k !== '유휴' ? 'r' : ''}">${k ? rp.issues.filter(x => x[0] === k).length : rp.issues.length}</b><i>건</i></div>`).join('')}</div>
+    <div class="card"><h3>주요 이슈 ${S.wcat ? '· ' + S.wcat : ''} (${rp.issues.filter(x => !S.wcat || x[0] === S.wcat).length}건)</h3><table class="rank"><tr><th>구분</th><th>부서</th><th>직급</th><th>성명</th><th>날짜/주</th><th>내용</th></tr>
+      ${rp.issues.filter(x => !S.wcat || x[0] === S.wcat).slice(0, 300).map(x => `<tr><td><span class="flag ${x[0] === '유휴' ? 'y' : ''}">${x[0]}</span></td><td>${esc(x[1])}</td><td>${gTag(x[2].split('|')[0])}</td><td><b>${esc(x[2].split('|')[1])}</b></td><td>${x[3]}</td><td>${esc(x[4])}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">이슈 없음</td></tr>'}</table></div>`;
 }
 function bindWrep() {
   $('wrW').onchange = e => { S.wrepW = e.target.value; renderAll(true); };
+  document.querySelectorAll('[data-wcat]').forEach(c => c.onclick = () => { S.wcat = c.dataset.wcat && S.wcat !== c.dataset.wcat ? c.dataset.wcat : ''; renderAll(true); });
   $('wrDl').onclick = () => {
     const lines = S.R.lines.filter(l => !S.dept || l.dept === S.dept), rp = weekReport(lines, S.wrepW);
     const a1 = [['부서', '인원', '배정 시간', '가능 시간', '가동률', '중복 인원·일', '52h 초과 인원', '유휴 인원·일', '휴직·퇴사']]
@@ -1599,6 +1614,21 @@ function bindWrep() {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a1), '부서별 요약'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a2), '주요 이슈');
     saveBlob(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), `주간리포트_${S.wrepW}.xlsx`);
   };
+}
+// 본부 업무 분석 우측: 평균 대비 과다/과소 계산 근거
+function openRankCalc(w) {
+  const x = (S.rankRows || []).find(r => r.wbs === w), C = S.rankCalc; if (!x) return;
+  const old = document.querySelector('.modal-bg'); if (old) old.remove();
+  const m = document.createElement('div'); m.className = 'modal-bg';
+  const row = (k, v) => `<tr><th>${k}</th><td class="n">${v}</td></tr>`;
+  m.innerHTML = `<div class="modal" style="min-width:420px"><header>계산 근거 — ${esc(w)} ${esc(x.proj || '')}</header><div class="body"><table class="info calc">
+    ${row('순위', x.rank + '위')}${row('계약금액', won(x.amt) + '원')}${row('배정 인원', x.ppl.size + '명')}${row('배정 시간 (선택 기간)', fmt(x.h) + 'h')}
+    ${row('전체 평균 (시간 ÷ 계약금액)', fmt(C.totH) + 'h ÷ ' + won(C.totA) + '원 = 1억원당 ' + (C.ratio / Q * 1e8).toFixed(1) + 'h')}
+    ${row('평균 기준 시간 (계약금액 × 평균)', fmt(Math.round(x.exp / Q) * Q) + 'h')}
+    ${row('평균 대비', `<b style="color:${x.diff > 0 ? '#c4232b' : '#0D8390'}">${x.diff > 0 ? '+' : ''}${fmt(Math.round(x.diff / Q) * Q)}h ${x.diff > 0 ? '과다' : '과소'}</b> (${(x.ri * 100).toFixed(0)}%)`)}</table></div>
+    <div class="ft"><button data-a="close">닫기</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { if (e.target === m || e.target.dataset.a === 'close') m.remove(); };
 }
 // ── 인원 설정: 휴직(기간)·퇴사(일자) → 해당 기간 업무 배정 삭제 ──
 // 휴직·퇴사 설정 저장 (이 PC 브라우저에만 저장, 서버 전송 없음)
