@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v25</title>
+<title>스케줄 중복 조정 v26</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -203,13 +203,14 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v25</div>
+  <div class="appname">스케줄 중복 조정 v26</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
     <button data-tab="w52">초과 어사인 인원 관리 <span class="cnt" id="w52Cnt"></span></button>
     <button data-tab="idle">유휴 인원 관리 <span class="cnt" id="idleCnt"></span></button>
     <button data-tab="wbsTab">본부 업무 분석</button>
+    <button data-tab="roles">EP/EM/ICA 배정</button>
     <div class="grp">탤런트 케어</div>
     <button data-tab="net">인원별 케어</button>
     <button data-tab="asg">인원별 업무 배정</button>
@@ -828,7 +829,7 @@ function renderAll(keep) {
       }
     }
   }
-  document.querySelectorAll('#tabs button[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === (['edit', 'rec', 'staff', 'roles'].includes(S.tab) ? 'all' : S.tab)));
+  document.querySelectorAll('#tabs button[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === (['edit', 'rec', 'staff'].includes(S.tab) ? 'all' : S.tab)));
   $('w52Cnt').textContent = w52People.size || '';
   // 유휴 인원: 평일 하루 합계 < 8h
   const idleRows = [], seen3 = new Set(), wd = dates.filter(d => !isWE(d));
@@ -855,7 +856,7 @@ function renderAll(keep) {
   let h = '', bottom = '';
 
   const nEd = S.edits.size ? new Set([...S.edits.values()].map(e => e.line.person + '|' + e.d)).size : 0;
-  if (['all', 'edit', 'rec', 'staff', 'roles'].includes(S.tab)) h += `<div class="subtabs"><button data-sub="all" class="${S.tab === 'all' ? 'on' : ''}">스케줄 현황</button><button data-sub="edit" class="${S.tab === 'edit' ? 'on' : ''}">수정 내역${nEd ? ` <span class="cnt">${nEd}</span>` : ''}</button><button data-sub="rec" class="${S.tab === 'rec' ? 'on' : ''}">스케줄 추천</button><button data-sub="staff" class="${S.tab === 'staff' ? 'on' : ''}">인원 설정</button><button data-sub="roles" class="${S.tab === 'roles' ? 'on' : ''}">EP/EM/ICA 배정</button></div>`;
+  if (['all', 'edit', 'rec', 'staff'].includes(S.tab)) h += `<div class="subtabs"><button data-sub="all" class="${S.tab === 'all' ? 'on' : ''}">스케줄 현황</button><button data-sub="edit" class="${S.tab === 'edit' ? 'on' : ''}">수정 내역${nEd ? ` <span class="cnt">${nEd}</span>` : ''}</button><button data-sub="rec" class="${S.tab === 'rec' ? 'on' : ''}">스케줄 추천</button><button data-sub="staff" class="${S.tab === 'staff' ? 'on' : ''}">인원 설정</button></div>`;
   if (S.tab === 'all') {
     const t0 = S.tables.all || (S.tables.all = { sort: null, f: {} });
     const F = S.focus;
@@ -942,7 +943,8 @@ function renderAll(keep) {
       const sup = pool.filter(p => GBASE(p.split('|')[0]) === g && wdays.some(d => !unav(p, d))).length;
       let hh = 0; const ps = new Set(); for (const x of rows) for (const [l, d] of (x.wl[w] || [])) if (GBASE(l.grade) === g) { hh += l.days[d]; ps.add(l.person); }
       const fte = hh / Q / 40; return { w, sup, fte, n: ps.size, r: sup ? fte / sup : (fte ? 9 : 0) }; }) }));
-    const rc = r => r > 1 ? 'background:#fde2e2;color:#c4232b;font-weight:bold' : r >= 0.8 ? 'background:#e3f1cc' : r >= 0.5 ? '' : 'background:#fff1c2';
+    const rc = r => r > 3 ? 'background:#7d0d12;color:#fff;font-weight:bold' : r > 2 ? 'background:#c4232b;color:#fff;font-weight:bold' : r > 1.5 ? 'background:#f08080;color:#5a0a0e;font-weight:bold'
+      : r > 1 ? 'background:#fde2e2;color:#c4232b;font-weight:bold' : r >= 0.8 ? 'background:#e3f1cc' : r >= 0.5 ? '' : 'background:#fff1c2';
     const gTbl = `<table class="rank" style="margin-top:4px"><tr><th>직급</th>${wks.map(w => `<th style="text-align:center">${+w.slice(5, 7)}/${+w.slice(8)}주</th>`).join('')}</tr>
       ${gd.map(x => `<tr><td>${gTag(x.g)}</td>${x.wk.map(c => `<td style="text-align:center;${rc(c.r)}" data-tip="${esc(`${x.g} · ${c.w} 주\n어사인 수요 ${c.fte.toFixed(1)}명 (배정 ${fmt(c.fte * 40 * Q)}h ÷ 40h)\n실제 배정 인원 ${c.n}명 · 보유 인원 ${c.sup}명\n수요/보유 ${c.sup ? Math.round(c.r * 100) + '%' : '-'}`)}">${c.fte.toFixed(1)} / ${c.sup}<br><small>${c.sup ? Math.round(c.r * 100) + '%' : '-'}</small></td>`).join('')}</tr>`).join('')}</table>`;
     if (!S.tables.den || !S.tables.den.v2) S.tables.den = { v2: 1, sort: { key: 'amt', dir: 'desc' }, f: {} };
@@ -978,7 +980,7 @@ function renderAll(keep) {
     h += `<div class="split"><div class="lft">
       <div class="card" style="padding:8px 10px;margin-bottom:6px;flex:none"><h3>주차별 어사인 밀집도 <span class="muted" style="font-weight:normal"><b style="color:#26890D">━ 배정 인원</b> · <b style="color:#0076A8">┅ 진행 업무 수</b> · 주 클릭: 그 주 업무만 보기${S.denWeek ? ` · <b style="color:#c4232b">${S.denWeek} 주 선택됨</b> <a href="#" id="denClr">해제</a>` : ''}</span></h3>
         ${svg}<p class="legend" style="margin:0">최다 밀집 주: ${peakW && peakW.n ? `<b>${peakW.w} 주</b> ${peakW.n}명 · ${peakW.nw}개 업무 · ${fmt(peakW.h)}h` : '-'}</p></div>
-      <div class="card" style="padding:8px 10px;margin-bottom:6px;flex:none"><h3>직급별 보유 인원 대비 어사인 수요 (M·SN·SF) <span class="muted" style="font-weight:normal">칸 = 어사인 수요(배정 시간÷40h, 명) / 보유 인원 · 아래 % = 수요÷보유 · <span style="background:#fde2e2;color:#c4232b">100% 초과 부족</span> <span style="background:#e3f1cc">80~100% 적정</span> <span style="background:#fff1c2">50% 미만 여유</span></span></h3>${gTbl}</div>
+      <div class="card" style="padding:8px 10px;margin-bottom:6px;flex:none"><h3>직급별 보유 인원 대비 어사인 수요 (M·SN·SF) <span class="muted" style="font-weight:normal">칸 = 어사인 수요(배정 시간÷40h, 명) / 보유 인원 · 아래 % = 수요÷보유 · <span style="background:#7d0d12;color:#fff">&nbsp;300% 초과&nbsp;</span> <span style="background:#c4232b;color:#fff">&nbsp;200% 초과&nbsp;</span> <span style="background:#f08080;color:#5a0a0e">&nbsp;150% 초과&nbsp;</span> <span style="background:#fde2e2;color:#c4232b">100% 초과 부족</span> <span style="background:#e3f1cc">80~100% 적정</span> <span style="background:#fff1c2">50% 미만 여유</span></span></h3>${gTbl}</div>
       <p class="legend">업무 ${rows.length}개 (GAS로 시작하는 내부 업무 제외${pnote}) · 계약금액 높은 순 · 주차 칸 = 그 주 배정 인원 수 (업무별 최다 대비 진하기) · 커서: 인원</p>` + tableHtml('den') + `</div><div class="splitter" id="splitter" title="드래그하여 크기 조절"></div>${right}</div>`;
   } else if (S.tab === 'idle') {
     const rows = idleRows;
@@ -1656,7 +1658,8 @@ function openRankCalc(w) {
 const ROLES = [['partner', 'EP (Partner)'], ['manager', 'EM (Manager)'], ['incharge', 'ICA (In-charge)']];
 function renderRoles(lines, dates) {
   const R = S.R;
-  const ws = new Set(lines.filter(l => !isInternal(l.wbs)).map(l => l.wbs));   // 선택 부서 인원이 참여한 업무 (GAS* 제외)
+  const mode = S.roleMode || 'dept', useDept = mode === 'dept' && S.dept;
+  const ws = new Set(R.lines.filter(l => !isInternal(l.wbs)).map(l => l.wbs));   // 전체 업무 (GAS* 제외)
   const info = w => { const ls = R.byWbs.get(w) || []; const f = k => (ls.find(l => l[k] != null && l[k] !== '') || {})[k];
     return { wbs: w, proj: f('proj'), amt: f('amt'), client: f('client'), start: f('start'), end: f('end'), partner: f('partner') || '', manager: f('manager') || '', incharge: f('incharge') || '' }; };
   const byName = new Map(); for (const p of R.byPerson.keys()) { const n = p.split('|')[1]; if (!byName.has(n)) byName.set(n, []); byName.get(n).push(p); }
@@ -1665,21 +1668,24 @@ function renderRoles(lines, dates) {
     const mp = new Map();
     for (const w of ws) { const x = info(w); for (const nm of String(x[k]).split(/[,/;·\n]+/).map(t => t.trim()).filter(Boolean)) { const a = mp.get(nm) || { nm, ws: [], amt: 0 }; a.ws.push(x); a.amt += x.amt || 0; mp.set(nm, a); } }
     data[k] = [...mp.values()].map(a => { const ps = byName.get(a.nm) || []; return { ...a, grade: ps.map(p => p.split('|')[0]).join(', '), dept: [...new Set(ps.map(deptOf))].join(', ') }; })
-      .filter(a => !S.dept || !a.dept || a.dept.split(', ').includes(S.dept) || true)
+      .filter(a => !useDept || (a.dept && a.dept.split(', ').includes(S.dept)))   // 소속 본부 기준: 그 본부 소속 인원만
       .sort((x, y) => y.amt - x.amt || y.ws.length - x.ws.length);
   }
   S.roleData = data;
   const q0 = (S.roleQ || '').trim();
   const card = (k, t) => { const rs = data[k].filter(a => !q0 || a.nm.includes(q0)); const tot = rs.reduce((a, x) => a + x.amt, 0);
     return `<div class="card"><h3>${t} <span class="muted" style="font-weight:normal">${rs.length}명 · 업무 ${rs.reduce((a, x) => a + x.ws.length, 0)}개 · 보수 ${won(tot)}원</span></h3>
-    <div style="max-height:calc(100vh / ${ZOOM} - 300px);overflow:auto"><table class="rank"><tr><th>#</th><th>부서</th><th>직급</th><th>성명</th><th style="text-align:right">업무 수</th><th style="text-align:right">보수 합계</th></tr>
-    ${rs.map((a, i) => `<tr data-role="${k}|${esc(a.nm)}" style="cursor:pointer"><td>${i + 1}</td><td>${esc(a.dept || '-')}</td><td>${a.grade ? a.grade.split(', ').map(gTag).join(' ') : '<span class="muted">-</span>'}</td><td><b>${esc(a.nm)}</b></td><td class="n">${a.ws.length}</td><td class="n">${won(a.amt)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">없음</td></tr>'}</table></div></div>`; };
-  return `<div class="desc"><b>EP/EM/ICA 배정</b> — 원본 F열(Partner)·G열(Manager)·H열(In-charge)을 기준으로 인원별로 맡은 <b>업무 수와 보수(계약금액) 합계</b>를 보여줍니다. 선택한 부서 인원이 참여한 업무 기준이며, GAS로 시작하는 내부 업무는 제외합니다. <b>행을 클릭하면 세부 업무 정보</b>가 나옵니다. 부서·직급은 같은 이름의 인원 정보로 표시합니다.</div>
-    <div class="tool"><b>성명 검색</b> <input id="roleQ" value="${esc(q0)}" placeholder="성명" style="width:140px"></div>
+    <div style="max-height:calc(100vh / ${ZOOM} - 300px);overflow:auto"><table class="rank"><tr><th>#</th><th>직급</th><th>성명</th><th style="text-align:right">업무 수</th><th style="text-align:right">보수 합계</th></tr>
+    ${rs.map((a, i) => `<tr data-role="${k}|${esc(a.nm)}" style="cursor:pointer"><td>${i + 1}</td><td>${a.grade ? a.grade.split(', ').map(gTag).join(' ') : '<span class="muted">-</span>'}</td><td><b>${esc(a.nm)}</b></td><td class="n">${a.ws.length}</td><td class="n">${won(a.amt)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">없음</td></tr>'}</table></div></div>`; };
+  return `<div class="desc"><b>EP/EM/ICA 배정</b> — 원본 F열(Partner)·G열(Manager)·H열(In-charge)을 기준으로 인원별로 맡은 <b>업무 수와 보수(계약금액) 합계</b>를 보여줍니다. GAS로 시작하는 내부 업무는 제외합니다. <b>행을 클릭하면 세부 업무 정보</b>가 나옵니다. 직급은 같은 이름의 인원 정보로 표시합니다.</div>
+    <div class="tool"><button class="${mode === 'dept' ? '' : 'ghost'}" data-rmode="dept">소속 본부 기준${S.dept ? ` (${esc(S.dept)})` : ''}</button><button class="${mode === 'all' ? '' : 'ghost'}" data-rmode="all">전체 기준</button>
+      ${mode === 'dept' && !S.dept ? '<span class="warn-t" style="color:#8a6100">상단 [부서]에서 본부를 선택하면 그 본부 소속 인원만 보입니다 (지금은 전체 표시)</span>' : `<span class="muted">${mode === 'dept' ? '선택한 본부 소속 인원이 EP/EM/ICA로 지정된 업무' : '전체 부서의 EP/EM/ICA 지정 업무'}</span>`}
+      <b style="margin-left:12px">성명 검색</b> <input id="roleQ" value="${esc(q0)}" placeholder="성명" style="width:140px"></div>
     <div class="net" style="grid-template-columns:1fr 1fr 1fr">${ROLES.map(([k, t]) => card(k, t)).join('')}</div>`;
 }
 function bindRoles() {
   $('roleQ').onchange = e => { S.roleQ = e.target.value; renderAll(true); };
+  document.querySelectorAll('[data-rmode]').forEach(b => b.onclick = () => { S.roleMode = b.dataset.rmode; renderAll(true); });
   document.querySelectorAll('[data-role]').forEach(tr => tr.onclick = () => {
     const [k, ...rest] = tr.dataset.role.split('|'), nm = rest.join('|'), a = S.roleData[k].find(x => x.nm === nm); if (!a) return;
     const dates = periodDates();
