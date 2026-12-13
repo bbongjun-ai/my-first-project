@@ -8,61 +8,88 @@
 <title>업무별 수익성 관리 @@VERSION@@</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; display: flex; height: 100vh; overflow: hidden; }
+  html { zoom: var(--zoom, .7); }
+  body { margin: 0; font: 12px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; display: flex; height: 100vh; overflow: hidden; }
   button { font: inherit; padding: 3px 10px; border-radius: 6px; border: 1px solid #86BC25; background: #86BC25; color: #000; font-weight: bold; cursor: pointer; }
   button.ghost { background: #fff; color: #26890D; border-color: #c8e19a; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
   select, input { font: inherit; border: 1px solid #cccccc; border-radius: 4px; padding: 2px 5px; background: #fff; }
-  aside { width: 150px; flex: none; background: #000; color: #fff; display: flex; flex-direction: column; padding: 12px 8px 10px; gap: 5px; }
-  aside .logo { font: bold 20px/1 Arial, Helvetica, sans-serif; letter-spacing: -1px; color: #fff; }
+  aside { width: 160px; flex: none; background: #000; color: #fff; display: flex; flex-direction: column; padding: 12px 8px 10px; gap: 5px; }
+  aside .logo { font: bold 22px/1 Arial, Helvetica, sans-serif; letter-spacing: -1px; color: #fff; }
   aside .logo span { color: #86BC25; }
-  aside .appname { font-size: 10px; color: #bfbfbf; margin: 2px 0 8px; }
+  aside .appname { font-size: 11px; color: #bfbfbf; margin: 2px 0 8px; }
   aside nav { display: flex; flex-direction: column; gap: 2px; }
-  aside .grp { font-size: 10px; margin: 8px 2px 2px; color: #86BC25; font-weight: bold; letter-spacing: .5px; }
-  aside nav button { text-align: left; background: none; border: 0; border-left: 3px solid transparent; border-radius: 0; color: #d9d9d9; font-weight: normal; padding: 5px 4px 5px 7px; line-height: 1.3; }
+  aside .grp { font-size: 11px; margin: 8px 2px 2px; color: #86BC25; font-weight: bold; }
+  aside nav button { text-align: left; background: none; border: 0; border-left: 3px solid transparent; border-radius: 0; color: #d9d9d9; font-weight: normal; padding: 6px 4px 6px 8px; }
   aside nav button:hover { background: #1a1a1a; color: #fff; }
   aside nav button.on { background: #1f1f1f; color: #fff; border-left-color: #86BC25; font-weight: bold; }
   aside .sp { flex: 1; }
-  aside > button { width: 100%; padding: 4px 4px; font-size: 10.5px; line-height: 1.3; }
-  aside .note { font-size: 9.5px; color: #8c8c8c; margin-top: 6px; }
+  aside > button { width: 100%; padding: 5px 4px; font-size: 11.5px; }
+  aside .note { font-size: 10.5px; color: #8c8c8c; margin-top: 6px; }
   .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px 12px; background: #fff; border-bottom: 1px solid #d9d9d9; }
-  .bar label { color: #666666; font-size: 11px; }
-  main { padding: 10px 12px 40px; flex: 1; min-height: 0; overflow: auto; }
-  .drop { border: 2px dashed #bfbfbf; border-radius: 10px; padding: 40px; text-align: center; background: #fff; color: #666666; }
+  .bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 7px 14px; background: #fff; border-bottom: 1px solid #d9d9d9; }
+  .bar label.t { color: #666666; font-size: 11.5px; margin-right: 4px; }
+  .seg { display: inline-flex; border: 1px solid #c8e19a; border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: #fff; color: #26890D; font-weight: normal; padding: 3px 10px; }
+  .seg button + button { border-left: 1px solid #c8e19a; }
+  .seg button.on { background: #86BC25; color: #000; font-weight: bold; }
+  main { padding: 10px 14px 40px; flex: 1; min-height: 0; overflow: auto; }
+  .drop { border: 2px dashed #bfbfbf; border-radius: 10px; padding: 50px; text-align: center; background: #fff; color: #666666; font-size: 14px; }
   .drop.over { border-color: #86BC25; background: #f4faea; }
   .check { padding: 8px 14px; border-radius: 8px; margin-bottom: 8px; border: 1px solid; }
   .check.ok { background: #eef7e1; border-color: #bfe08a; color: #26560a; }
   .check.err { background: #fde8e8; border-color: #f3b8bb; color: #7c1218; }
   .check.warn { background: #fff4dc; border-color: #f2d08e; color: #6b4a00; }
   .check ul { margin: 4px 0 0; padding-left: 18px; }
+  .desc { background: #fff; border-left: 4px solid #86BC25; border-radius: 6px; padding: 7px 12px; margin-bottom: 8px; color: #333; }
   .kp { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
-  .kp div { flex: 1; min-width: 130px; background: #fff; border: 1px solid #e6e6e6; border-radius: 10px; padding: 8px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
-  .kp small { display: block; color: #666; font-size: 10.5px; }
-  .kp b { font-size: 18px; color: #000; } .kp b.r { color: #c4232b; }
+  .kp div { flex: 1; min-width: 140px; background: #fff; border: 1px solid #e6e6e6; border-top: 3px solid #86BC25; border-radius: 10px; padding: 8px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+  .kp div.pl { border-top-color: #0D8390; } .kp div.bl { border-top-color: #ED8B00; }
+  .kp small { display: block; color: #666; font-size: 11px; }
+  .kp b { font-size: 20px; color: #000; } .kp b.r { color: #c4232b; }
   .card { background: #fff; border: 1px solid #e6e6e6; border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); margin-bottom: 12px; }
-  .card h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12.5px; }
-  .card h3::before { content: ''; width: 4px; height: 14px; background: #86BC25; border-radius: 2px; }
-  .card h3.sub::before { background: #c8e19a; }
-  .card .hint { color: #8c8c8c; font-size: 10.5px; margin: 0 0 6px; }
-  .wrap { overflow: auto; max-height: 520px; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; }
-  table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 11px; width: 100%; }
-  th, td { border-right: 1px solid #eef1f5; border-bottom: 1px solid #eef1f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 23px; padding: 0 6px; }
-  thead th { position: sticky; top: 0; background: #f2f2f2; z-index: 2; text-align: center; height: 30px; line-height: 1.15; }
-  thead th.man { background: #eef7e1; }
-  thead th small { display: block; font-weight: normal; color: #666; font-size: 9.5px; }
-  tfoot td { position: sticky; bottom: 0; background: #f2f2f2; font-weight: bold; border-top: 2px solid #000; z-index: 1; }
+  .card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 14px; }
+  .card h3::before { content: ''; width: 4px; height: 15px; background: #86BC25; border-radius: 2px; }
+  .card h3 .sp { flex: 1; }
+  .card .hint { color: #8c8c8c; font-size: 11px; margin: 0 0 6px; }
+  .wrap { overflow: auto; max-height: 640px; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; }
+  table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 12px; width: 100%; }
+  th, td { border-right: 1px solid #eef1f5; border-bottom: 1px solid #eef1f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 25px; padding: 0 7px; }
+  thead th { position: sticky; top: 0; background: #f2f2f2; z-index: 2; text-align: center; height: 38px; line-height: 1.2; padding: 0 18px 0 6px; }
+  thead th small { display: block; font-weight: normal; color: #666; font-size: 10px; }
+  thead tr.g th { height: 22px; top: 0; font-size: 11px; color: #fff; padding: 0 6px; }
+  thead tr.h th { top: 22px; }
+  th.g-in { background: #26890D !important; } th.g-pl { background: #0D8390 !important; } th.g-bl { background: #ED8B00 !important; } th.g-id { background: #000 !important; }
+  thead tr.h th.c-in { background: #e3f1cc; } thead tr.h th.c-pl { background: #dcefef; } thead tr.h th.c-bl { background: #fdebd3; }
+  thead th.strong { box-shadow: inset 0 -3px 0 #000; }
+  th .fb { position: absolute; right: 3px; bottom: 4px; width: 15px; height: 15px; line-height: 13px; font-size: 9px; border: 1px solid #bfbfbf; border-radius: 3px; background: #fff; color: #555; padding: 0; font-weight: normal; }
+  th .fb.on { background: #26890D; color: #fff; border-color: #26890D; }
+  tfoot td { position: sticky; bottom: 0; background: #1a1a1a; color: #fff; font-weight: bold; z-index: 1; }
+  tfoot td.neg { color: #ff8f8a !important; }
   td.n { text-align: right; } td.neg { color: #c4232b; }
-  td.code { font-family: Consolas, "D2Coding", monospace; width: 130px; }
-  td.nm { max-width: 260px; }
-  td.tot { font-weight: bold; background: #fafafa; }
-  td.ed { padding: 0; background: #fbfef6; }
-  td.ed input { width: 100%; height: 22px; border: 0; border-radius: 0; background: transparent; text-align: right; padding: 0 6px; font-variant-numeric: tabular-nums; }
+  td.code { font-family: Consolas, "D2Coding", monospace; }
+  td.code .tg { display: inline-block; width: 18px; height: 16px; line-height: 14px; margin-right: 4px; padding: 0; border: 1px solid #c8e19a; background: #fff; color: #26890D; border-radius: 3px; font-size: 10px; vertical-align: 1px; }
+  td.code .cnt { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 8px; background: #eef7e1; color: #26890D; font-size: 10px; font-family: inherit; font-weight: bold; }
+  td.code .ind { color: #bfbfbf; margin: 0 4px 0 10px; }
+  td.chk { text-align: center; }
+  td.c-in { background: #fbfef6; } td.c-wip { background: #eef6f6; font-weight: bold; } td.c-bal { background: #fff6e8; font-weight: bold; }
+  td.ed { padding: 0; }
+  td.ed input { width: 100%; height: 24px; border: 0; border-radius: 0; background: transparent; text-align: right; padding: 0 7px; font-variant-numeric: tabular-nums; }
   td.ed input:focus { outline: 2px solid #26890D; outline-offset: -2px; background: #fff; }
   td.ed input.neg { color: #c4232b; }
-  tbody tr:hover td { background: #f4faea; } tbody tr:hover td.ed input:not(:focus) { background: transparent; }
-  .vat { display: inline-flex; align-items: center; gap: 3px; font-weight: normal; font-size: 10px; color: #26890D; margin-top: 2px; cursor: pointer; }
-  .warnb { display: inline-block; padding: 0 5px; border-radius: 8px; font-size: 10px; background: #fff1c2; color: #8a6100; font-weight: bold; margin-left: 4px; }
+  tr.parent td { background: #f1f7e8; font-weight: bold; } tr.parent td.c-wip { background: #dcefef; } tr.parent td.c-bal { background: #fdebd3; }
+  tr.subt td { background: #e3f1cc; font-weight: bold; border-bottom: 1px solid #c8e19a; }
+  tr.kid td.code { padding-left: 4px; }
+  tbody tr:hover td { background-color: #fffbe6; }
+  .vc { margin-right: 6px; vertical-align: -2px; cursor: pointer; }
+  .warnb { display: inline-block; padding: 0 5px; border-radius: 8px; font-size: 10px; background: #fff1c2; color: #8a6100; font-weight: bold; margin-left: 4px; font-family: inherit; }
+  .pop { position: fixed; z-index: 50; background: #fff; border: 1px solid #bfbfbf; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.18); width: 240px; padding: 7px; }
+  .pop button.it { display: block; width: 100%; text-align: left; background: none; border: 0; color: #1a1a1a; padding: 4px 6px; border-radius: 4px; font-weight: normal; }
+  .pop button.it:hover { background: #f1f8e6; }
+  .pop .list { max-height: 230px; overflow: auto; border: 1px solid #e3e7ee; border-radius: 4px; margin: 6px 0; padding: 3px 5px; }
+  .pop .list label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pop .ft { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+  .pop hr { border: 0; border-top: 1px solid #e3e7ee; margin: 5px 0; }
+  .pop input[type=text] { width: 100%; }
   .muted { color: #8c8c8c; }
   .empty { padding: 30px; text-align: center; color: #8c8c8c; }
 </style>
@@ -80,13 +107,17 @@
   <input type="file" id="file" accept=".xlsx,.xlsm,.xlsb,.xls" hidden>
   <button id="open">엑셀 열기</button>
   <button id="dl" class="ghost" hidden>현황 엑셀 내려받기</button>
-  <div class="note">수기 입력값은 이 PC 브라우저에 자동 저장됩니다.</div>
+  <div class="note">화면 배율 <select id="zoomSel" style="font-size:10.5px;padding:0 2px"><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1">100%</option></select></div>
+  <div class="note">수기 입력값·VAT 체크는 이 PC 브라우저에 자동 저장됩니다.</div>
   <div class="note">🔒 오프라인 · 데이터는 이 PC 브라우저에서만 처리</div>
 </aside>
 <div class="content">
 <div class="bar" id="bar" hidden>
-  <span><label>업무 검색</label> <input type="text" id="q" placeholder="Engagement / 업무명" style="width:200px"></span>
-  <span><label>Billing Gross Amount 기준</label> <select id="billCol"><option value="L">L열 (Fee·Expense와 같은 묶음)</option><option value="P">P열 (두 번째 Gross Amount Current)</option></select></span>
+  <span><label class="t">업무 검색</label><input type="text" id="q" placeholder="Engagement / 업무명" style="width:190px"></span>
+  <span><label class="t">상위 Lv 묶어보기</label><span class="seg" id="modeSeg">
+    <button data-m="0">세부 Lv만</button><button data-m="1">1안 · 상위 → 펼치기</button><button data-m="2">2안 · 행별 체크</button><button data-m="3">3안 · 상위 소계 (추천)</button></span></span>
+  <span id="modeTools"></span>
+  <button class="ghost" id="clrF" hidden>필터 모두 해제</button>
   <span class="muted" id="info"></span>
 </div>
 <main id="main">
@@ -385,199 +416,336 @@ function loadWorkbook(wb, loose){
 }
 
 
+
 /* =====================================================================
- * 4. 업무(Engagement Lv2) 단위 집계
- *    - 상세행을 직접 조인하지 않고, 시트별로 Lv2 키로 먼저 집계한 뒤 결합
- *    - Engagement 값이 비어 있는 행(맨 아랫줄 전체 합계 등)은 제외
+ * 4. 업무 단위 집계 — 시트별로 먼저 업무 키로 합산한 뒤 결합 (상세행 조인 없음)
+ *    Engagement가 비어 있는 행(맨 아랫줄 전체 합계 등)은 제외
  * ===================================================================== */
 const $ = id => document.getElementById(id);
-const LS_MAN = 'profitV.manual', LS_VAT = 'profitV.vat', LS_BILL = 'profitV.billCol';
-/* Engagement 값 → Lv2 키 (XXXXXXX-XX-XX: 하이픈으로 구분된 앞 3개 마디) */
-function lv2Of(v){
-  if(v==null) return null; const s=String(v).trim(); if(!s) return null;
-  const m=s.match(/^([^-\s]+-[^-\s]+-[^-\s]+)/); return m?m[1]:null;
-}
-function aggregate(res, billCol){
+const LS_MAN='profitV.manual', LS_ZOOM='profitV.zoom', LS_MODE='profitV.mode';
+/* 세부 Lv 키: 하이픈 앞 3마디 (XXXXXXXX-XX-XX) / 상위 Lv 키: 앞 2마디 (XXXXXXXX-XX) */
+function lv2Of(v){ if(v==null) return null; const m=String(v).trim().match(/^([^-\s]+-[^-\s]+-[^-\s]+)/); return m?m[1]:null; }
+const parentOf = code => code.split('-').slice(0,2).join('-');
+function aggregate(res){
   const S=n=>res.sheets[n].rows, E=new Map(), excl=[];
-  const get=k=>{ let e=E.get(k); if(!e){ e={code:k,name:null,netRev:0,billGross:0,fee:0,exp:0,cash:0,cur:new Set(),src:new Set()}; E.set(k,e);} return e; };
-  const scan=(sheet, engCol, fn)=>{
-    const c=colIdx(engCol); let n=0;
+  const get=k=>{ let e=E.get(k); if(!e){ e={code:k,parent:parentOf(k),name:null,netRev:0,opeExp:0,fee:0,exp:0,cash:0,cur:new Set()}; E.set(k,e);} return e; };
+  const scan=(sheet,engCol,fn)=>{ const c=colIdx(engCol); let n=0;
     for(const row of S(sheet)){ const k=lv2Of(row[c]); if(!k){ n++; continue; } fn(get(k),row); }
-    if(n) excl.push({sheet, n});
-  };
-  scan('Work In Progress','A',(e,r)=>{ e.src.add('WIP'); if(!e.name&&r[1]) e.name=r[1]; });
-  scan('Net Revenue','A',(e,r)=>{ e.src.add('NR'); if(!e.name&&r[1]) e.name=r[1]; e.netRev+=r[colIdx('G')]||0; if(r[colIdx('S')]) e.cur.add(r[colIdx('S')]); });
-  const gi=colIdx(billCol), ci=colIdx(billCol==='L'?'M':'Q');
-  scan('Billing','A',(e,r)=>{ e.src.add('BL'); if(!e.name&&r[1]) e.name=r[1]; e.fee+=r[colIdx('G')]||0; e.exp+=r[colIdx('H')]||0; e.billGross+=r[gi]||0; if(r[ci]) e.cur.add(r[ci]); });
-  scan('Cash Receipts','A',(e,r)=>{ e.src.add('CR'); if(!e.name&&r[1]) e.name=r[1]; e.cash+=r[colIdx('I')]||0; if(r[colIdx('J')]) e.cur.add(r[colIdx('J')]); });
-  const list=[...E.values()].sort((a,b)=>a.code<b.code?-1:a.code>b.code?1:0);
-  return {list, excl};
+    if(n) excl.push({sheet,n}); };
+  const C=colIdx, cur=(e,v)=>{ if(v) e.cur.add(v); };
+  scan('Work In Progress','A',(e,r)=>{ if(!e.name&&r[1]) e.name=r[1]; });
+  scan('Net Revenue','A',(e,r)=>{ if(!e.name&&r[1]) e.name=r[1]; e.netRev+=r[C('G')]||0; cur(e,r[C('S')]); });
+  scan('Emp. Exp. & Misc. Chrg','A',(e,r)=>{ if(!e.name&&r[2]) e.name=r[2]; e.opeExp+=r[C('R')]||0; cur(e,r[C('Q')]); });
+  scan('Billing','A',(e,r)=>{ if(!e.name&&r[1]) e.name=r[1]; e.fee+=r[C('G')]||0; e.exp+=r[C('H')]||0; cur(e,r[C('M')]); });
+  scan('Cash Receipts','A',(e,r)=>{ if(!e.name&&r[1]) e.name=r[1]; e.cash+=r[C('I')]||0; cur(e,r[C('J')]); });
+  return { list:[...E.values()].sort((a,b)=>a.code<b.code?-1:a.code>b.code?1:0), excl };
 }
 
 /* =====================================================================
- * 5. 수기 입력 (localStorage 자동 저장)
+ * 5. 수기 입력값 (localStorage 자동 저장) — 항상 세부 Lv 코드 기준으로 저장
  * ===================================================================== */
-const REV_F=[['contract','계약보수'],['ope','OPE 청구']];
-const ETC_F=[['it','IT'],['tax','TAX'],['act','계리'],['der','파생'],['fv','공정가치'],['oth','기타']];
-let MAN={rev:{},etc:{}};
-try{ const o=JSON.parse(localStorage.getItem(LS_MAN)||'null'); if(o&&o.rev&&o.etc) MAN=o; }catch(e){}
-let VAT = localStorage.getItem(LS_VAT)!=='0';
-function saveMan(){ try{ localStorage.setItem(LS_MAN, JSON.stringify(MAN)); }catch(e){ alert('브라우저 저장소에 저장하지 못했습니다: '+e.message); } }
+let MAN={rev:{},etc:{},novat:{}};
+try{ const o=JSON.parse(localStorage.getItem(LS_MAN)||'null'); if(o&&o.rev&&o.etc){ MAN=o; MAN.novat=MAN.novat||{}; } }catch(e){}
+function saveMan(){ try{ localStorage.setItem(LS_MAN,JSON.stringify(MAN)); }catch(e){ alert('브라우저 저장소에 저장하지 못했습니다: '+e.message); } }
 const mv=(t,code,f)=>{ const o=MAN[t][code]; return o&&typeof o[f]==='number'?o[f]:null; };
 function setMv(t,code,f,v){ const o=MAN[t][code]||(MAN[t][code]={}); if(v==null) delete o[f]; else o[f]=v; if(!Object.keys(o).length) delete MAN[t][code]; }
+const vatOn = code => !MAN.novat[code];           // 기본: VAT 포함(체크)
 function parseInput(s){
   s=String(s==null?'':s).trim().replace(/[,\s₩원]/g,''); if(s===''||s==='-') return null;
   let neg=false; if(/^\(.*\)$/.test(s)){ neg=true; s=s.slice(1,-1); } if(/-$/.test(s)){ neg=!neg; s=s.slice(0,-1); }
   if(!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN; const n=Number(s); return neg?-n:n;
 }
 
-/* 계산 */
-const revTot=c=>(mv('rev',c,'contract')||0)+(mv('rev',c,'ope')||0);
-const etcTot=c=>ETC_F.reduce((a,[f])=>a+(mv('etc',c,f)||0),0);
-const cashV=e=>VAT? e.cash/1.1 : e.cash;
-const COLS={
-  rev:[ {k:'contract',ed:1}, {k:'ope',ed:1}, {k:'tot',f:e=>revTot(e.code),tot:1} ],
-  cost:[ {k:'nr',f:e=>e.netRev}, {k:'bg',f:e=>e.billGross}, {k:'etc',f:e=>etcTot(e.code)}, {k:'tot',f:e=>e.netRev+e.billGross+etcTot(e.code),tot:1} ],
-  etc:[ ...ETC_F.map(([k])=>({k,ed:1})), {k:'tot',f:e=>etcTot(e.code),tot:1} ],
-  bill:[ {k:'fee',f:e=>e.fee}, {k:'exp',f:e=>e.exp}, {k:'bt',f:e=>e.fee+e.exp,tot:1}, {k:'cash',f:e=>cashV(e)}, {k:'st',f:e=>e.fee+e.exp-cashV(e),tot:1} ],
-};
-const TMAP={rev:'rev',etc:'etc'};          // 수기 입력 표 → MAN 키
+/* =====================================================================
+ * 6. 열 정의
+ * ===================================================================== */
+const ETC_F=[['it','IT'],['tax','TAX'],['act','계리'],['der','파생'],['fv','공정가치'],['oth','기타']];
+const expertTot = e => ETC_F.reduce((a,[f])=>a+(mv('etc',e.code,f)||0),0);
+const cashV = e => vatOn(e.code) ? e.cash/1.1 : e.cash;
+const feeIn = e => (mv('rev',e.code,'contract')||0)+(mv('rev',e.code,'ope')||0);
+const MAIN_COLS=[
+  {k:'contract', l:'계약보수',      s:'입력',              g:'in', m:'rev', ed:'contract'},
+  {k:'opeFee',   l:'OPE보수',       s:'입력',              g:'in', m:'rev', ed:'ope'},
+  {k:'nr',       l:'Net Revenue',   s:'Net Revenue G열',   g:'pl', f:e=>e.netRev},
+  {k:'opeX',     l:'OPE',           s:'Emp.Exp R열',       g:'pl', f:e=>e.opeExp},
+  {k:'expert',   l:'전문가비용',    s:'아래 표 합계',      g:'pl', f:expertTot},
+  {k:'wip',      l:'WIP',           s:'보수 − NR − OPE − 전문가', g:'pl', strong:1, cls:'c-wip', f:e=>feeIn(e)-e.netRev-e.opeExp-expertTot(e)},
+  {k:'fee',      l:'Billing Fee',   s:'Billing G열',       g:'bl', f:e=>e.fee},
+  {k:'bexp',     l:'Billing Exp',   s:'Billing H열',       g:'bl', f:e=>e.exp},
+  {k:'cash',     l:'Cash Receipts', s:'I열 · ☑VAT 포함 ÷1.1', g:'bl', vat:1, f:cashV},
+  {k:'bal',      l:'청구 잔액',     s:'Fee + Exp − Cash',  g:'bl', strong:1, cls:'c-bal', f:e=>e.fee+e.exp-cashV(e)},
+];
+const ETC_COLS=[...ETC_F.map(([k,l])=>({k, l, s:'입력', g:'in', m:'etc', ed:k})), {k:'tot', l:'합계', s:'전문가비용', g:'pl', strong:1, cls:'c-wip', f:expertTot}];
+const GROUPS={in:'수기 입력', pl:'수익성 (WIP)', bl:'청구'};
+const colF = col => col.ed ? (e=>mv(col.m,e.code,col.ed)) : col.f;
 const fmtW=n=>{ if(n==null||isNaN(n)) return ''; const r=Math.round(n); return (Object.is(r,-0)?0:r).toLocaleString('ko-KR'); };
 const fmtIn=n=>n==null?'':(Math.round(n*100)/100).toLocaleString('ko-KR',{maximumFractionDigits:2});
 
 /* =====================================================================
- * 6. 전체 업무 현황 렌더링
+ * 7. 표시 행 구성 — 상위 Lv 묶어보기 방식
+ *    0: 세부 Lv만
+ *    1안: 상위 Lv 행을 먼저 보여주고 ▸ 버튼으로 세부 Lv 펼치기
+ *    2안: 세부 Lv 행 옆 체크박스를 켜면 같은 상위 Lv 행들이 하나로 합쳐짐
+ *    3안(추천): 세부 Lv 행 + 상위 Lv 소계 행 (Excel 부분합 방식), ‘소계만 보기’ 전환
+ *    수기 입력은 세부 Lv에만 저장. 세부 Lv가 1개뿐인 상위 행은 바로 입력 가능.
  * ===================================================================== */
-let ST=null;   // {file, res, agg}
-function visible(){ const q=$('q').value.trim().toLowerCase(); return ST.agg.list.filter(e=>!q||e.code.toLowerCase().includes(q)||String(e.name||'').toLowerCase().includes(q)); }
-function cellVal(t,col,e){ return col.ed ? mv(TMAP[t],e.code,col.k) : col.f(e); }
-function numTd(v,cls,k){ return `<td class="n calc ${cls}${v<0?' neg':''}" data-k="${k}">${fmtW(v)}</td>`; }
-function tableHTML(t, heads, rows){
-  const cols=COLS[t];
-  let h=`<div class="wrap"><table data-t="${t}"><thead><tr><th style="width:130px">Engagement(Lv2)</th><th style="width:240px">업무명</th>${heads.join('')}</tr></thead><tbody>`;
-  if(!rows.length) h+=`<tr><td colspan="${cols.length+2}" class="empty">표시할 업무가 없습니다.</td></tr>`;
-  rows.forEach((e,r)=>{
-    h+=`<tr data-code="${esc(e.code)}"><td class="code">${esc(e.code)}${e.cur.size>1||[...e.cur].some(c=>c!=='KRW')?`<span class="warnb" title="통화: ${esc([...e.cur].join(', '))} — 환산 없이 합산되지 않도록 확인 필요">통화</span>`:''}</td><td class="nm" title="${esc(e.name||'')}">${esc(e.name||'')}</td>`;
+let ST=null, MODE=+(localStorage.getItem(LS_MODE)||3);
+const EXP=new Set(), MERGED=new Set(); let SUB_ONLY=false;
+let FILT={}, SORT=null;                       // FILT[k] = {set:Set} | {op:'nz'|'z'|'pos'|'neg'}
+const rowVal=(row,col)=>{ const f=colF(col); let s=0, any=false; for(const e of row.kids){ const v=f(e); if(v!=null){ s+=v; any=true; } } return any?s:(col.ed?null:0); };
+const rowLabel=(row,k)=>k==='code'?row.code:(row.name||'');
+function passFilter(row){
+  for(const [k,fl] of Object.entries(FILT)){
+    if(fl.set){ if(!fl.set.has(rowLabel(row,k))) return false; continue; }
+    const col=MAIN_COLS.find(c=>c.k===k); const v=Math.round(rowVal(row,col)||0);
+    if(fl.op==='nz'&&v===0 || fl.op==='z'&&v!==0 || fl.op==='pos'&&v<=0 || fl.op==='neg'&&v>=0) return false;
+  }
+  return true;
+}
+function sortUnits(units, valOf){
+  if(!SORT) return units;
+  const col=MAIN_COLS.find(c=>c.k===SORT.k);
+  const key=u=>{ const r=valOf(u); return col? (rowVal(r,col)||0) : rowLabel(r,SORT.k); };
+  return units.slice().sort((a,b)=>{ const x=key(a), y=key(b); return (x<y?-1:x>y?1:0)*SORT.dir; });
+}
+function buildRows(){
+  const q=$('q').value.trim().toLowerCase();
+  const leaves=ST.agg.list.filter(e=>!q||e.code.toLowerCase().includes(q)||String(e.name||'').toLowerCase().includes(q));
+  const groups=new Map(); for(const e of leaves){ let g=groups.get(e.parent); if(!g){ g=[]; groups.set(e.parent,g);} g.push(e); }
+  const child=(e,extra={})=>({kind:'child', code:e.code, name:e.name, kids:[e], ...extra});
+  const par=(p,kids,extra={})=>({kind:'parent', code:p, name:kids[0].name, kids, ...extra});
+  let out=[];
+  if(MODE===0){ out=sortUnits(leaves.map(e=>child(e)).filter(passFilter), r=>r); }
+  else if(MODE===1){
+    const units=sortUnits([...groups].map(([p,k])=>par(p,k)).filter(passFilter), r=>r);
+    for(const u of units){ out.push(u); if(EXP.has(u.code)) for(const e of u.kids) out.push(child(e,{indent:1})); }
+  } else if(MODE===2){
+    const units=[]; for(const [p,k] of groups){ if(MERGED.has(p)&&k.length>1) units.push(par(p,k,{merged:1})); else for(const e of k) units.push(child(e,{groupSize:k.length})); }
+    out=sortUnits(units.filter(passFilter), r=>r);
+  } else {
+    let gs=[...groups].map(([p,k])=>({p, kids:sortUnits(k.map(e=>child(e,{indent:k.length>1?1:0})).filter(passFilter), r=>r)})).filter(g=>g.kids.length);
+    gs=sortUnits(gs, g=>({kids:g.kids.flatMap(r=>r.kids), code:g.p, name:g.kids[0].name}));
+    for(const g of gs){
+      const all=groups.get(g.p);
+      if(all.length===1){ out.push(g.kids[0]); continue; }
+      if(!SUB_ONLY) out.push(...g.kids);
+      out.push({kind:'subt', code:g.p, name:g.kids[0].name, kids:g.kids.flatMap(r=>r.kids), of:all.length});
+    }
+  }
+  return out;
+}
+
+/* =====================================================================
+ * 8. 렌더링
+ * ===================================================================== */
+let ROWS=[];
+function headHTML(cols, withFilter, chkCol){
+  const gs=[]; for(const c of cols){ const l=gs[gs.length-1]; if(l&&l.g===c.g) l.n++; else gs.push({g:c.g,n:1}); }
+  const fb=k=>withFilter?`<button class="fb${FILT[k]||(SORT&&SORT.k===k)?' on':''}" data-f="${k}" title="필터/정렬">▾</button>`:'';
+  return `<thead><tr class="g"><th class="g-id" colspan="${chkCol?3:2}">업무</th>${gs.map(x=>`<th class="g-${x.g}" colspan="${x.n}">${GROUPS[x.g]}</th>`).join('')}</tr>
+  <tr class="h"><th style="width:190px">Engagement${fb('code')}</th><th style="width:220px">업무명${fb('name')}</th>${chkCol?'<th style="width:34px" title="상위 Lv로 합치기 (2안)">상위</th>':''}${
+    cols.map(c=>`<th class="c-${c.g}${c.strong?' strong':''}" style="width:118px">${esc(c.l)}<small>${esc(c.s)}</small>${fb(c.k)}</th>`).join('')}</tr></thead>`;
+}
+function codeCell(row){
+  let h='';
+  if(row.kind==='parent' && MODE===1) h+=`<button class="tg" data-exp="${esc(row.code)}">${EXP.has(row.code)?'−':'+'}</button>`;
+  if(row.indent) h+='<span class="ind">└</span>';
+  h+=esc(row.code);
+  if(row.kind==='parent'||row.kind==='subt') h+=`<span class="cnt">${row.kind==='subt'?'소계 · ':''}${row.kids.length}건</span>`;
+  const curs=new Set(row.kids.flatMap(e=>[...e.cur]));
+  if(curs.size>1||[...curs].some(c=>c!=='KRW')) h+=`<span class="warnb" title="통화: ${esc([...curs].join(', '))} — 환산 없이 합산되므로 확인 필요">통화</span>`;
+  return h;
+}
+function tableHTML(id, cols){
+  const main=id==='main'&&MODE===2; let r=0;
+  let h=`<div class="wrap"><table data-t="${id}">${headHTML(cols, id==='main', main)}<tbody>`;
+  if(!ROWS.length) h+=`<tr><td colspan="${cols.length+3}" class="empty">표시할 업무가 없습니다.</td></tr>`;
+  ROWS.forEach((row,i)=>{
+    const editable = row.kind==='child' || (row.kind==='parent' && row.kids.length===1);
+    h+=`<tr data-i="${i}" class="${row.kind==='parent'?'parent':row.kind==='subt'?'subt':row.indent?'kid':''}"><td class="code">${codeCell(row)}</td><td title="${esc(row.name||'')}">${esc(row.name||'')}</td>`;
+    if(main){
+      let c='';
+      if(MODE===2 && row.merged) c=`<input type="checkbox" data-merge="${esc(row.code)}" checked title="세부 Lv로 다시 펼치기">`;
+      else if(MODE===2 && row.groupSize>1) c=`<input type="checkbox" data-merge="${esc(row.kids[0].parent)}" title="${esc(row.kids[0].parent)} 상위 Lv로 합치기">`;
+      h+=`<td class="chk">${c}</td>`;
+    }
+    const rr = editable ? r++ : -1;
     cols.forEach((col,c)=>{
-      if(col.ed){ const v=mv(TMAP[t],e.code,col.k); h+=`<td class="ed"><input data-r="${r}" data-c="${c}" data-k="${col.k}" value="${esc(fmtIn(v))}" class="${v<0?'neg':''}"></td>`; }
-      else h+=numTd(col.f(e), col.tot?'tot':'', col.k);
+      if(col.ed && editable){ const v=mv(col.m,row.kids[0].code,col.ed); h+=`<td class="ed c-in"><input data-r="${rr}" data-c="${c}" data-k="${col.k}" value="${esc(fmtIn(v))}" class="${v<0?'neg':''}"></td>`; return; }
+      let pre='';
+      if(col.vat){ const on=row.kids.filter(e=>vatOn(e.code)).length; pre=`<input type="checkbox" class="vc" data-vat="${i}" ${on===row.kids.length?'checked':''} ${on&&on<row.kids.length?'data-mixed="1"':''} title="VAT 포함 (체크 시 ÷1.1)">`; }
+      h+=`<td class="n calc ${col.cls||(col.ed?'c-in':'')}" data-k="${col.k}">${pre}<span class="v"></span></td>`;
     });
     h+='</tr>';
   });
-  h+=`</tbody><tfoot><tr><td>합계</td><td class="muted">${fmtW(rows.length)}개 업무</td>${cols.map(col=>`<td class="n" data-sum="${col.k}"></td>`).join('')}</tr></tfoot></table></div>`;
+  h+=`</tbody><tfoot><tr><td>합계</td><td>${fmtW(visibleLeaves().length)}개 업무</td>${main?'<td></td>':''}${cols.map(c=>`<td class="n" data-sum="${c.k}"></td>`).join('')}</tr></tfoot></table></div>`;
   return h;
 }
+function visibleLeaves(){ const s=new Map(); for(const r of ROWS) if(r.kind!=='subt') for(const e of r.kids) s.set(e.code,e); return [...s.values()]; }
 function renderOverview(){
-  const m=$('main'); const rows=visible();
-  const th=(t,sub,man)=>`<th class="${man?'man':''}" style="width:120px">${t}${sub?`<small>${sub}</small>`:''}</th>`;
+  ROWS=buildRows();
   let h='';
-  if(ST.agg.excl.length) h+=`<div class="check warn">Engagement가 비어 있거나 XXXXXXX-XX-XX 형식이 아닌 행은 집계에서 제외했습니다(맨 아랫줄 전체 합계 행 포함): ${ST.agg.excl.map(x=>`${esc(x.sheet)} ${x.n}행`).join(', ')}</div>`;
+  if(ST.agg.excl.length) h+=`<div class="check warn">Engagement가 비어 있거나 XXXXXXXX-XX-XX 형식이 아닌 행은 집계에서 제외했습니다(맨 아랫줄 전체 합계 행 포함): ${ST.agg.excl.map(x=>`${esc(x.sheet)} ${fmtW(x.n)}행`).join(', ')}</div>`;
+  h+=`<div class="desc">${['<b>세부 Lv만</b> — XXXXXXXX-XX-XX 단위로만 보여줍니다.',
+    '<b>1안</b> — 상위 Lv(XXXXXXXX-XX)로 묶어 보여주고, 코드 앞 <b>+</b> 버튼으로 세부 Lv를 펼칩니다. 세부 Lv가 2개 이상인 상위 행은 합계만 표시되며 입력은 펼친 세부 행에서 합니다.',
+    '<b>2안</b> — 세부 Lv로 보여주고, ‘상위’ 열 체크박스를 켜면 같은 상위 Lv 행들이 한 줄로 합쳐집니다. 다시 끄면 펼쳐집니다.',
+    '<b>3안 (추천)</b> — 세부 Lv 행을 그대로 두고 상위 Lv마다 <b>소계 행</b>을 붙입니다(엑셀 부분합 방식). 입력·비교를 한 화면에서 할 수 있고, ‘소계만 보기’로 상위 Lv 비교 화면으로 바로 전환됩니다.'][MODE]}</div>`;
   h+=`<div class="kp" id="kp"></div>`;
-  h+=`<div class="card"><h3>1. 수익</h3><p class="hint">계약보수·OPE 청구는 수기 입력입니다. 셀을 클릭해 입력하고 Tab(→)/Shift+Tab(←)/Enter(↓)로 이동하세요. 엑셀에서 여러 셀을 복사해 붙여넣으면 선택한 셀부터 화면에 보이는 순서대로 채워집니다.</p>`+
-    tableHTML('rev',[th('계약보수','수기 입력',1),th('OPE 청구','수기 입력',1),th('합계')],rows)+`</div>`;
-  h+=`<div class="card"><h3>2. 비용</h3><p class="hint">Net Revenue: Net Revenue 시트 G열 · Billing Gross Amount: Billing 시트 Gross Amount Current(${$('billCol').value}열) · 기타: 아래 기타 비용 표의 합계</p>`+
-    tableHTML('cost',[th('Net Revenue','Net Revenue G열'),th('Billing Gross Amount','Billing '+$('billCol').value+'열'),th('기타','아래 표 합계'),th('합계')],rows);
-  h+=`<h3 class="sub" style="margin-top:12px">2-1. 기타 비용 (수기 입력)</h3><p class="hint">엑셀에서 가져오는 정보가 없으며, 이 표의 합계가 위 비용 표의 ‘기타’로 들어갑니다.</p>`+
-    tableHTML('etc',[...ETC_F.map(([,l])=>th(l,'수기 입력',1)),th('합계')],rows)+`</div>`;
-  h+=`<div class="card"><h3>3. 청구</h3><p class="hint">Billing 합계 = Billing 시트 Fee Current(G) + Expense Current(H) · Cash Receipts = Current Amount(I)${VAT?' ÷ 1.1 (VAT 포함 차감)':' (VAT 차감 안 함)'} · 현황 = Billing 합계 − Cash Receipts</p>`+
-    tableHTML('bill',[th('Fee Current','Billing G열'),th('Expense Current','Billing H열'),th('Billing 합계'),
-      `<th style="width:140px">Cash Receipts<small>Current Amount (I열)</small><label class="vat"><input type="checkbox" id="vat" ${VAT?'checked':''}> VAT 포함 (÷1.1)</label></th>`,th('현황','Billing 합계 − Cash')],rows)+`</div>`;
-  m.innerHTML=h;
-  $('vat').onchange=ev=>{ VAT=ev.target.checked; try{localStorage.setItem(LS_VAT,VAT?'1':'0');}catch(e){} renderOverview(); };
+  h+=`<div class="card"><h3>업무별 수익성·청구 현황<span class="sp"></span><span class="muted" style="font-size:11px;font-weight:normal">▾ 필터/정렬 · 입력 셀: Tab/Enter 이동, 엑셀 범위 붙여넣기</span></h3>${tableHTML('main',MAIN_COLS)}</div>`;
+  h+=`<div class="card"><h3>전문가비용 상세 (수기 입력)</h3><p class="hint">이 표의 합계가 위 표의 ‘전문가비용’으로 들어갑니다. 행 구성·필터는 위 표와 같습니다.</p>${tableHTML('etc',ETC_COLS)}</div>`;
+  $('main').innerHTML=h;
+  for(const cb of document.querySelectorAll('input[data-mixed]')) cb.indeterminate=true;
+  $('clrF').hidden=!Object.keys(FILT).length && !SORT;
   updateCalcs();
 }
-/* 수기 입력 후 계산 셀·합계만 갱신 (입력 포커스 유지) */
 function updateCalcs(){
-  const rows=visible(), byCode=new Map(rows.map(e=>[e.code,e]));
   for(const tbl of document.querySelectorAll('table[data-t]')){
-    const t=tbl.dataset.t, cols=COLS[t];
-    for(const tr of tbl.tBodies[0].rows){ const e=byCode.get(tr.dataset.code); if(!e) continue;
-      for(const td of tr.querySelectorAll('td.calc')){ const col=cols.find(c=>c.k===td.dataset.k); const v=col.f(e); td.textContent=fmtW(v); td.classList.toggle('neg',v<0); } }
-    for(const td of tbl.querySelectorAll('tfoot td[data-sum]')){ const col=cols.find(c=>c.k===td.dataset.sum); let s=0; for(const e of rows) s+=cellVal(t,col,e)||0; td.textContent=fmtW(s); td.classList.toggle('neg',s<0); }
+    const cols=tbl.dataset.t==='main'?MAIN_COLS:ETC_COLS;
+    for(const tr of tbl.tBodies[0].rows){ const row=ROWS[+tr.dataset.i]; if(!row) continue;
+      for(const td of tr.querySelectorAll('td.calc')){ const v=rowVal(row,cols.find(c=>c.k===td.dataset.k)); td.querySelector('.v').textContent=fmtW(v); td.classList.toggle('neg',v<0); } }
+    const leaves=visibleLeaves();
+    for(const td of tbl.querySelectorAll('tfoot td[data-sum]')){ const v=rowVal({kids:leaves},cols.find(c=>c.k===td.dataset.sum))||0; td.textContent=fmtW(v); td.classList.toggle('neg',v<0); }
   }
-  const sum=f=>rows.reduce((a,e)=>a+f(e),0);
-  const rev=sum(e=>revTot(e.code)), cost=sum(e=>e.netRev+e.billGross+etcTot(e.code)), bill=sum(e=>e.fee+e.exp), st=sum(e=>e.fee+e.exp-cashV(e));
-  const kp=$('kp'); if(kp) kp.innerHTML=`<div><small>업무 수</small><b>${fmtW(rows.length)}</b></div><div><small>수익 합계</small><b>${fmtW(rev)}</b></div><div><small>비용 합계</small><b>${fmtW(cost)}</b></div><div><small>Billing 합계</small><b>${fmtW(bill)}</b></div><div><small>청구 현황 (미입금)</small><b class="${st>0?'r':''}">${fmtW(st)}</b></div>`;
+  const L={kids:visibleLeaves()}, V=k=>rowVal(L,MAIN_COLS.find(c=>c.k===k))||0;
+  const kp=$('kp'); if(kp) kp.innerHTML=`<div><small>업무 수 (세부 Lv)</small><b>${fmtW(L.kids.length)}</b></div>
+    <div><small>계약보수 + OPE보수</small><b>${fmtW(V('contract')+V('opeFee'))}</b></div>
+    <div class="pl"><small>WIP</small><b class="${V('wip')<0?'r':''}">${fmtW(V('wip'))}</b></div>
+    <div class="bl"><small>Billing (Fee + Exp)</small><b>${fmtW(V('fee')+V('bexp'))}</b></div>
+    <div class="bl"><small>청구 잔액</small><b class="${V('bal')>0?'r':''}">${fmtW(V('bal'))}</b></div>`;
 }
 
-/* ---------- 엑셀처럼 입력: Tab/Enter/화살표 이동, 붙여넣기 ---------- */
-function cellInput(tbl,r,c){ return tbl.querySelector(`input[data-r="${r}"][data-c="${c}"]`); }
-function commit(inp){
-  const tbl=inp.closest('table'), t=tbl.dataset.t, code=inp.closest('tr').dataset.code;
-  const v=parseInput(inp.value);
-  if(Number.isNaN(v)){ inp.value=fmtIn(mv(TMAP[t],code,inp.dataset.k)); return; }
-  setMv(TMAP[t],code,inp.dataset.k,v); inp.value=fmtIn(v); inp.classList.toggle('neg',v<0);
+/* ---------- 필터 팝업 ---------- */
+function closePop(){ const p=document.querySelector('.pop'); if(p) p.remove(); }
+function openFilter(btn){
+  closePop(); const k=btn.dataset.f, col=MAIN_COLS.find(c=>c.k===k);
+  const pop=document.createElement('div'); pop.className='pop';
+  let h=`<button class="it" data-s="1">↑ 오름차순 정렬</button><button class="it" data-s="-1">↓ 내림차순 정렬</button><hr>`;
+  if(!col){
+    const saved=FILT[k]; FILT[k]=undefined; delete FILT[k];
+    const vals=[...new Set(buildRows().map(r=>rowLabel(r,k)))].sort(); if(saved) FILT[k]=saved;
+    h+=`<input type="text" placeholder="검색"><div class="list"><label><input type="checkbox" data-all checked> (모두 선택)</label>${vals.map(v=>`<label><input type="checkbox" value="${esc(v)}" ${!saved||saved.set.has(v)?'checked':''}> ${esc(v)||'(빈 값)'}</label>`).join('')}</div>`;
+  } else {
+    const cur=(FILT[k]||{}).op||'';
+    h+=[['','전체'],['nz','0 아님'],['z','0'],['pos','양수 (> 0)'],['neg','음수 (< 0)']].map(([o,l])=>`<label style="display:block;padding:2px 4px"><input type="radio" name="op" value="${o}" ${cur===o?'checked':''}> ${l}</label>`).join('');
+  }
+  h+=`<div class="ft"><button class="ghost" data-clr>해제</button><button data-ok>적용</button></div>`;
+  pop.innerHTML=h; document.body.appendChild(pop);
+  const r=btn.getBoundingClientRect(), z=ZOOM; pop.style.left=Math.min(r.left/z, innerWidth/z-250)+'px'; pop.style.top=(r.bottom/z+2)+'px';
+  const srch=pop.querySelector('input[type=text]');
+  if(srch) srch.oninput=()=>{ const t=srch.value.toLowerCase(); for(const l of pop.querySelectorAll('.list label')) if(!l.querySelector('[data-all]')) l.hidden=!l.textContent.toLowerCase().includes(t); };
+  const all=pop.querySelector('[data-all]'); if(all) all.onchange=()=>{ for(const c of pop.querySelectorAll('.list input[value]')) if(!c.parentNode.hidden) c.checked=all.checked; };
+  pop.onclick=e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.s){ SORT={k,dir:+b.dataset.s}; }
+    else if(b.hasAttribute('data-clr')){ delete FILT[k]; if(SORT&&SORT.k===k) SORT=null; }
+    else if(b.hasAttribute('data-ok')){
+      if(!col){ const cs=[...pop.querySelectorAll('.list input[value]')]; if(cs.every(c=>c.checked)) delete FILT[k]; else FILT[k]={set:new Set(cs.filter(c=>c.checked).map(c=>c.value))}; }
+      else { const o=pop.querySelector('input[name=op]:checked').value; if(o) FILT[k]={op:o}; else delete FILT[k]; }
+    } else return;
+    closePop(); renderOverview();
+  };
 }
+document.addEventListener('mousedown',e=>{ if(!e.target.closest('.pop')&&!e.target.closest('.fb')) closePop(); });
+
+/* ---------- 엑셀처럼 입력: Tab/Enter/화살표 이동, 범위 붙여넣기 ---------- */
+const cellInput=(tbl,r,c)=>tbl.querySelector(`input[data-r="${r}"][data-c="${c}"]`);
+const rowOfInput=i=>ROWS[+i.closest('tr').dataset.i];
+const colOfInput=i=>(i.closest('table').dataset.t==='main'?MAIN_COLS:ETC_COLS)[+i.dataset.c];
+function putVal(inp,v){ const col=colOfInput(inp); setMv(col.m,rowOfInput(inp).kids[0].code,col.ed,v); inp.value=fmtIn(v); inp.classList.toggle('neg',v<0); }
 function bindGrid(){
-  const m=$('main');
-  let justFocused=null;
+  const m=$('main'); let justFocused=null;
   m.addEventListener('focusin',e=>{ if(e.target.matches('td.ed input')){ const i=e.target; i.value=i.value.replace(/,/g,''); i.select(); justFocused=i; } });
-  m.addEventListener('mouseup',e=>{ if(e.target===justFocused){ e.preventDefault(); } justFocused=null; });   // 클릭 시 전체 선택 유지 (바로 덮어쓰기)
-  m.addEventListener('focusout',e=>{ if(e.target.matches('td.ed input')){ commit(e.target); saveMan(); updateCalcs(); } });
+  m.addEventListener('mouseup',e=>{ if(e.target===justFocused) e.preventDefault(); justFocused=null; });
+  m.addEventListener('focusout',e=>{ if(!e.target.matches('td.ed input')) return; const i=e.target, v=parseInput(i.value);
+    if(Number.isNaN(v)){ const col=colOfInput(i); i.value=fmtIn(mv(col.m,rowOfInput(i).kids[0].code,col.ed)); return; }
+    putVal(i,v); saveMan(); updateCalcs(); });
   m.addEventListener('keydown',e=>{
     const i=e.target; if(!i.matches||!i.matches('td.ed input')) return;
     const tbl=i.closest('table'), r=+i.dataset.r, c=+i.dataset.c; let n=null;
-    if(e.key==='Enter') n=cellInput(tbl, r+(e.shiftKey?-1:1), c);
+    const edCols=[...tbl.tBodies[0].querySelectorAll(`input[data-r="${r}"]`)].map(x=>+x.dataset.c);
+    if(e.key==='Enter') n=cellInput(tbl,r+(e.shiftKey?-1:1),c);
     else if(e.key==='ArrowDown') n=cellInput(tbl,r+1,c);
     else if(e.key==='ArrowUp') n=cellInput(tbl,r-1,c);
-    else if(e.key==='ArrowRight' && i.selectionStart===i.value.length && i.selectionEnd===i.value.length) n=cellInput(tbl,r,c+1);
-    else if(e.key==='ArrowLeft' && i.selectionStart===0 && i.selectionEnd===0) n=cellInput(tbl,r,c-1);
-    else if(e.key==='Escape'){ i.value=fmtIn(mv(TMAP[tbl.dataset.t],i.closest('tr').dataset.code,i.dataset.k)).replace(/,/g,''); i.select(); return; }
-    else if(e.key==='Tab'){ // 같은 표 안에서 행 단위로 이동 (끝 열 → 다음 행 첫 열)
-      const nc=COLS[tbl.dataset.t].filter(x=>x.ed).length;
-      let rr=r, cc=c+(e.shiftKey?-1:1); if(cc>=nc){ cc=0; rr++; } if(cc<0){ cc=nc-1; rr--; }
-      n=cellInput(tbl,rr,cc); if(!n) return;   // 표 끝이면 브라우저 기본 Tab
-    }
+    else if(e.key==='ArrowRight'&&i.selectionStart===i.value.length&&i.selectionEnd===i.value.length) n=cellInput(tbl,r,edCols[edCols.indexOf(c)+1]);
+    else if(e.key==='ArrowLeft'&&i.selectionStart===0&&i.selectionEnd===0) n=cellInput(tbl,r,edCols[edCols.indexOf(c)-1]);
+    else if(e.key==='Escape'){ const col=colOfInput(i); i.value=fmtIn(mv(col.m,rowOfInput(i).kids[0].code,col.ed)).replace(/,/g,''); i.select(); return; }
+    else if(e.key==='Tab'){ const j=edCols.indexOf(c)+(e.shiftKey?-1:1);
+      n = j>=0&&j<edCols.length ? cellInput(tbl,r,edCols[j]) : e.shiftKey ? cellInput(tbl,r-1,edCols[edCols.length-1]) : cellInput(tbl,r+1,edCols[0]);
+      if(!n) return; }
     if(n){ e.preventDefault(); n.focus(); }
   });
   m.addEventListener('paste',e=>{
     const i=e.target; if(!i.matches||!i.matches('td.ed input')) return;
     const txt=(e.clipboardData||window.clipboardData).getData('text'); if(!txt) return;
     const grid=txt.replace(/\r/g,'').replace(/\n+$/,'').split('\n').map(l=>l.split('\t'));
-    if(grid.length===1&&grid[0].length===1) return;             // 단일 값은 기본 붙여넣기
+    if(grid.length===1&&grid[0].length===1) return;
     e.preventDefault();
-    const tbl=i.closest('table'), t=tbl.dataset.t, r0=+i.dataset.r, c0=+i.dataset.c; let bad=0, cut=0;
-    grid.forEach((line,dr)=>line.forEach((s,dc)=>{
-      const inp=cellInput(tbl,r0+dr,c0+dc); if(!inp){ cut++; return; }
-      const v=parseInput(s); if(Number.isNaN(v)){ bad++; return; }
-      setMv(TMAP[t],inp.closest('tr').dataset.code,inp.dataset.k,v); inp.value=fmtIn(v); inp.classList.toggle('neg',v<0);
-    }));
+    const tbl=i.closest('table'), r0=+i.dataset.r, c0=+i.dataset.c; let bad=0,cut=0;
+    const edCols=[...tbl.tBodies[0].querySelectorAll(`input[data-r="${r0}"]`)].map(x=>+x.dataset.c), j0=edCols.indexOf(c0);
+    grid.forEach((line,dr)=>line.forEach((s,dc)=>{ const inp=cellInput(tbl,r0+dr,edCols[j0+dc]); if(!inp){ cut++; return; }
+      const v=parseInput(s); if(Number.isNaN(v)){ bad++; return; } putVal(inp,v); }));
     i.value=i.value.replace(/,/g,''); saveMan(); updateCalcs();
-    if(bad||cut) alert(`붙여넣기 완료.${bad?`\n숫자가 아닌 값 ${bad}개는 건너뛰었습니다.`:''}${cut?`\n표 범위를 벗어난 값 ${cut}개는 무시했습니다.`:''}`);
+    if(bad||cut) alert(`붙여넣기 완료.${bad?`\n숫자가 아닌 값 ${bad}개는 건너뛰었습니다.`:''}${cut?`\n입력 범위를 벗어난 값 ${cut}개는 무시했습니다.`:''}`);
+  });
+  m.addEventListener('click',e=>{
+    const t=e.target;
+    if(t.matches('.fb')){ openFilter(t); return; }
+    if(t.dataset.exp!=null){ const p=t.dataset.exp; EXP.has(p)?EXP.delete(p):EXP.add(p); renderOverview(); return; }
+  });
+  m.addEventListener('change',e=>{
+    const t=e.target;
+    if(t.dataset.merge!=null){ const p=t.dataset.merge; t.checked?MERGED.add(p):MERGED.delete(p); renderOverview(); return; }
+    if(t.dataset.vat!=null){ for(const k of ROWS[+t.dataset.vat].kids){ if(t.checked) delete MAN.novat[k.code]; else MAN.novat[k.code]=1; } saveMan(); renderOverview(); }
   });
 }
 
 /* =====================================================================
- * 7. 업무별 세부 분석 (후속 정의)
+ * 9. 메뉴·도구 막대
  * ===================================================================== */
 function renderDetail(){ $('main').innerHTML=`<div class="card"><h3>업무별 세부 분석</h3><p class="hint">세부 분석 항목은 후속 요구사항으로 정의됩니다.</p></div>`; }
-
 let TAB='overview';
-function render(){ if(!ST) return; $('bar').hidden=TAB!=='overview'; TAB==='overview'?renderOverview():renderDetail(); }
+function renderModeTools(){
+  for(const b of document.querySelectorAll('#modeSeg button')) b.classList.toggle('on',+b.dataset.m===MODE);
+  const t=$('modeTools');
+  if(MODE===1) t.innerHTML=`<button class="ghost" data-x="expAll">모두 펼치기</button> <button class="ghost" data-x="colAll">모두 접기</button>`;
+  else if(MODE===2) t.innerHTML=`<button class="ghost" data-x="mrgAll">모두 상위로 합치기</button> <button class="ghost" data-x="unmAll">모두 펼치기</button>`;
+  else if(MODE===3) t.innerHTML=`<label style="cursor:pointer"><input type="checkbox" id="subOnly" ${SUB_ONLY?'checked':''}> 소계만 보기 (상위 Lv 비교)</label>`;
+  else t.innerHTML='';
+}
+function render(){ if(!ST) return; $('bar').hidden=TAB!=='overview'; renderModeTools(); TAB==='overview'?renderOverview():renderDetail(); }
+$('modeSeg').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; MODE=+b.dataset.m; try{localStorage.setItem(LS_MODE,MODE);}catch(er){} render(); };
+$('modeTools').onclick=e=>{ const x=e.target.dataset.x; if(!x) return; const ps=[...new Set(ST.agg.list.map(e=>e.parent))];
+  if(x==='expAll') ps.forEach(p=>EXP.add(p)); if(x==='colAll') EXP.clear(); if(x==='mrgAll') ps.forEach(p=>MERGED.add(p)); if(x==='unmAll') MERGED.clear(); renderOverview(); };
+$('modeTools').onchange=e=>{ if(e.target.id==='subOnly'){ SUB_ONLY=e.target.checked; renderOverview(); } };
+$('clrF').onclick=()=>{ FILT={}; SORT=null; renderOverview(); };
+
+/* ---------- 화면 배율 (기본 70%) ---------- */
+let ZOOM=0.7; try{ const z=parseFloat(localStorage.getItem(LS_ZOOM)); if(z>=0.5&&z<=1.2) ZOOM=z; }catch(e){}
+function applyZoom(){ document.documentElement.style.setProperty('--zoom',ZOOM); document.body.style.height=(innerHeight/ZOOM)+'px'; $('zoomSel').value=String(ZOOM); }
+$('zoomSel').onchange=e=>{ ZOOM=parseFloat(e.target.value); try{localStorage.setItem(LS_ZOOM,ZOOM);}catch(er){} applyZoom(); };
+addEventListener('resize',applyZoom); applyZoom();
 
 /* =====================================================================
- * 8. 현황 엑셀 내려받기 (새 파일 — 원본 불변)
+ * 10. 현황 엑셀 내려받기 (새 파일 — 원본 불변)
  * ===================================================================== */
 const stamp=()=>{ const d=new Date(); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes()); };
 function exportXlsx(){
-  const rows=visible(), wb=U.book_new();
-  const mk=(name,heads,t)=>{ const cols=COLS[t]; const aoa=[['Engagement(Lv2)','업무명',...heads]];
-    for(const e of rows) aoa.push([e.code,e.name||'',...cols.map(col=>{ const v=cellVal(t,col,e); return v==null?'':Math.round(v*100)/100; })]);
-    aoa.push(['합계','',...cols.map(col=>Math.round(rows.reduce((a,e)=>a+(cellVal(t,col,e)||0),0)*100)/100)]);
-    const ws=U.aoa_to_sheet(aoa); ws['!cols']=[{wch:16},{wch:36},...heads.map(()=>({wch:16}))];
-    for(let R=1;R<aoa.length;R++) for(let C=2;C<aoa[0].length;C++){ const a=U.encode_cell({r:R,c:C}); if(ws[a]&&ws[a].t==='n') ws[a].z='#,##0;[Red]-#,##0'; }
+  const wb=U.book_new(), kindL={child:'세부',parent:'상위',subt:'상위 소계'};
+  const mk=(name,cols)=>{
+    const aoa=[['구분','Engagement','업무명',...cols.map(c=>c.l+(c.vat?' (VAT 체크 행 ÷1.1)':''))]];
+    for(const r of ROWS) aoa.push([kindL[r.kind],r.code,r.name||'',...cols.map(c=>{ const v=rowVal(r,c); return v==null?'':Math.round(v*100)/100; })]);
+    const L={kids:visibleLeaves()}; aoa.push(['합계','','',...cols.map(c=>Math.round((rowVal(L,c)||0)*100)/100)]);
+    const ws=U.aoa_to_sheet(aoa); ws['!cols']=[{wch:9},{wch:18},{wch:36},...cols.map(()=>({wch:15}))];
+    for(let R=1;R<aoa.length;R++) for(let C=3;C<aoa[0].length;C++){ const a=U.encode_cell({r:R,c:C}); if(ws[a]&&ws[a].t==='n') ws[a].z='#,##0;[Red]-#,##0'; }
     U.book_append_sheet(wb,ws,name); };
-  mk('1.수익',['계약보수','OPE 청구','합계'],'rev');
-  mk('2.비용',['Net Revenue','Billing Gross Amount ('+$('billCol').value+'열)','기타','합계'],'cost');
-  mk('2-1.기타 비용',[...ETC_F.map(x=>x[1]),'합계'],'etc');
-  mk('3.청구',['Fee Current','Expense Current','Billing 합계','Cash Receipts'+(VAT?' (÷1.1)':''),'현황'],'bill');
+  mk('업무별 현황',MAIN_COLS); mk('전문가비용 상세',ETC_COLS);
   const buf=XLSX.write(wb,{bookType:'xlsx',type:'array',compression:true});
   const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   const a=document.createElement('a'); a.href=url; a.download=`Profitability_${stamp()}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 
 /* =====================================================================
- * 9. 파일 입력
+ * 11. 파일 입력
  * ===================================================================== */
 function handleFile(file){
   if(!file) return;
@@ -586,7 +754,7 @@ function handleFile(file){
   reader.onerror=()=>{ $('main').innerHTML=`<div class="check err">파일을 읽을 수 없습니다: ${esc(reader.error&&reader.error.message)}</div>`; };
   reader.onload=()=>setTimeout(()=>{
     try{
-      const wb=XLSX.read(new Uint8Array(reader.result),{type:'array', cellNF:true, cellText:true, cellDates:false});
+      const wb=XLSX.read(new Uint8Array(reader.result),{type:'array',cellNF:true,cellText:true,cellDates:false});
       const res=loadWorkbook(wb,false);
       if(res.errors.length){
         ST=null; $('bar').hidden=true; $('dl').hidden=true;
@@ -594,9 +762,9 @@ function handleFile(file){
           SCHEMA.map(sh=>res.sheets[sh.name]).filter(r=>r.headerChecks.some(x=>x.st!=='ok')).map(r=>`<div style="margin-top:6px"><b>${esc(r.schema.name)}</b>: `+r.headerChecks.filter(x=>x.st!=='ok').map(x=>`${x.col}열 기대 “${esc(x.expected)}” / 실제 “${esc(showWS(x.actual))}”`).join(', ')+'</div>').join('')}</div>`;
         return;
       }
-      ST={file,res}; ST.agg=aggregate(res,$('billCol').value);
+      ST={file,res,agg:aggregate(res)}; FILT={}; SORT=null; EXP.clear(); MERGED.clear();
       window.PROFIT_DB={schema:SCHEMA, sheets:Object.fromEntries(SCHEMA.map(sh=>[sh.name,{rows:res.sheets[sh.name].rows,rowNos:res.sheets[sh.name].rowNos}])), agg:ST.agg};
-      $('info').textContent=`${file.name} · 업무 ${ST.agg.list.length}개`; $('dl').hidden=false;
+      $('info').textContent=`${file.name} · 세부 Lv ${ST.agg.list.length}개 · 상위 Lv ${new Set(ST.agg.list.map(e=>e.parent)).size}개`; $('dl').hidden=false;
       render();
     }catch(e){ console.error(e); $('main').innerHTML=`<div class="check err">Excel 파일로 읽을 수 없습니다: ${esc(e.message)}</div>`; }
   },20);
@@ -605,12 +773,10 @@ function handleFile(file){
 $('open').onclick=()=>$('file').click();
 $('file').onchange=()=>{ handleFile($('file').files[0]); $('file').value=''; };
 document.body.addEventListener('dragover',e=>{ e.preventDefault(); const d=$('drop'); if(d) d.classList.add('over'); });
-document.body.addEventListener('dragleave',e=>{ const d=$('drop'); if(d) d.classList.remove('over'); });
+document.body.addEventListener('dragleave',()=>{ const d=$('drop'); if(d) d.classList.remove('over'); });
 document.body.addEventListener('drop',e=>{ e.preventDefault(); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
 $('dl').onclick=exportXlsx;
 $('q').oninput=()=>renderOverview();
-try{ const b=localStorage.getItem(LS_BILL); if(b==='L'||b==='P') $('billCol').value=b; }catch(e){}
-$('billCol').onchange=()=>{ try{localStorage.setItem(LS_BILL,$('billCol').value);}catch(e){} if(ST){ ST.agg=aggregate(ST.res,$('billCol').value); renderOverview(); } };
 $('tabs').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; TAB=b.dataset.tab; for(const x of document.querySelectorAll('#tabs button')) x.classList.toggle('on',x===b); render(); };
 bindGrid();
 </script>
