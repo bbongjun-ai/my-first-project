@@ -5,97 +5,94 @@
 <!-- 외부 네트워크 접근 전면 차단: 파일 내용은 이 브라우저 탭 밖으로 나가지 않습니다. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>업무별 수익성 관리 — 데이터 적재·검증</title>
+<title>업무별 수익성 관리</title>
 <style>
-  :root{
-    --bg:#f6f7f9; --panel:#fff; --ink:#1d2330; --muted:#5f6878; --line:#e3e6eb;
-    --accent:#2f5bd3; --ok:#1f8a4c; --warn:#b26a00; --err:#c62f2f; --info:#4a6fa5;
-    --ok-bg:#e8f5ee; --warn-bg:#fff4e0; --err-bg:#fdecec; --info-bg:#eef3fa;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
-  header{background:#1d2330;color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-  header h1{font-size:17px;margin:0;font-weight:600}
-  header .sub{color:#aeb6c5;font-size:12px}
-  header .lock{margin-left:auto;font-size:12px;color:#cfe3d6;background:#24452f;padding:4px 10px;border-radius:999px}
-  main{max-width:1400px;margin:0 auto;padding:20px 24px 60px}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:16px}
-  .panel h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
-  .panel h2 .count{font-weight:400;color:var(--muted);font-size:13px}
-  .drop{border:2px dashed #b8c2d3;border-radius:10px;padding:26px;text-align:center;color:var(--muted);cursor:pointer;transition:.15s}
-  .drop.over{border-color:var(--accent);background:#eef2fd;color:var(--accent)}
-  .drop strong{color:var(--ink)}
-  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-  .opts{margin-top:12px;font-size:13px;color:var(--muted)}
-  button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 14px;cursor:pointer}
-  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  button:disabled{opacity:.45;cursor:not-allowed}
-  .badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;font-weight:600;white-space:nowrap}
-  .b-ok{background:var(--ok-bg);color:var(--ok)} .b-warn{background:var(--warn-bg);color:var(--warn)}
-  .b-err{background:var(--err-bg);color:var(--err)} .b-info{background:var(--info-bg);color:var(--info)}
-  .banner{border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13.5px}
-  .banner.err{background:var(--err-bg);color:#7d1b1b;border:1px solid #f3c4c4}
-  .banner.ok{background:var(--ok-bg);color:#12512d;border:1px solid #bfe3cd}
-  .banner.warn{background:var(--warn-bg);color:#6b4000;border:1px solid #f1d6a6}
-  .banner ul{margin:6px 0 0;padding-left:20px}
-  table{border-collapse:collapse;width:100%;font-size:12.5px}
-  th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
-  th{background:#f1f3f6;font-weight:600;color:#3a4252;position:sticky;top:0;z-index:1}
-  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-  td.neg{color:var(--err)}
-  td.mono,.mono{font-family:Consolas,"D2Coding",monospace;font-size:12px}
-  .scroll{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:8px}
-  details{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#fff}
-  details>summary{cursor:pointer;padding:9px 12px;font-weight:600;list-style:none;display:flex;gap:8px;align-items:center}
-  details>summary::before{content:"▸";color:var(--muted)} details[open]>summary::before{content:"▾"}
-  details>.body{padding:4px 12px 12px}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:6px}
-  .kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-  .kpi .l{font-size:12px;color:var(--muted)} .kpi .v{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
-  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
-  .tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;padding:9px 14px;color:var(--muted)}
-  .tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
-  .muted{color:var(--muted)} .small{font-size:12px}
-  .note{font-size:12px;color:var(--muted);margin:6px 0 10px}
-  .hidden{display:none}
-  .spinner{display:inline-block;width:14px;height:14px;border:2px solid #c9d2e3;border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite;vertical-align:-2px}
-  @keyframes sp{to{transform:rotate(360deg)}}
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; display: flex; height: 100vh; overflow: hidden; }
+  button { font: inherit; padding: 3px 10px; border-radius: 6px; border: 1px solid #86BC25; background: #86BC25; color: #000; font-weight: bold; cursor: pointer; }
+  button.ghost { background: #fff; color: #26890D; border-color: #c8e19a; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  select, input { font: inherit; border: 1px solid #cccccc; border-radius: 4px; padding: 2px 5px; background: #fff; }
+  aside { width: 150px; flex: none; background: #000; color: #fff; display: flex; flex-direction: column; padding: 12px 8px 10px; gap: 5px; }
+  aside .logo { font: bold 20px/1 Arial, Helvetica, sans-serif; letter-spacing: -1px; color: #fff; }
+  aside .logo span { color: #86BC25; }
+  aside .appname { font-size: 10px; color: #bfbfbf; margin: 2px 0 8px; }
+  aside nav { display: flex; flex-direction: column; gap: 2px; }
+  aside .grp { font-size: 10px; margin: 8px 2px 2px; color: #86BC25; font-weight: bold; letter-spacing: .5px; }
+  aside nav button { text-align: left; background: none; border: 0; border-left: 3px solid transparent; border-radius: 0; color: #d9d9d9; font-weight: normal; padding: 5px 4px 5px 7px; line-height: 1.3; }
+  aside nav button:hover { background: #1a1a1a; color: #fff; }
+  aside nav button.on { background: #1f1f1f; color: #fff; border-left-color: #86BC25; font-weight: bold; }
+  aside .sp { flex: 1; }
+  aside > button { width: 100%; padding: 4px 4px; font-size: 10.5px; line-height: 1.3; }
+  aside .note { font-size: 9.5px; color: #8c8c8c; margin-top: 6px; }
+  .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px 12px; background: #fff; border-bottom: 1px solid #d9d9d9; }
+  .bar label { color: #666666; font-size: 11px; }
+  main { padding: 10px 12px 40px; flex: 1; min-height: 0; overflow: auto; }
+  .drop { border: 2px dashed #bfbfbf; border-radius: 10px; padding: 40px; text-align: center; background: #fff; color: #666666; }
+  .drop.over { border-color: #86BC25; background: #f4faea; }
+  .check { padding: 8px 14px; border-radius: 8px; margin-bottom: 8px; border: 1px solid; }
+  .check.ok { background: #eef7e1; border-color: #bfe08a; color: #26560a; }
+  .check.err { background: #fde8e8; border-color: #f3b8bb; color: #7c1218; }
+  .check.warn { background: #fff4dc; border-color: #f2d08e; color: #6b4a00; }
+  .check ul { margin: 4px 0 0; padding-left: 18px; }
+  .kp { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+  .kp div { flex: 1; min-width: 130px; background: #fff; border: 1px solid #e6e6e6; border-radius: 10px; padding: 8px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+  .kp small { display: block; color: #666; font-size: 10.5px; }
+  .kp b { font-size: 18px; color: #000; } .kp b.r { color: #c4232b; }
+  .card { background: #fff; border: 1px solid #e6e6e6; border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); margin-bottom: 12px; }
+  .card h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12.5px; }
+  .card h3::before { content: ''; width: 4px; height: 14px; background: #86BC25; border-radius: 2px; }
+  .card h3.sub::before { background: #c8e19a; }
+  .card .hint { color: #8c8c8c; font-size: 10.5px; margin: 0 0 6px; }
+  .wrap { overflow: auto; max-height: 520px; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; }
+  table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 11px; width: 100%; }
+  th, td { border-right: 1px solid #eef1f5; border-bottom: 1px solid #eef1f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 23px; padding: 0 6px; }
+  thead th { position: sticky; top: 0; background: #f2f2f2; z-index: 2; text-align: center; height: 30px; line-height: 1.15; }
+  thead th.man { background: #eef7e1; }
+  thead th small { display: block; font-weight: normal; color: #666; font-size: 9.5px; }
+  tfoot td { position: sticky; bottom: 0; background: #f2f2f2; font-weight: bold; border-top: 2px solid #000; z-index: 1; }
+  td.n { text-align: right; } td.neg { color: #c4232b; }
+  td.code { font-family: Consolas, "D2Coding", monospace; width: 130px; }
+  td.nm { max-width: 260px; }
+  td.tot { font-weight: bold; background: #fafafa; }
+  td.ed { padding: 0; background: #fbfef6; }
+  td.ed input { width: 100%; height: 22px; border: 0; border-radius: 0; background: transparent; text-align: right; padding: 0 6px; font-variant-numeric: tabular-nums; }
+  td.ed input:focus { outline: 2px solid #26890D; outline-offset: -2px; background: #fff; }
+  td.ed input.neg { color: #c4232b; }
+  tbody tr:hover td { background: #f4faea; } tbody tr:hover td.ed input:not(:focus) { background: transparent; }
+  .vat { display: inline-flex; align-items: center; gap: 3px; font-weight: normal; font-size: 10px; color: #26890D; margin-top: 2px; cursor: pointer; }
+  .warnb { display: inline-block; padding: 0 5px; border-radius: 8px; font-size: 10px; background: #fff1c2; color: #8a6100; font-weight: bold; margin-left: 4px; }
+  .muted { color: #8c8c8c; }
+  .empty { padding: 30px; text-align: center; color: #8c8c8c; }
 </style>
 </head>
 <body>
-<header>
-  <h1>업무별 수익성 관리</h1>
-  <span class="sub">Excel 적재 · 구조/정합성 검증 (1단계)</span>
-  <span class="lock" title="Content-Security-Policy로 모든 외부 통신이 차단되어 있습니다">🔒 로컬 전용 · 외부 전송 없음</span>
-</header>
-<main>
-  <section class="panel">
-    <h2>1. 원본 Excel 파일 선택</h2>
-    <div id="drop" class="drop" tabindex="0">
-      <div><strong>여기에 Excel 파일을 끌어다 놓거나 클릭하여 선택</strong></div>
-      <div class="small">.xlsx / .xlsm / .xlsb / .xls · 파일은 브라우저 메모리에서 읽기 전용으로만 열리며 원본은 수정되지 않습니다</div>
-      <input id="file" type="file" accept=".xlsx,.xlsm,.xlsb,.xls" class="hidden">
-    </div>
-    <div class="opts row">
-      <label><input type="checkbox" id="optLoose"> 시트명·헤더의 공백/대소문자 차이만 있는 경우 경고로 처리 (기본: 오류)</label>
-    </div>
-    <div id="status" class="note"></div>
-  </section>
-
-  <div id="result" class="hidden">
-    <div class="tabs" id="tabs">
-      <button data-tab="validate" class="on">데이터 검증</button>
-      <button data-tab="analysis">수익성 분석 <span class="badge b-info">후속 정의</span></button>
-    </div>
-    <div id="tab-validate"></div>
-    <div id="tab-analysis" class="hidden">
-      <section class="panel">
-        <h2>수익성 분석</h2>
-        <p class="muted">분석 항목·필터·출력 형식은 후속 요구사항으로 정의됩니다. 적재·검증된 정규화 데이터는 이 페이지 내부(<span class="mono">window.PROFIT_DB</span>)에 보관되어 있으며, 분석 화면은 이 데이터 위에 추가됩니다.</p>
-      </section>
-    </div>
-  </div>
+<aside>
+  <div class="logo">Deloitte<span>.</span></div>
+  <div class="appname">업무별 수익성 관리</div>
+  <nav id="tabs">
+    <div class="grp">수익성 관리</div>
+    <button data-tab="overview" class="on">전체 업무 현황</button>
+    <button data-tab="detail">업무별 세부 분석</button>
+  </nav>
+  <div class="sp"></div>
+  <input type="file" id="file" accept=".xlsx,.xlsm,.xlsb,.xls" hidden>
+  <button id="open">엑셀 열기</button>
+  <button id="dl" class="ghost" hidden>현황 엑셀 내려받기</button>
+  <div class="note">수기 입력값은 이 PC 브라우저에 자동 저장됩니다.</div>
+  <div class="note">🔒 오프라인 · 데이터는 이 PC 브라우저에서만 처리</div>
+</aside>
+<div class="content">
+<div class="bar" id="bar" hidden>
+  <span><label>업무 검색</label> <input type="text" id="q" placeholder="Engagement / 업무명" style="width:200px"></span>
+  <span><label>Billing Gross Amount 기준</label> <select id="billCol"><option value="L">L열 (Fee·Expense와 같은 묶음)</option><option value="P">P열 (두 번째 Gross Amount Current)</option></select></span>
+  <span class="muted" id="info"></span>
+</div>
+<main id="main">
+  <div class="drop" id="drop">엑셀 파일을 여기에 끌어 놓거나 [엑셀 열기]를 누르세요.<br>원본 파일은 읽기만 하며 변경하지 않습니다.</div>
 </main>
+</div>
 
 <script>
 /* XLSX_LIB_PLACEHOLDER */
@@ -387,373 +384,235 @@ function loadWorkbook(wb, loose){
   return res;
 }
 
+
 /* =====================================================================
- * 4. 시트 단위 통계: 행 수, 합계(통화별), 중복 키, 완전 중복행
+ * 4. 업무(Engagement Lv2) 단위 집계
+ *    - 상세행을 직접 조인하지 않고, 시트별로 Lv2 키로 먼저 집계한 뒤 결합
+ *    - Engagement 값이 비어 있는 행(맨 아랫줄 전체 합계 등)은 제외
  * ===================================================================== */
-function sheetStats(r){
-  const sh=r.schema, rows=r.rows, out={ sums:[], keys:[], fullDup:0, fullDupEx:[], zeroRows:0, currencies:{} };
-  const numCols = sh.type.map((t,i)=>t==='num'?i:-1).filter(i=>i>=0);
-  for(const i of numCols){
-    const curCol = sh.curOf[i];
-    const groups = new Map();
-    let nonNull=0, neg=0, zero=0;
-    for(const row of rows){
-      const v=row[i]; if(v==null) continue; nonNull++; if(v<0) neg++; if(v===0) zero++;
-      const cur = curCol==null ? '(통화열 없음)' : (row[curCol]==null ? '(통화 공란)' : row[curCol]);
-      let g=groups.get(cur); if(!g){ g={s:ksum(),n:0}; groups.set(cur,g); } g.s.add(v); g.n++;
-    }
-    out.sums.push({col:i, label:sh.label(i), curLabel: curCol==null?null:sh.label(curCol), nosum: sh.nosumSet.has(i), note:(sh.nosumNote||{})[colLet(i)],
-      nonNull, neg, zero, groups:[...groups.entries()].map(([cur,g])=>({cur,sum:g.s.v,n:g.n}))});
-  }
-  for(const c of new Set(Object.values(sh.curOf))){ for(const row of rows){ const v=row[c]==null?'(공란)':row[c]; out.currencies[v]=(out.currencies[v]||0)+1; } }
-  // 금액열이 모두 0/공란인 행
-  for(const row of rows){ if(numCols.every(i=>!row[i])) out.zeroRows++; }
-  // 키 중복
-  for(const k of sh.keys){
-    const cols = expandCols(k.cols), m=new Map(); let blank=0;
-    rows.forEach((row,ri)=>{
-      if(cols.some(c=>row[c]==null||row[c]==='')){ blank++; return; }
-      const key=cols.map(c=>row[c]).join(KSEP);
-      const a=m.get(key); if(a) a.push(ri); else m.set(key,[ri]);
+const $ = id => document.getElementById(id);
+const LS_MAN = 'profitV.manual', LS_VAT = 'profitV.vat', LS_BILL = 'profitV.billCol';
+/* Engagement 값 → Lv2 키 (XXXXXXX-XX-XX: 하이픈으로 구분된 앞 3개 마디) */
+function lv2Of(v){
+  if(v==null) return null; const s=String(v).trim(); if(!s) return null;
+  const m=s.match(/^([^-\s]+-[^-\s]+-[^-\s]+)/); return m?m[1]:null;
+}
+function aggregate(res, billCol){
+  const S=n=>res.sheets[n].rows, E=new Map(), excl=[];
+  const get=k=>{ let e=E.get(k); if(!e){ e={code:k,name:null,netRev:0,billGross:0,fee:0,exp:0,cash:0,cur:new Set(),src:new Set()}; E.set(k,e);} return e; };
+  const scan=(sheet, engCol, fn)=>{
+    const c=colIdx(engCol); let n=0;
+    for(const row of S(sheet)){ const k=lv2Of(row[c]); if(!k){ n++; continue; } fn(get(k),row); }
+    if(n) excl.push({sheet, n});
+  };
+  scan('Work In Progress','A',(e,r)=>{ e.src.add('WIP'); if(!e.name&&r[1]) e.name=r[1]; });
+  scan('Net Revenue','A',(e,r)=>{ e.src.add('NR'); if(!e.name&&r[1]) e.name=r[1]; e.netRev+=r[colIdx('G')]||0; if(r[colIdx('S')]) e.cur.add(r[colIdx('S')]); });
+  const gi=colIdx(billCol), ci=colIdx(billCol==='L'?'M':'Q');
+  scan('Billing','A',(e,r)=>{ e.src.add('BL'); if(!e.name&&r[1]) e.name=r[1]; e.fee+=r[colIdx('G')]||0; e.exp+=r[colIdx('H')]||0; e.billGross+=r[gi]||0; if(r[ci]) e.cur.add(r[ci]); });
+  scan('Cash Receipts','A',(e,r)=>{ e.src.add('CR'); if(!e.name&&r[1]) e.name=r[1]; e.cash+=r[colIdx('I')]||0; if(r[colIdx('J')]) e.cur.add(r[colIdx('J')]); });
+  const list=[...E.values()].sort((a,b)=>a.code<b.code?-1:a.code>b.code?1:0);
+  return {list, excl};
+}
+
+/* =====================================================================
+ * 5. 수기 입력 (localStorage 자동 저장)
+ * ===================================================================== */
+const REV_F=[['contract','계약보수'],['ope','OPE 청구']];
+const ETC_F=[['it','IT'],['tax','TAX'],['act','계리'],['der','파생'],['fv','공정가치'],['oth','기타']];
+let MAN={rev:{},etc:{}};
+try{ const o=JSON.parse(localStorage.getItem(LS_MAN)||'null'); if(o&&o.rev&&o.etc) MAN=o; }catch(e){}
+let VAT = localStorage.getItem(LS_VAT)!=='0';
+function saveMan(){ try{ localStorage.setItem(LS_MAN, JSON.stringify(MAN)); }catch(e){ alert('브라우저 저장소에 저장하지 못했습니다: '+e.message); } }
+const mv=(t,code,f)=>{ const o=MAN[t][code]; return o&&typeof o[f]==='number'?o[f]:null; };
+function setMv(t,code,f,v){ const o=MAN[t][code]||(MAN[t][code]={}); if(v==null) delete o[f]; else o[f]=v; if(!Object.keys(o).length) delete MAN[t][code]; }
+function parseInput(s){
+  s=String(s==null?'':s).trim().replace(/[,\s₩원]/g,''); if(s===''||s==='-') return null;
+  let neg=false; if(/^\(.*\)$/.test(s)){ neg=true; s=s.slice(1,-1); } if(/-$/.test(s)){ neg=!neg; s=s.slice(0,-1); }
+  if(!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN; const n=Number(s); return neg?-n:n;
+}
+
+/* 계산 */
+const revTot=c=>(mv('rev',c,'contract')||0)+(mv('rev',c,'ope')||0);
+const etcTot=c=>ETC_F.reduce((a,[f])=>a+(mv('etc',c,f)||0),0);
+const cashV=e=>VAT? e.cash/1.1 : e.cash;
+const COLS={
+  rev:[ {k:'contract',ed:1}, {k:'ope',ed:1}, {k:'tot',f:e=>revTot(e.code),tot:1} ],
+  cost:[ {k:'nr',f:e=>e.netRev}, {k:'bg',f:e=>e.billGross}, {k:'etc',f:e=>etcTot(e.code)}, {k:'tot',f:e=>e.netRev+e.billGross+etcTot(e.code),tot:1} ],
+  etc:[ ...ETC_F.map(([k])=>({k,ed:1})), {k:'tot',f:e=>etcTot(e.code),tot:1} ],
+  bill:[ {k:'fee',f:e=>e.fee}, {k:'exp',f:e=>e.exp}, {k:'bt',f:e=>e.fee+e.exp,tot:1}, {k:'cash',f:e=>cashV(e)}, {k:'st',f:e=>e.fee+e.exp-cashV(e),tot:1} ],
+};
+const TMAP={rev:'rev',etc:'etc'};          // 수기 입력 표 → MAN 키
+const fmtW=n=>{ if(n==null||isNaN(n)) return ''; const r=Math.round(n); return (Object.is(r,-0)?0:r).toLocaleString('ko-KR'); };
+const fmtIn=n=>n==null?'':(Math.round(n*100)/100).toLocaleString('ko-KR',{maximumFractionDigits:2});
+
+/* =====================================================================
+ * 6. 전체 업무 현황 렌더링
+ * ===================================================================== */
+let ST=null;   // {file, res, agg}
+function visible(){ const q=$('q').value.trim().toLowerCase(); return ST.agg.list.filter(e=>!q||e.code.toLowerCase().includes(q)||String(e.name||'').toLowerCase().includes(q)); }
+function cellVal(t,col,e){ return col.ed ? mv(TMAP[t],e.code,col.k) : col.f(e); }
+function numTd(v,cls,k){ return `<td class="n calc ${cls}${v<0?' neg':''}" data-k="${k}">${fmtW(v)}</td>`; }
+function tableHTML(t, heads, rows){
+  const cols=COLS[t];
+  let h=`<div class="wrap"><table data-t="${t}"><thead><tr><th style="width:130px">Engagement(Lv2)</th><th style="width:240px">업무명</th>${heads.join('')}</tr></thead><tbody>`;
+  if(!rows.length) h+=`<tr><td colspan="${cols.length+2}" class="empty">표시할 업무가 없습니다.</td></tr>`;
+  rows.forEach((e,r)=>{
+    h+=`<tr data-code="${esc(e.code)}"><td class="code">${esc(e.code)}${e.cur.size>1||[...e.cur].some(c=>c!=='KRW')?`<span class="warnb" title="통화: ${esc([...e.cur].join(', '))} — 환산 없이 합산되지 않도록 확인 필요">통화</span>`:''}</td><td class="nm" title="${esc(e.name||'')}">${esc(e.name||'')}</td>`;
+    cols.forEach((col,c)=>{
+      if(col.ed){ const v=mv(TMAP[t],e.code,col.k); h+=`<td class="ed"><input data-r="${r}" data-c="${c}" data-k="${col.k}" value="${esc(fmtIn(v))}" class="${v<0?'neg':''}"></td>`; }
+      else h+=numTd(col.f(e), col.tot?'tot':'', col.k);
     });
-    const dups=[...m.entries()].filter(([,a])=>a.length>1).sort((a,b)=>b[1].length-a[1].length);
-    out.keys.push({ label: cols.map(c=>sh.headers[c]).join(' + '), colsTxt: cols.map(colLet).join('+'), info:!!k.info, expectUnique:!!k.expectUnique,
-      distinct:m.size, blank, dupKeys:dups.length, dupRows:dups.reduce((a,[,x])=>a+x.length,0),
-      examples: dups.slice(0,30).map(([key,a])=>({key:key.split(KSEP).join(' | '), n:a.length, rowNos:a.slice(0,8).map(ri=>r.rowNos[ri])})) });
-  }
-  // 완전 중복 행
-  const fm=new Map();
-  rows.forEach((row,ri)=>{ const key=JSON.stringify(row); const a=fm.get(key); if(a) a.push(ri); else fm.set(key,[ri]); });
-  for(const a of fm.values()) if(a.length>1){ out.fullDup+=a.length-1; if(out.fullDupEx.length<20) out.fullDupEx.push(a.slice(0,8).map(ri=>r.rowNos[ri])); }
-  return out;
+    h+='</tr>';
+  });
+  h+=`</tbody><tfoot><tr><td>합계</td><td class="muted">${fmtW(rows.length)}개 업무</td>${cols.map(col=>`<td class="n" data-sum="${col.k}"></td>`).join('')}</tr></tfoot></table></div>`;
+  return h;
 }
-
-/* =====================================================================
- * 5. 시트 간 검증 (조인하지 않고 키 집합만 비교)
- * ===================================================================== */
-function distinctOf(r, col){ const s=new Set(); if(!r||!r.rows) return s; const c=colIdx(col); for(const row of r.rows){ const v=row[c]; if(v!=null&&v!=='') s.add(v);} return s; }
-function crossChecks(res){
-  const S = n => res.sheets[n];
-  const wipLv2 = distinctOf(S('Work In Progress'),'A');
-  const timeLv2 = distinctOf(S('Time Details'),'A');
-  const lv4 = distinctOf(S('Emp. Exp. & Misc. Chrg'),'A');
-  const out = { coverage:[], lv4map:null, billCash:null };
-
-  // (1) 시트별 Engagement 계열 열의 수준 판정
-  for(const sh of SCHEMA){
-    const r=S(sh.name); if(!r.rows.length && r.status==='err') continue;
-    for(const e of sh.eng){
-      const set=distinctOf(r,e.col); let inW=0,inT=0,in4=0,prefW=0;
-      for(const v of set){
-        if(wipLv2.has(v)) inW++; if(timeLv2.has(v)) inT++; if(lv4.has(v)) in4++;
-        else if(!wipLv2.has(v)){ for(const w of wipLv2){ if(v.length>w.length && v.startsWith(w)){ prefW++; break; } } }
-      }
-      let judge='판정 불가';
-      if(set.size===0) judge='데이터 없음';
-      else if(inW/set.size>=0.9) judge='Lv2 수준으로 보임';
-      else if(in4/set.size>=0.9 || prefW/set.size>=0.9) judge='Lv4(상세) 수준으로 보임';
-      else if(inW+in4+prefW>0) judge='혼재 — 확인 필요';
-      else judge='WIP/경비 키와 겹침 없음';
-      out.coverage.push({sheet:sh.name, col:e.col+': '+sh.headers[colIdx(e.col)], distinct:set.size, inW, inT, in4, prefW, judge});
-    }
-  }
-
-  // (2) Lv4 → Lv2 매핑 검증 (Emp. Exp. 시트의 A:Engagement(Lv4) ↔ B:Engagement)
-  const ex=S('Emp. Exp. & Misc. Chrg');
-  if(ex.rows.length){
-    const m=new Map();
-    for(const row of ex.rows){ const a=row[0], b=row[1]; if(a==null) continue; let s=m.get(a); if(!s){ s=new Set(); m.set(a,s);} if(b!=null) s.add(b); }
-    let multi=[], noB=0, bInWip=0, prefixOk=0, prefWipUnique=0, prefWipNone=0, prefWipMulti=0;
-    const bSet=new Set();
-    for(const [a,s] of m){
-      if(s.size===0) noB++; if(s.size>1) multi.push({lv4:a, lv2:[...s]});
-      const b=[...s][0]; if(b!=null){ bSet.add(b); if(a.startsWith(b)) prefixOk++; }
-      const cands=[...wipLv2].filter(w=>a===w || a.startsWith(w));
-      if(cands.length===1) prefWipUnique++; else if(cands.length===0) prefWipNone++; else prefWipMulti++;
-    }
-    for(const b of bSet) if(wipLv2.has(b)) bInWip++;
-    out.lv4map={ lv4Count:m.size, multi, noB, bDistinct:bSet.size, bInWip, prefixOk, prefWipUnique, prefWipNone, prefWipMulti };
-  }
-
-  // (3) Billing Invoice No ↔ Cash Receipts Billing Doc. (참고: 겹침 비율만, 조인 금지)
-  const inv=distinctOf(S('Billing'),'X'), bdoc=distinctOf(S('Cash Receipts'),'S');
-  let both=0; for(const v of bdoc) if(inv.has(v)) both++;
-  out.billCash={ inv:inv.size, bdoc:bdoc.size, both };
-  return out;
-}
-
-/* =====================================================================
- * 6. 기준정보(파트너/매니저/고객) 정합성 — Engagement별 시트 간 값 비교
- * ===================================================================== */
-const MASTER_FIELDS=['Partner Name','Manager Name','Partner No','Manager No','Client','Client Name'];
-function masterChecks(res){
-  const byEng = new Map(); // eng -> field -> value -> {n, sheets:Set}
-  for(const sh of SCHEMA){
-    const r=res.sheets[sh.name]; if(!r.rows.length) continue;
-    const ec=colIdx(sh.master.eng);
-    for(const row of r.rows){
-      const e=row[ec]; if(e==null) continue;
-      let F=byEng.get(e); if(!F){ F={}; byEng.set(e,F); }
-      for(const f of MASTER_FIELDS){
-        if(!sh.master[f]) continue; const v=row[colIdx(sh.master[f])]; if(v==null||v==='') continue;
-        const vm=F[f]||(F[f]=new Map()); const x=vm.get(v)||{n:0,sheets:new Set()}; x.n++; x.sheets.add(sh.name); vm.set(v,x);
-      }
-    }
-  }
-  const conflicts=[]; const rep={};
-  for(const [e,F] of byEng){
-    rep[e]={};
-    for(const f of MASTER_FIELDS){
-      const vm=F[f]; if(!vm) continue;
-      const arr=[...vm.entries()].sort((a,b)=>b[1].n-a[1].n);
-      rep[e][f]=arr[0][0];                                   // 대표값 = 최빈값
-      if(arr.length>1) conflicts.push({eng:e, field:f, rep:arr[0][0], variants:arr.map(([v,x])=>({v, n:x.n, sheets:[...x.sheets]}))});
-    }
-  }
-  return { engCount:byEng.size, conflicts, rep };
-}
-
-/* =====================================================================
- * 7. 렌더링
- * ===================================================================== */
-const badge = st => st==='ok'?'<span class="badge b-ok">정상</span>':st==='warn'?'<span class="badge b-warn">경고</span>':st==='err'?'<span class="badge b-err">오류</span>':'<span class="badge b-info">참고</span>';
-function table(head, rows, opts={}){
-  const h='<tr>'+head.map(x=>`<th class="${x.n?'n':''}">${esc(x.t||x)}</th>`).join('')+'</tr>';
-  const b=rows.map(r=>'<tr>'+r.map((c,i)=>{ const hd=head[i]||{}; if(c&&c.html!=null) return `<td class="${c.cls||''}">${c.html}</td>`; const neg= hd.n && typeof c==='number' && c<0; return `<td class="${hd.n?'n':''}${neg?' neg':''}${hd.mono?' mono':''}">${esc(hd.n&&typeof c==='number'?(hd.int?fmtInt(c):fmtNum(c)):c)}</td>`; }).join('')+'</tr>').join('');
-  return `<div class="${opts.noscroll?'':'scroll'}"><table>${h}${b}</table></div>`;
-}
-
-let STATE=null;
-function render(){
-  const {file, res, stats, cross, master, ms} = STATE;
-  const el=document.getElementById('tab-validate');
-  const totalRows = SCHEMA.reduce((a,sh)=>a+res.sheets[sh.name].rows.length,0);
-  const nWarn = SCHEMA.filter(sh=>res.sheets[sh.name].status==='warn').length;
+function renderOverview(){
+  const m=$('main'); const rows=visible();
+  const th=(t,sub,man)=>`<th class="${man?'man':''}" style="width:120px">${t}${sub?`<small>${sub}</small>`:''}</th>`;
   let h='';
-
-  // 요약
-  h+=`<section class="panel"><h2>검증 요약 <span class="count">${esc(file.name)} · ${fmtInt(file.size)} bytes · 읽기 ${ms}ms</span></h2>`;
-  if(res.errors.length) h+=`<div class="banner err"><strong>필수 구조 오류 ${res.errors.length}건 — 이 파일은 분석에 사용할 수 없습니다.</strong><ul>${res.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`;
-  else if(nWarn) h+=`<div class="banner warn"><strong>구조 검증 통과 (경고 ${nWarn}개 시트)</strong> — 9개 시트와 필수 헤더가 모두 확인되었습니다. 아래 경고 내역을 확인하세요.</div>`;
-  else h+=`<div class="banner ok"><strong>구조 검증 통과</strong> — 9개 시트와 필수 헤더가 모두 확인되었습니다.</div>`;
-  if(res.infos.length) h+=`<div class="note">${res.infos.map(esc).join('<br>')}</div>`;
-  h+=`<div class="kpis">
-    <div class="kpi"><div class="l">확인된 시트</div><div class="v">${SCHEMA.filter(sh=>res.sheets[sh.name].found).length} / 9</div></div>
-    <div class="kpi"><div class="l">적재 데이터 행 (전체)</div><div class="v">${fmtInt(totalRows)}</div></div>
-    <div class="kpi"><div class="l">구조 오류</div><div class="v" style="color:${res.errors.length?'var(--err)':'inherit'}">${res.errors.length}</div></div>
-    <div class="kpi"><div class="l">기준정보 불일치</div><div class="v">${master?fmtInt(master.conflicts.length):'-'}</div></div>
-  </div>
-  <div class="row" style="margin-top:10px">
-    <button class="primary" id="btnReport">검증 결과 Excel 저장</button>
-    <button id="btnData" ${res.errors.length?'disabled':''}>정규화 데이터 Excel 저장</button>
-    <span class="small muted">결과는 새 파일로 다운로드되며 원본 파일은 변경되지 않습니다.</span>
-  </div></section>`;
-
-  // 시트별 구조
-  h+=`<section class="panel"><h2>시트별 구조 검증</h2>`;
-  h+=table([{t:'#'},{t:'시트명(기대)'},{t:'상태'},{t:'헤더 일치',n:1},{t:'데이터 행',n:1,int:1},{t:'금액 0/공란 행',n:1,int:1},{t:'완전 중복 행',n:1,int:1},{t:'메시지'}],
-    SCHEMA.map((sh,i)=>{ const r=res.sheets[sh.name], s=stats[sh.name];
-      const ok=r.headerChecks.filter(x=>x.st==='ok').length;
-      return [i+1, {html:`<strong>${esc(sh.name)}</strong><div class="small muted">${esc(sh.desc)}</div>`}, {html:badge(r.status)},
-        r.headerChecks.length? ok+' / '+sh.ncol : '-', r.found? r.rows.length : '', s? s.zeroRows:'', s? s.fullDup:'',
-        {html: r.msgs.map(m=>`<div>${badge(m.lv)} ${esc(m.t)}</div>`).join('')||'<span class="muted">-</span>'}]; }), {noscroll:1});
-  h+=`<p class="note">‘데이터 행’은 2행부터 내용이 있는 행 수입니다(완전히 빈 행 제외). ‘금액 0/공란 행’은 모든 숫자열이 0이거나 비어 있는 행으로, 빈 표시행일 수 있습니다.</p>`;
-  for(const sh of SCHEMA){
-    const r=res.sheets[sh.name]; if(!r.headerChecks.length) continue;
-    const bad=r.headerChecks.filter(x=>x.st!=='ok');
-    h+=`<details ${bad.length?'open':''}><summary>${esc(sh.name)} — 헤더 ${bad.length?`<span class="badge ${bad.some(x=>x.st==='err')?'b-err':'b-warn'}">불일치 ${bad.length}</span>`:'<span class="badge b-ok">전체 일치</span>'}</summary><div class="body">`;
-    h+=table([{t:'열'},{t:'기대 헤더'},{t:'실제 헤더 (공백=·)'},{t:'유형'},{t:'결과'}],
-      r.headerChecks.map((x,i)=>[x.col, x.expected, {html:`<span class="mono">${esc(showWS(x.actual))||'<span class="muted">(빈 셀)</span>'}</span>`}, sh.type[i], {html:badge(x.st)}]));
-    h+='</div></details>';
+  if(ST.agg.excl.length) h+=`<div class="check warn">Engagement가 비어 있거나 XXXXXXX-XX-XX 형식이 아닌 행은 집계에서 제외했습니다(맨 아랫줄 전체 합계 행 포함): ${ST.agg.excl.map(x=>`${esc(x.sheet)} ${x.n}행`).join(', ')}</div>`;
+  h+=`<div class="kp" id="kp"></div>`;
+  h+=`<div class="card"><h3>1. 수익</h3><p class="hint">계약보수·OPE 청구는 수기 입력입니다. 셀을 클릭해 입력하고 Tab(→)/Shift+Tab(←)/Enter(↓)로 이동하세요. 엑셀에서 여러 셀을 복사해 붙여넣으면 선택한 셀부터 화면에 보이는 순서대로 채워집니다.</p>`+
+    tableHTML('rev',[th('계약보수','수기 입력',1),th('OPE 청구','수기 입력',1),th('합계')],rows)+`</div>`;
+  h+=`<div class="card"><h3>2. 비용</h3><p class="hint">Net Revenue: Net Revenue 시트 G열 · Billing Gross Amount: Billing 시트 Gross Amount Current(${$('billCol').value}열) · 기타: 아래 기타 비용 표의 합계</p>`+
+    tableHTML('cost',[th('Net Revenue','Net Revenue G열'),th('Billing Gross Amount','Billing '+$('billCol').value+'열'),th('기타','아래 표 합계'),th('합계')],rows);
+  h+=`<h3 class="sub" style="margin-top:12px">2-1. 기타 비용 (수기 입력)</h3><p class="hint">엑셀에서 가져오는 정보가 없으며, 이 표의 합계가 위 비용 표의 ‘기타’로 들어갑니다.</p>`+
+    tableHTML('etc',[...ETC_F.map(([,l])=>th(l,'수기 입력',1)),th('합계')],rows)+`</div>`;
+  h+=`<div class="card"><h3>3. 청구</h3><p class="hint">Billing 합계 = Billing 시트 Fee Current(G) + Expense Current(H) · Cash Receipts = Current Amount(I)${VAT?' ÷ 1.1 (VAT 포함 차감)':' (VAT 차감 안 함)'} · 현황 = Billing 합계 − Cash Receipts</p>`+
+    tableHTML('bill',[th('Fee Current','Billing G열'),th('Expense Current','Billing H열'),th('Billing 합계'),
+      `<th style="width:140px">Cash Receipts<small>Current Amount (I열)</small><label class="vat"><input type="checkbox" id="vat" ${VAT?'checked':''}> VAT 포함 (÷1.1)</label></th>`,th('현황','Billing 합계 − Cash')],rows)+`</div>`;
+  m.innerHTML=h;
+  $('vat').onchange=ev=>{ VAT=ev.target.checked; try{localStorage.setItem(LS_VAT,VAT?'1':'0');}catch(e){} renderOverview(); };
+  updateCalcs();
+}
+/* 수기 입력 후 계산 셀·합계만 갱신 (입력 포커스 유지) */
+function updateCalcs(){
+  const rows=visible(), byCode=new Map(rows.map(e=>[e.code,e]));
+  for(const tbl of document.querySelectorAll('table[data-t]')){
+    const t=tbl.dataset.t, cols=COLS[t];
+    for(const tr of tbl.tBodies[0].rows){ const e=byCode.get(tr.dataset.code); if(!e) continue;
+      for(const td of tr.querySelectorAll('td.calc')){ const col=cols.find(c=>c.k===td.dataset.k); const v=col.f(e); td.textContent=fmtW(v); td.classList.toggle('neg',v<0); } }
+    for(const td of tbl.querySelectorAll('tfoot td[data-sum]')){ const col=cols.find(c=>c.k===td.dataset.sum); let s=0; for(const e of rows) s+=cellVal(t,col,e)||0; td.textContent=fmtW(s); td.classList.toggle('neg',s<0); }
   }
-  h+='</section>';
+  const sum=f=>rows.reduce((a,e)=>a+f(e),0);
+  const rev=sum(e=>revTot(e.code)), cost=sum(e=>e.netRev+e.billGross+etcTot(e.code)), bill=sum(e=>e.fee+e.exp), st=sum(e=>e.fee+e.exp-cashV(e));
+  const kp=$('kp'); if(kp) kp.innerHTML=`<div><small>업무 수</small><b>${fmtW(rows.length)}</b></div><div><small>수익 합계</small><b>${fmtW(rev)}</b></div><div><small>비용 합계</small><b>${fmtW(cost)}</b></div><div><small>Billing 합계</small><b>${fmtW(bill)}</b></div><div><small>청구 현황 (미입금)</small><b class="${st>0?'r':''}">${fmtW(st)}</b></div>`;
+}
 
-  {
-    // 합계 검증
-    h+=`<section class="panel"><h2>원본 금액·시간 합계 검증</h2><p class="note">숫자열별 원본 합계입니다. 통화열이 있는 시트는 통화별로만 합산하며, 서로 다른 지표(Current/LTD, Gross/Net 등)는 합산하지 않습니다.</p>`;
-    for(const sh of SCHEMA){
-      const s=stats[sh.name]; if(!s) continue; const r=res.sheets[sh.name];
-      h+=`<details><summary>${esc(sh.name)} <span class="count muted">${fmtInt(r.rows.length)}행</span></summary><div class="body">`;
-      const rows=[];
-      for(const x of s.sums){
-        const gs = x.groups.length? x.groups : [{cur:x.curLabel?'-':'(통화열 없음)', sum:0, n:0}];
-        gs.forEach((g,gi)=>rows.push([gi?'':x.label, g.cur, g.n, x.nosum?{html:`<span class="muted">합계 제외</span>`}:g.sum, gi?'':x.neg, gi?'':x.zero, gi?'':{html:esc(x.note||'')+(x.curLabel&&!gi?`<span class="small muted">통화: ${esc(x.curLabel)}</span>`:'')}]));
-      }
-      h+=table([{t:'열'},{t:'통화'},{t:'값 있는 행',n:1,int:1},{t:'합계',n:1},{t:'음수 행',n:1,int:1},{t:'0 행',n:1,int:1},{t:'비고'}], rows, {noscroll:1});
-      h+='</div></details>';
+/* ---------- 엑셀처럼 입력: Tab/Enter/화살표 이동, 붙여넣기 ---------- */
+function cellInput(tbl,r,c){ return tbl.querySelector(`input[data-r="${r}"][data-c="${c}"]`); }
+function commit(inp){
+  const tbl=inp.closest('table'), t=tbl.dataset.t, code=inp.closest('tr').dataset.code;
+  const v=parseInput(inp.value);
+  if(Number.isNaN(v)){ inp.value=fmtIn(mv(TMAP[t],code,inp.dataset.k)); return; }
+  setMv(TMAP[t],code,inp.dataset.k,v); inp.value=fmtIn(v); inp.classList.toggle('neg',v<0);
+}
+function bindGrid(){
+  const m=$('main');
+  let justFocused=null;
+  m.addEventListener('focusin',e=>{ if(e.target.matches('td.ed input')){ const i=e.target; i.value=i.value.replace(/,/g,''); i.select(); justFocused=i; } });
+  m.addEventListener('mouseup',e=>{ if(e.target===justFocused){ e.preventDefault(); } justFocused=null; });   // 클릭 시 전체 선택 유지 (바로 덮어쓰기)
+  m.addEventListener('focusout',e=>{ if(e.target.matches('td.ed input')){ commit(e.target); saveMan(); updateCalcs(); } });
+  m.addEventListener('keydown',e=>{
+    const i=e.target; if(!i.matches||!i.matches('td.ed input')) return;
+    const tbl=i.closest('table'), r=+i.dataset.r, c=+i.dataset.c; let n=null;
+    if(e.key==='Enter') n=cellInput(tbl, r+(e.shiftKey?-1:1), c);
+    else if(e.key==='ArrowDown') n=cellInput(tbl,r+1,c);
+    else if(e.key==='ArrowUp') n=cellInput(tbl,r-1,c);
+    else if(e.key==='ArrowRight' && i.selectionStart===i.value.length && i.selectionEnd===i.value.length) n=cellInput(tbl,r,c+1);
+    else if(e.key==='ArrowLeft' && i.selectionStart===0 && i.selectionEnd===0) n=cellInput(tbl,r,c-1);
+    else if(e.key==='Escape'){ i.value=fmtIn(mv(TMAP[tbl.dataset.t],i.closest('tr').dataset.code,i.dataset.k)).replace(/,/g,''); i.select(); return; }
+    else if(e.key==='Tab'){ // 같은 표 안에서 행 단위로 이동 (끝 열 → 다음 행 첫 열)
+      const nc=COLS[tbl.dataset.t].filter(x=>x.ed).length;
+      let rr=r, cc=c+(e.shiftKey?-1:1); if(cc>=nc){ cc=0; rr++; } if(cc<0){ cc=nc-1; rr--; }
+      n=cellInput(tbl,rr,cc); if(!n) return;   // 표 끝이면 브라우저 기본 Tab
     }
-    h+='</section>';
-
-    // 중복 키
-    h+=`<section class="panel"><h2>중복 키 검사</h2><p class="note">‘참고’ 키는 복수 행이 정상일 수 있는 키입니다(예: 동일 WBS의 여러 문서유형). 시트 간 결합은 반드시 원하는 키로 먼저 집계한 뒤 수행해야 합니다.</p>`;
-    const krows=[];
-    for(const sh of SCHEMA){ const s=stats[sh.name]; if(!s) continue;
-      s.keys.forEach(k=>{ const st = k.dupKeys===0 ? 'ok' : (k.info?'info':'warn');
-        krows.push([sh.name, {html:`<span class="mono">${esc(k.colsTxt)}</span> ${esc(k.label)}`}, {html:badge(st)}, res.sheets[sh.name].rows.length, k.distinct, k.dupKeys, k.dupRows, k.blank]); });
-      krows.push([sh.name, {html:'<span class="muted">전체 열 (완전 중복 행)</span>'}, {html:badge(s.fullDup?'warn':'ok')}, res.sheets[sh.name].rows.length, '', '', s.fullDup, '']);
-    }
-    h+=table([{t:'시트'},{t:'키'},{t:'결과'},{t:'행',n:1,int:1},{t:'고유 키',n:1,int:1},{t:'중복 키',n:1,int:1},{t:'중복 키 해당 행',n:1,int:1},{t:'키 공란 행',n:1,int:1}], krows, {noscroll:1});
-    for(const sh of SCHEMA){ const s=stats[sh.name]; if(!s) continue;
-      for(const k of s.keys){ if(!k.examples.length) continue;
-        h+=`<details><summary>${esc(sh.name)} · ${esc(k.colsTxt)} 중복 예시 <span class="count muted">(상위 ${k.examples.length}개)</span></summary><div class="body">`+
-          table([{t:'키 값',mono:1},{t:'행 수',n:1,int:1},{t:'Excel 행 번호'}], k.examples.map(e=>[e.key,e.n,e.rowNos.join(', ')+(e.n>e.rowNos.length?' …':'')]))+'</div></details>'; }
-      if(s.fullDupEx.length) h+=`<details><summary>${esc(sh.name)} · 완전 중복 행 예시</summary><div class="body">`+table([{t:'Excel 행 번호 (동일 내용)'}], s.fullDupEx.map(a=>[a.join(', ')]))+'</div></details>';
-    }
-    h+='</section>';
-
-    // 변환 이슈
-    const irows=[];
-    for(const sh of SCHEMA){ const r=res.sheets[sh.name];
-      for(const [c,v] of Object.entries(r.issues)){ const i=+c;
-        if(v.fail.length) irows.push([sh.name, sh.label(i), sh.type[i], {html:badge('warn')+' 변환 실패'}, v.fail.length, v.fail.slice(0,5).map(f=>`${f.row}행: ${f.raw}`).join(' / ')]);
-        if(v.serialGuess) irows.push([sh.name, sh.label(i), sh.type[i], {html:badge('warn')+' 날짜 서식 아닌 숫자를 serial로 해석'}, v.serialGuess, '원본 셀 서식 확인 권장']);
-        if(v.numId) irows.push([sh.name, sh.label(i), sh.type[i], {html:badge('info')+' 숫자로 저장된 ID'}, v.numId, '문자열로 변환함. 원본에서 이미 선행 0이 사라졌을 수 있음']);
-      } }
-    h+=`<section class="panel"><h2>셀 변환 점검 <span class="count">${irows.length}건</span></h2><p class="note">ID는 문자열(앞뒤 공백 제거), 날짜는 원본 셀 서식에 따라 YYYY-MM-DD로, 금액은 숫자로 변환합니다(“1,000-”, “(1,000)” 같은 음수 표기 지원).</p>`;
-    h+= irows.length? table([{t:'시트'},{t:'열'},{t:'유형'},{t:'내용'},{t:'셀 수',n:1,int:1},{t:'예시/비고'}], irows) : '<div class="muted">변환 이슈 없음</div>';
-    h+='</section>';
-
-    // 시트 간 키 검증
-    if(cross){
-      h+=`<section class="panel"><h2>시트 간 키 수준 검증</h2><p class="note">상세행을 조인하지 않고, 각 시트의 Engagement/WBS 고유값 집합만 비교해 수준(Lv2/Lv4)을 판정합니다. 기준: WIP의 Engagement(Lv2), Emp. Exp.의 Engagement(Lv4).</p>`;
-      h+=table([{t:'시트'},{t:'열'},{t:'고유값',n:1,int:1},{t:'WIP Lv2와 일치',n:1,int:1},{t:'Time Lv2와 일치',n:1,int:1},{t:'Emp.Exp Lv4와 일치',n:1,int:1},{t:'WIP Lv2로 시작(접두)',n:1,int:1},{t:'판정'}],
-        cross.coverage.map(c=>[c.sheet,c.col,c.distinct,c.inW,c.inT,c.in4,c.prefW,c.judge]), {noscroll:1});
-      const L=cross.lv4map;
-      if(L){
-        h+=`<h3 style="font-size:14px;margin:18px 0 6px">Lv4 → Lv2 매핑 검증 (Emp. Exp. & Misc. Chrg의 A ↔ B)</h3>`;
-        h+=table([{t:'항목'},{t:'값',n:1,int:1},{t:'해석'}],[
-          ['Engagement(Lv4) 고유값', L.lv4Count, ''],
-          ['B열(Engagement)이 2개 이상인 Lv4', L.multi.length, L.multi.length?'1:N 매핑 — 상위 WBS 매핑으로 사용 불가, 확인 필요':'모든 Lv4가 하나의 B값에만 대응'],
-          ['B열이 공란인 Lv4', L.noB, ''],
-          ['B열 고유값', L.bDistinct, ''],
-          ['B열 값 중 WIP Lv2에 존재', L.bInWip, pct(L.bInWip,L.bDistinct)+(L.bDistinct&&L.bInWip===L.bDistinct?' — B열은 Lv2로 확인됨':'')],
-          ['Lv4가 B값으로 시작 (접두 관계)', L.prefixOk, pct(L.prefixOk,L.lv4Count)],
-          ['Lv4 → WIP Lv2 접두 매핑 유일', L.prefWipUnique, pct(L.prefWipUnique,L.lv4Count)],
-          ['Lv4 → WIP Lv2 접두 매핑 없음', L.prefWipNone, ''],
-          ['Lv4 → WIP Lv2 접두 매핑 복수', L.prefWipMulti, ''],
-        ], {noscroll:1});
-        if(L.multi.length) h+=`<details><summary>1:N 매핑 Lv4 목록</summary><div class="body">`+table([{t:'Lv4',mono:1},{t:'B열 값들',mono:1}], L.multi.slice(0,200).map(x=>[x.lv4,x.lv2.join(', ')]))+'</div></details>';
-      }
-      const B=cross.billCash;
-      h+=`<h3 style="font-size:14px;margin:18px 0 6px">Billing Invoice No ↔ Cash Receipts Billing Doc. (참고)</h3>`;
-      h+=table([{t:'항목'},{t:'값',n:1,int:1}],[['Billing: Invoice No 고유값',B.inv],['Cash Receipts: Billing Doc. 고유값',B.bdoc],['Billing Doc. 중 Invoice No에 존재',B.both]],{noscroll:1});
-      h+=`<p class="note">값 겹침 여부만 표시합니다. 일대일 관계가 검증되기 전까지 두 시트를 이 키로 조인하지 않습니다.</p></section>`;
-    }
-
-    // 기준정보
-    if(master){
-      h+=`<section class="panel"><h2>기준정보 정합성 (파트너/매니저/고객) <span class="count">Engagement ${fmtInt(master.engCount)}개 · 불일치 ${fmtInt(master.conflicts.length)}건</span></h2>
-      <p class="note">각 시트의 Engagement 열 값이 같은 행끼리 비교합니다(Emp. Exp.는 B열 Engagement 기준). 값이 여러 개면 최빈값을 대표값으로 제안합니다.</p>`;
-      h+= master.conflicts.length ? table([{t:'Engagement',mono:1},{t:'항목'},{t:'대표값(최빈)'},{t:'발견된 값 (행 수 · 시트)'}],
-        master.conflicts.map(c=>[c.eng,c.field,c.rep,{html:c.variants.map(v=>`<div><strong>${esc(v.v)}</strong> <span class="muted small">${fmtInt(v.n)}행 · ${esc(v.sheets.join(', '))}</span></div>`).join('')}])) : '<div class="muted">불일치 없음</div>';
-      h+='</section>';
-    }
-  }
-  el.innerHTML=h;
-  document.getElementById('btnReport').onclick=exportReport;
-  document.getElementById('btnData').onclick=exportData;
+    if(n){ e.preventDefault(); n.focus(); }
+  });
+  m.addEventListener('paste',e=>{
+    const i=e.target; if(!i.matches||!i.matches('td.ed input')) return;
+    const txt=(e.clipboardData||window.clipboardData).getData('text'); if(!txt) return;
+    const grid=txt.replace(/\r/g,'').replace(/\n+$/,'').split('\n').map(l=>l.split('\t'));
+    if(grid.length===1&&grid[0].length===1) return;             // 단일 값은 기본 붙여넣기
+    e.preventDefault();
+    const tbl=i.closest('table'), t=tbl.dataset.t, r0=+i.dataset.r, c0=+i.dataset.c; let bad=0, cut=0;
+    grid.forEach((line,dr)=>line.forEach((s,dc)=>{
+      const inp=cellInput(tbl,r0+dr,c0+dc); if(!inp){ cut++; return; }
+      const v=parseInput(s); if(Number.isNaN(v)){ bad++; return; }
+      setMv(TMAP[t],inp.closest('tr').dataset.code,inp.dataset.k,v); inp.value=fmtIn(v); inp.classList.toggle('neg',v<0);
+    }));
+    i.value=i.value.replace(/,/g,''); saveMan(); updateCalcs();
+    if(bad||cut) alert(`붙여넣기 완료.${bad?`\n숫자가 아닌 값 ${bad}개는 건너뛰었습니다.`:''}${cut?`\n표 범위를 벗어난 값 ${cut}개는 무시했습니다.`:''}`);
+  });
 }
 
 /* =====================================================================
- * 8. 결과 저장 (별도 파일로 다운로드 — 원본 불변)
+ * 7. 업무별 세부 분석 (후속 정의)
  * ===================================================================== */
-const stamp = () => { const d=new Date(); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes()); };
-/* 다운로드: Blob + <a download> (서버 전송 없음) */
-function saveWorkbook(wb, filename){
-  const buf = XLSX.write(wb, {bookType:'xlsx', type:'array', compression:true});
-  const url = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-  const a = document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url), 10000);
-}
-function addSheet(wb, name, aoa, widths){ const ws=U.aoa_to_sheet(aoa); if(widths) ws['!cols']=widths.map(w=>({wch:w})); U.book_append_sheet(wb, ws, name); }
-function exportReport(){
-  const {file,res,stats,cross,master}=STATE; const wb=U.book_new();
-  addSheet(wb,'요약',[
-    ['원본 파일',file.name],['파일 크기(bytes)',file.size],['원본 수정시각',new Date(file.lastModified).toLocaleString('ko-KR')],['검증 시각',new Date().toLocaleString('ko-KR')],
-    ['구조 오류 수',res.errors.length],[],['구조 오류'],...res.errors.map(e=>[e]),[],['참고'],...res.infos.map(e=>[e]),[],
-    ['시트','상태','실제 시트명','헤더 일치','데이터 행','중간 빈 행','금액 0/공란 행','완전 중복 행','메시지'],
-    ...SCHEMA.map(sh=>{ const r=res.sheets[sh.name], s=stats[sh.name]; return [sh.name,r.status,r.found||'',r.headerChecks.filter(x=>x.st==='ok').length+'/'+sh.ncol,r.rows.length,r.emptyInner,s?s.zeroRows:'',s?s.fullDup:'',r.msgs.map(m=>m.t).join(' / ')]; })
-  ],[34,12,30,10,10,10,14,12,80]);
-  addSheet(wb,'헤더검증',[['시트','열','기대 헤더','실제 헤더','유형','결과'],
-    ...SCHEMA.flatMap(sh=>res.sheets[sh.name].headerChecks.map((x,i)=>[sh.name,x.col,x.expected,x.actual,sh.type[i],x.st]))],[34,6,28,28,8,8]);
-  addSheet(wb,'합계검증',[['시트','열','통화열','통화','값 있는 행','합계','음수 행','0 행','합계 제외','비고'],
-    ...SCHEMA.flatMap(sh=>{ const s=stats[sh.name]; if(!s) return []; return s.sums.flatMap(x=>(x.groups.length?x.groups:[{cur:'',n:0,sum:0}]).map(g=>[sh.name,x.label,x.curLabel||'(없음)',g.cur,g.n,x.nosum?'':g.sum,x.neg,x.zero,x.nosum?'Y':'',x.note||''])); })],[34,30,22,14,10,18,8,8,8,40]);
-  addSheet(wb,'중복키',[['시트','키 열','키','참고 키','행','고유 키','중복 키','중복 키 해당 행','키 공란 행','예시(키 | 행수 | Excel 행번호)'],
-    ...SCHEMA.flatMap(sh=>{ const s=stats[sh.name]; if(!s) return []; const n=res.sheets[sh.name].rows.length;
-      return [...s.keys.map(k=>[sh.name,k.colsTxt,k.label,k.info?'Y':'',n,k.distinct,k.dupKeys,k.dupRows,k.blank,k.examples.slice(0,10).map(e=>`${e.key} | ${e.n} | ${e.rowNos.join(',')}`).join('\n')]),
-              [sh.name,'(전체 열)','완전 중복 행','',n,'','',s.fullDup,'',s.fullDupEx.map(a=>a.join(',')).join('\n')]]; })],[34,10,36,8,8,8,8,12,10,80]);
-  addSheet(wb,'변환이슈',[['시트','열','유형','구분','셀 수','예시'],
-    ...SCHEMA.flatMap(sh=>Object.entries(res.sheets[sh.name].issues).flatMap(([c,v])=>{ const i=+c, a=[];
-      if(v.fail.length) a.push([sh.name,sh.label(i),sh.type[i],'변환 실패',v.fail.length,v.fail.slice(0,20).map(f=>f.row+'행: '+f.raw).join(' / ')]);
-      if(v.serialGuess) a.push([sh.name,sh.label(i),sh.type[i],'serial 추정 해석',v.serialGuess,'']);
-      if(v.numId) a.push([sh.name,sh.label(i),sh.type[i],'숫자로 저장된 ID',v.numId,'']); return a; }))],[34,30,8,18,8,80]);
-  if(cross){
-    const L=cross.lv4map||{}; const B=cross.billCash;
-    addSheet(wb,'시트간키',[['시트','열','고유값','WIP Lv2 일치','Time Lv2 일치','Emp.Exp Lv4 일치','WIP Lv2 접두','판정'],
-      ...cross.coverage.map(c=>[c.sheet,c.col,c.distinct,c.inW,c.inT,c.in4,c.prefW,c.judge]),[],
-      ['Lv4→Lv2 매핑 (Emp. Exp. A↔B)'],['Lv4 고유값',L.lv4Count],['B열 2개 이상인 Lv4',(L.multi||[]).length],['B열 공란 Lv4',L.noB],['B열 고유값',L.bDistinct],['B열 중 WIP Lv2 존재',L.bInWip],['Lv4가 B로 시작',L.prefixOk],['WIP Lv2 접두 유일',L.prefWipUnique],['WIP Lv2 접두 없음',L.prefWipNone],['WIP Lv2 접두 복수',L.prefWipMulti],[],
-      ['Billing↔Cash (참고, 조인 아님)'],['Invoice No 고유값',B.inv],['Billing Doc. 고유값',B.bdoc],['겹침',B.both]],[34,34,10,12,12,14,12,24]);
-  }
-  if(master) addSheet(wb,'기준정보불일치',[['Engagement','항목','대표값(최빈)','값','행 수','시트'],
-    ...master.conflicts.flatMap(c=>c.variants.map(v=>[c.eng,c.field,c.rep,v.v,v.n,v.sheets.join(', ')]))],[22,14,26,26,8,60]);
-  saveWorkbook(wb, `ValidationReport_${stamp()}.xlsx`);
-}
-function exportData(){
-  const {res}=STATE; const wb=U.book_new();
-  for(const sh of SCHEMA){
-    const r=res.sheets[sh.name];
-    const head=['_원본행', ...sh.headers.map((h,i)=>colLet(i)+'|'+h)];
-    const aoa=[head, ...r.rows.map((row,ri)=>[r.rowNos[ri], ...row.map(v=>v==null?'':v)])];
-    const ws=U.aoa_to_sheet(aoa);
-    // ID 열은 텍스트 서식(@)으로 고정
-    sh.type.forEach((t,i)=>{ if(t!=='id') return; for(let R=1;R<aoa.length;R++){ const a=U.encode_cell({r:R,c:i+1}); if(ws[a]) ws[a].z='@'; } });
-    U.book_append_sheet(wb, ws, sh.name.slice(0,31));
-  }
-  saveWorkbook(wb, `NormalizedData_${stamp()}.xlsx`);
+function renderDetail(){ $('main').innerHTML=`<div class="card"><h3>업무별 세부 분석</h3><p class="hint">세부 분석 항목은 후속 요구사항으로 정의됩니다.</p></div>`; }
+
+let TAB='overview';
+function render(){ if(!ST) return; $('bar').hidden=TAB!=='overview'; TAB==='overview'?renderOverview():renderDetail(); }
+
+/* =====================================================================
+ * 8. 현황 엑셀 내려받기 (새 파일 — 원본 불변)
+ * ===================================================================== */
+const stamp=()=>{ const d=new Date(); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes()); };
+function exportXlsx(){
+  const rows=visible(), wb=U.book_new();
+  const mk=(name,heads,t)=>{ const cols=COLS[t]; const aoa=[['Engagement(Lv2)','업무명',...heads]];
+    for(const e of rows) aoa.push([e.code,e.name||'',...cols.map(col=>{ const v=cellVal(t,col,e); return v==null?'':Math.round(v*100)/100; })]);
+    aoa.push(['합계','',...cols.map(col=>Math.round(rows.reduce((a,e)=>a+(cellVal(t,col,e)||0),0)*100)/100)]);
+    const ws=U.aoa_to_sheet(aoa); ws['!cols']=[{wch:16},{wch:36},...heads.map(()=>({wch:16}))];
+    for(let R=1;R<aoa.length;R++) for(let C=2;C<aoa[0].length;C++){ const a=U.encode_cell({r:R,c:C}); if(ws[a]&&ws[a].t==='n') ws[a].z='#,##0;[Red]-#,##0'; }
+    U.book_append_sheet(wb,ws,name); };
+  mk('1.수익',['계약보수','OPE 청구','합계'],'rev');
+  mk('2.비용',['Net Revenue','Billing Gross Amount ('+$('billCol').value+'열)','기타','합계'],'cost');
+  mk('2-1.기타 비용',[...ETC_F.map(x=>x[1]),'합계'],'etc');
+  mk('3.청구',['Fee Current','Expense Current','Billing 합계','Cash Receipts'+(VAT?' (÷1.1)':''),'현황'],'bill');
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array',compression:true});
+  const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const a=document.createElement('a'); a.href=url; a.download=`Profitability_${stamp()}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 
 /* =====================================================================
  * 9. 파일 입력
  * ===================================================================== */
-const $status=document.getElementById('status');
 function handleFile(file){
   if(!file) return;
-  $status.innerHTML=`<span class="spinner"></span> “${esc(file.name)}” 읽는 중… (대량 시트는 수 초 걸릴 수 있습니다)`;
+  $('main').innerHTML=`<div class="check ok">“${esc(file.name)}” 읽는 중… (대량 시트는 수 초 걸릴 수 있습니다)</div>`;
   const reader=new FileReader();
-  reader.onerror=()=>{ $status.innerHTML=`<span class="badge b-err">오류</span> 파일을 읽을 수 없습니다: ${esc(reader.error&&reader.error.message)}`; };
+  reader.onerror=()=>{ $('main').innerHTML=`<div class="check err">파일을 읽을 수 없습니다: ${esc(reader.error&&reader.error.message)}</div>`; };
   reader.onload=()=>setTimeout(()=>{
-    const t0=performance.now();
     try{
-      const wb=XLSX.read(new Uint8Array(reader.result),{type:'array', cellNF:true, cellText:true, cellDates:false, raw:false, WTF:false});
-      const res=loadWorkbook(wb, document.getElementById('optLoose').checked);
-      const stats={}; for(const sh of SCHEMA){ const r=res.sheets[sh.name]; stats[sh.name]= r.found? sheetStats(r) : null; }
-      const ok=!res.errors.length;
-      const cross= ok? crossChecks(res) : null;
-      const master= ok? masterChecks(res) : null;
-      const ms=Math.round(performance.now()-t0);
-      STATE={file, res, stats, cross, master, ms};
-      window.PROFIT_DB = ok ? { schema:SCHEMA, sheets:Object.fromEntries(SCHEMA.map(sh=>[sh.name,{rows:res.sheets[sh.name].rows,rowNos:res.sheets[sh.name].rowNos,headers:sh.headers,types:sh.type}])), master:master.rep } : null;
-      document.getElementById('result').classList.remove('hidden');
+      const wb=XLSX.read(new Uint8Array(reader.result),{type:'array', cellNF:true, cellText:true, cellDates:false});
+      const res=loadWorkbook(wb,false);
+      if(res.errors.length){
+        ST=null; $('bar').hidden=true; $('dl').hidden=true;
+        $('main').innerHTML=`<div class="check err"><b>엑셀 양식 오류 — 필요한 시트 또는 헤더가 맞지 않습니다.</b><ul>${res.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>${
+          SCHEMA.map(sh=>res.sheets[sh.name]).filter(r=>r.headerChecks.some(x=>x.st!=='ok')).map(r=>`<div style="margin-top:6px"><b>${esc(r.schema.name)}</b>: `+r.headerChecks.filter(x=>x.st!=='ok').map(x=>`${x.col}열 기대 “${esc(x.expected)}” / 실제 “${esc(showWS(x.actual))}”`).join(', ')+'</div>').join('')}</div>`;
+        return;
+      }
+      ST={file,res}; ST.agg=aggregate(res,$('billCol').value);
+      window.PROFIT_DB={schema:SCHEMA, sheets:Object.fromEntries(SCHEMA.map(sh=>[sh.name,{rows:res.sheets[sh.name].rows,rowNos:res.sheets[sh.name].rowNos}])), agg:ST.agg};
+      $('info').textContent=`${file.name} · 업무 ${ST.agg.list.length}개`; $('dl').hidden=false;
       render();
-      $status.innerHTML = ok ? `<span class="badge b-ok">완료</span> ${esc(file.name)} 적재 완료 (${ms}ms)` : `<span class="badge b-err">구조 오류</span> ${esc(file.name)} — 아래 오류 내역을 확인하세요.`;
-    }catch(e){
-      console.error(e);
-      $status.innerHTML=`<span class="badge b-err">오류</span> Excel 파일로 읽을 수 없습니다: ${esc(e.message)}`;
-      document.getElementById('result').classList.add('hidden');
-    }
+    }catch(e){ console.error(e); $('main').innerHTML=`<div class="check err">Excel 파일로 읽을 수 없습니다: ${esc(e.message)}</div>`; }
   },20);
   reader.readAsArrayBuffer(file);
 }
-const drop=document.getElementById('drop'), input=document.getElementById('file');
-drop.onclick=()=>input.click();
-drop.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); input.click(); } };
-input.onchange=()=>{ handleFile(input.files[0]); input.value=''; };
-['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
-['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
-drop.addEventListener('drop',e=>handleFile(e.dataTransfer.files[0]));
-document.getElementById('tabs').onclick=e=>{ const b=e.target.closest('button'); if(!b) return;
-  for(const x of document.querySelectorAll('#tabs button')) x.classList.toggle('on',x===b);
-  for(const t of ['validate','analysis']) document.getElementById('tab-'+t).classList.toggle('hidden', b.dataset.tab!==t); };
+$('open').onclick=()=>$('file').click();
+$('file').onchange=()=>{ handleFile($('file').files[0]); $('file').value=''; };
+document.body.addEventListener('dragover',e=>{ e.preventDefault(); const d=$('drop'); if(d) d.classList.add('over'); });
+document.body.addEventListener('dragleave',e=>{ const d=$('drop'); if(d) d.classList.remove('over'); });
+document.body.addEventListener('drop',e=>{ e.preventDefault(); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+$('dl').onclick=exportXlsx;
+$('q').oninput=()=>renderOverview();
+try{ const b=localStorage.getItem(LS_BILL); if(b==='L'||b==='P') $('billCol').value=b; }catch(e){}
+$('billCol').onchange=()=>{ try{localStorage.setItem(LS_BILL,$('billCol').value);}catch(e){} if(ST){ ST.agg=aggregate(ST.res,$('billCol').value); renderOverview(); } };
+$('tabs').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; TAB=b.dataset.tab; for(const x of document.querySelectorAll('#tabs button')) x.classList.toggle('on',x===b); render(); };
+bindGrid();
 </script>
 </body>
 </html>

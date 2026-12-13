@@ -1,12 +1,25 @@
-# 업무별 수익성 관리 — Excel 적재·검증 도구 (1단계)
+# 업무별 수익성 관리
 
-사내 PC의 브라우저에서 단독 실행되는 HTML 도구입니다. 9개 시트로 된 원본 Excel을 읽어 구조를 검증하고,
-행 수·합계·중복 키·시트 간 키 수준·기준정보 정합성을 점검합니다. 분석 화면은 후속 요구사항으로 추가합니다.
+사내 PC 브라우저에서 단독 실행되는 HTML 도구입니다. 9개 시트 원본 Excel을 읽어 Engagement(Lv2, XXXXXXX-XX-XX)별 현황을 보여줍니다.
 
-## 사용법
-1. `profitability.html` 파일 하나를 사내 PC에 복사한 뒤 Chrome/Edge로 엽니다 (설치·인터넷 불필요).
-2. Excel 파일을 끌어다 놓거나 클릭해서 선택합니다.
-3. 결과 확인 후 필요하면 **검증 결과 Excel 저장**(`ValidationReport_*.xlsx`) / **정규화 데이터 Excel 저장**(`NormalizedData_*.xlsx`)을 누릅니다.
+## 메뉴
+- **전체 업무 현황**
+  1. 수익: 계약보수 · OPE 청구(수기 입력) · 합계
+  2. 비용: Net Revenue(Net Revenue G열) · Billing Gross Amount(Billing L열 또는 P열 선택) · 기타 · 합계
+     - 2-1. 기타 비용(수기 입력): IT · TAX · 계리 · 파생 · 공정가치 · 기타 · 합계 → 위 ‘기타’로 연결
+  3. 청구: Fee Current(G) + Expense Current(H) = Billing 합계 · Cash Receipts Current Amount(I, VAT 포함 체크 시 ÷1.1) · 현황 = Billing 합계 − Cash Receipts
+- **업무별 세부 분석**: 후속 정의
+
+## 집계 규칙
+- 각 시트의 Engagement 값에서 앞 3마디(XXXXXXX-XX-XX)를 Lv2 키로 사용하고, 시트별로 먼저 합산한 뒤 결합합니다(상세행 직접 조인 없음).
+- Engagement가 비어 있거나 형식이 다른 행(맨 아랫줄 전체 합계 행 등)은 제외하고, 제외 행 수를 화면에 표시합니다.
+- 업무에 KRW 외 통화나 복수 통화가 섞이면 ‘통화’ 표시가 붙습니다(환산하지 않음).
+
+## 수기 입력
+- 셀 클릭 후 입력, Tab/Shift+Tab 좌우 이동(행 끝에서 다음 행), Enter/↑↓ 상하 이동, Esc 취소.
+- 엑셀에서 여러 셀을 복사해 붙여넣으면 선택한 셀부터 화면에 보이는 순서대로 채워집니다.
+- 입력값은 이 PC 브라우저(localStorage)에 Engagement 코드 기준으로 자동 저장됩니다.
+- [현황 엑셀 내려받기]로 4개 표를 새 xlsx로 저장합니다(원본 불변).
 
 ## 보안·원본 보호
 - Content-Security-Policy로 모든 외부 통신(fetch, 이미지, 폰트, 폼 전송)을 차단합니다. 파일 내용은 브라우저 탭 밖으로 나가지 않습니다.
