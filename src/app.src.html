@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v26</title>
+<title>스케줄 중복 조정 v27</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -82,6 +82,7 @@
   .fillbar { position: fixed; z-index: 45; background: #000; color: #fff; padding: 6px 8px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); display: flex; gap: 6px; align-items: center; font-size: 11px; }
   .fillbar input { width: 60px; text-align: right; } .fillbar button { padding: 2px 8px; }
   .chart { width: 100%; height: auto; display: block; }
+  tr.flashrow td { animation: flash 2.4s ease-out; } @keyframes flash { 0%, 40% { background: #fff1c2; } 100% { background: inherit; } }
   #body_rec td { height: 36px; line-height: 1.35; } td.wrapc { white-space: normal; }
   .den1 { background: #eef7e1; } .den2 { background: #c9e59a; } .den3 { background: #86BC25; } .den4 { background: #26890D; color: #fff; }
   th.denpick, td.denpick { box-shadow: inset 0 0 0 2px #c4232b; }
@@ -203,7 +204,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v26</div>
+  <div class="appname">스케줄 중복 조정 v27</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -254,7 +255,16 @@ const fmt = n => n == null ? '' : (n / Q).toLocaleString('ko-KR', { maximumFract
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const WD = '일월화수목금토';
 const wdi = d => new Date(d + 'T00:00:00Z').getUTCDay();
-const isWE = d => { const w = wdi(d); return w === 0 || w === 6; };
+// 공휴일 (기본값 + 사용자 편집, 이 PC 브라우저에 저장) — 비근무일로 취급
+const HOL_DEFAULT = ['2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-02', '2026-05-05', '2026-05-25', '2026-06-03', '2026-08-17', '2026-09-24', '2026-09-25', '2026-09-26', '2026-10-05', '2026-10-09', '2026-12-25',
+  '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-05', '2027-05-13', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-04', '2027-10-11', '2027-12-27'];
+let HOL = new Set(HOL_DEFAULT);
+try { const h = JSON.parse(localStorage.getItem('scheduleV.holidays') || 'null'); if (Array.isArray(h)) HOL = new Set(h); } catch (e) {}
+const isHol = d => HOL.has(d);
+const isWE = d => { const w = wdi(d); return w === 0 || w === 6 || HOL.has(d); };   // 주말 + 공휴일 = 비근무일
+// 주간 초과 기준: 52h - (그 주 평일 공휴일 수 × 8h)
+const weekHols = w => [0, 1, 2, 3, 4].map(i => addDays(w, i)).filter(d => HOL.has(d));
+const weekLimit = w => 52 - 8 * weekHols(w).length;
 const $ = id => document.getElementById(id);
 
 // 화면 배율 (기본 80%) — 브라우저 확대/축소와 같은 효과
@@ -702,7 +712,7 @@ function openAddLine(anchor) {
     if (a === 'ok') {
       const name = $('alName').value.trim(), grade = $('alGrade').value.trim(), dept = $('alDept').value.trim();
       if (!name || !grade) { alert('직급과 성명을 입력하세요.'); return; }
-      addLine(anchor, { name, grade, dept }); m.remove(); renderAll(true);
+      S.flash = addLine(anchor, { name, grade, dept }); m.remove(); renderAll(true);
     }
   };
 }
@@ -820,12 +830,12 @@ function renderAll(keep) {
     for (const w of weeks) {
       const days = [...Array(7)].map((_, i) => pd[addDays(w, i)] || 0);
       const tot = days.reduce((a, b) => a + b, 0);
-      if (tot > q(W52)) {
+      if (tot > q(weekLimit(w))) {
         const pl = R.byPerson.get(l.person), ws = new Set();
         const tips = [...Array(7)].map((_, i) => { const dd = addDays(w, i); const xs = pl.filter(x => x.days[dd]); xs.forEach(x => ws.add(x.wbs));
           return xs.length ? `${dd} (${WD[wdi(dd)]}) 합계 ${fmt(days[i])}h\n` + xs.map(x => `• ${x.wbs}${x.proj ? ' ' + x.proj : ''}: ${fmt(x.days[dd])}h`).join('\n') : ''; });
         w52People.add(l.person);
-        w52Rows.push({ w, grade: l.grade, name: l.name, dept: [...new Set(pl.map(x => x.dept))].join(', '), total: tot, over: tot - q(W52), days, tips, n: ws.size, person: l.person });
+        w52Rows.push({ w, grade: l.grade, name: l.name, dept: [...new Set(pl.map(x => x.dept))].join(', '), total: tot, over: tot - q(weekLimit(w)), lim: weekLimit(w), hols: weekHols(w), days, tips, n: ws.size, person: l.person });
       }
     }
   }
@@ -869,6 +879,7 @@ function renderAll(keep) {
       { key: 'add', label: '', w: 30, fix: 1, nofilter: 1, get: () => '', cls: () => 'addc', html: r => r.isNew ? `<button class="del" data-del="${r.row}" title="추가한 행 삭제">×</button>` : `<button data-add="${r.row}" title="아래에 행 추가">＋</button>` },
       { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'proj', label: '프로젝트명', w: 150, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
+      { key: 'client', label: '클라이언트', w: 110, fix: 1, get: r => r.client },
       { key: 'amt', label: '계약금액', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt) },
       { key: 'dept', label: '부서', w: 90, fix: 1, get: r => r.dept },
       { key: 'grade', label: '직급', w: 60, fix: 1, get: r => r.grade, html: r => gTag(r.grade) },
@@ -888,16 +899,18 @@ function renderAll(keep) {
       { key: 'grade', label: '직급', w: 65, get: r => r.grade, html: r => gTag(r.grade) },
       { key: 'name', label: '성명', w: 75, get: r => r.name },
       { key: 'total', label: '주간 합계', w: 75, num: 1, get: r => r.total, text: r => fmt(r.total), html: r => fmt(r.total), cls: () => 'dup' },
-      { key: 'over', label: `초과(${W52}h↑)`, w: 80, num: 1, get: r => r.over, text: r => fmt(r.over), html: r => fmt(r.over) },
+      { key: 'lim', label: '주간 기준', w: 78, num: 1, get: r => r.lim, html: r => `${r.lim}h${r.hols.length ? ` <span class="muted">(휴일 ${r.hols.length})</span>` : ''}`, attr: r => r.hols.length ? `data-tip="${esc('공휴일: ' + r.hols.map(d => d + ' (' + WD[wdi(d)] + ')').join(', ') + '\n기준 = 52h - 8h × ' + r.hols.length + '일')}"` : '' },
+      { key: 'over', label: '초과', w: 70, num: 1, get: r => r.over, text: r => fmt(r.over), html: r => fmt(r.over) },
       ...['월', '화', '수', '목', '금', '토', '일'].map((x, i) => ({ key: 'd' + i, label: x, w: 48, num: 1, get: r => r.days[i] || null, text: r => fmt(r.days[i] || null), html: r => fmt(r.days[i] || null), cls: r => r.days[i] > q(DUP) ? 'b' : '', attr: r => r.tips[i] ? `data-tip="${esc(r.tips[i])}"` : '' })),
       { key: 'n', label: '프로젝트 수', w: 95, num: 1, get: r => r.n },
     ], w52Rows);
     const dc = new Map(); for (const p of w52People) { const dp = deptOf(p) || '-'; dc.set(dp, (dc.get(dp) || 0) + 1); }
     const maxW = w52Rows.reduce((a, r) => Math.max(a, r.total), 0), sumOver = w52Rows.reduce((a, r) => a + r.over, 0);
-    h += `<div class="kp sm"><div><small>52h 초과 인원</small><b class="r">${w52People.size}</b><i>명</i></div><div><small>초과 건수</small><b>${w52Rows.length}</b><i>인원·주</i></div>
+    h += `<div class="kp sm"><div><small>주간 기준 초과 인원</small><b class="r">${w52People.size}</b><i>명</i></div><div><small>초과 건수</small><b>${w52Rows.length}</b><i>인원·주</i></div>
       <div><small>최대 주간 합계</small><b class="r">${fmt(maxW) || 0}</b><i>h</i></div><div><small>초과 시간 합계</small><b>${fmt(sumOver) || 0}</b><i>h</i></div>
       <div style="flex:2"><small>부서별 초과 인원</small>${[...dc].sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="deptc">${esc(k)} <b>${v}</b></span>`).join('') || '<span class="muted">없음</span>'}</div></div>
-      <p class="legend">같은 직급·성명의 월~일 주간 합계가 ${W52}시간 초과 · 선택한 부서·기간과 겹치는 주 · <b>요일 칸 클릭: 그 주 업무별 시간을 바로 수정·추천안 적용</b> (수정하면 현황판·표가 즉시 갱신) · 커서: 업무 구성</p>` + tableHtml('w52');
+      <div class="tool"><b>공휴일</b> <span class="muted">${[...HOL].filter(d => d >= S.R.dates[0] && d <= S.R.dates[S.R.dates.length - 1]).sort().map(d => `${d.slice(5)}(${WD[wdi(d)]})`).join(', ') || '기간 내 없음'}</span> <button class="ghost" id="holEdit">공휴일 편집</button></div>
+      <p class="legend">같은 직급·성명의 월~일 주간 합계가 <b>주간 기준</b>(52h, 평일 공휴일 1일당 8h 차감: 1일 44h · 2일 36h …) 초과 · 선택한 부서·기간과 겹치는 주 · <b>요일 칸 클릭: 그 주 업무별 시간을 바로 수정·추천안 적용</b> (수정하면 현황판·표가 즉시 갱신) · 커서: 업무 구성</p>` + tableHtml('w52');
   } else if (S.tab === 'wbsTab') {
     // 본부 업무 분석: 일자별 어사인 밀집도(그래프 + 업무별 일자 표) + 계약금액 대비 인원 배정 순위 (GAS* 내부 업무 제외)
     let wl0 = S.R.lines.filter(l => !isInternal(l.wbs)), pnote = '';
@@ -1054,6 +1067,7 @@ function renderAll(keep) {
   m.classList.toggle('scroll', ['net', 'asg', 'staff', 'wrep', 'roles'].includes(S.tab));
   m.innerHTML = h + `<div class="bottom">${bottom}${check}</div>`;
   if ($('dlEdits')) $('dlEdits').onclick = downloadEdits;
+  if ($('holEdit')) $('holEdit').onclick = openHolEdit;
   document.querySelectorAll('[data-gw]').forEach(b => b.onclick = () => {
     const [gi, w] = [b.dataset.gw.split('|')[0], b.dataset.gw.split('|').slice(1).join('|')], gq = S.idleGroups[+gi];
     if (!confirm(`${w}에 ${gq.ppl.length}명을 ${gq.days.length}일씩 하루 8시간 배정할까요?\n(${gq.ppl.map(p => p.split('|')[1]).join(', ')})`)) return;
@@ -1102,8 +1116,14 @@ function renderAll(keep) {
   const id = S.tab, w = $('wrap_' + id);
   if (!w) return;
   w.onscroll = () => drawBody(id);
-  if (sc) { w.scrollTop = sc[0]; w.scrollLeft = sc[1]; }
-  drawBody(id);
+  drawBody(id);                                   // 먼저 그려서 높이를 만든 뒤 스크롤 위치 복원 (맨 위로 튀는 현상 방지)
+  if (sc) { w.scrollTop = sc[0]; w.scrollLeft = sc[1]; S.tables[id].drawn = null; drawBody(id); }
+  if (S.flash && id === 'all') {                  // 방금 추가한 행으로 이동 + 강조
+    const i = S.tables.all.rows.indexOf(S.flash);
+    if (i >= 0) { const top = i * ROW_H, vh = w.clientHeight - 40; if (top < w.scrollTop || top > w.scrollTop + vh) w.scrollTop = Math.max(0, top - vh / 2); S.tables.all.drawn = null; drawBody('all');
+      const tr = document.querySelector(`#body_all tr[data-i="${i}"]`); if (tr) tr.classList.add('flashrow'); }
+    S.flash = null;
+  }
 }
 
 // 수정 내역: 인원·일자 단위로 변경 전/후 업무 구성
@@ -1600,11 +1620,11 @@ function weekReport(lines, w) {
   for (const p of ppl) {
     const pd = R.personDay.get(p) || {}, dept = deptOf(p) || '-', a = dm.get(dept) || { n: 0, h: 0, cap: 0, dup: 0, w52: 0, idle: 0, off: 0 };
     a.n++; const h = days.reduce((s, d) => s + (pd[d] || 0), 0); a.h += h; a.cap += wd.filter(d => !unav(p, d)).length * q(IDLE);
-    const dupD = days.filter(d => (pd[d] || 0) > q(DUP)); a.dup += dupD.length; if (h > q(W52)) a.w52++;
+    const dupD = days.filter(d => (pd[d] || 0) > q(DUP)); a.dup += dupD.length; if (h > q(weekLimit(w))) a.w52++;
     const idle0 = wd.filter(d => !(pd[d] || 0) && !unav(p, d)); a.idle += idle0.length; if (days.some(d => unav(p, d))) a.off++;
     dm.set(dept, a);
     for (const d of dupD) issues.push(['중복', dept, p, d, `일 합계 ${fmt(pd[d])}h`]);
-    if (h > q(W52)) issues.push(['52h 초과', dept, p, w, `주간 ${fmt(h)}h`]);
+    if (h > q(weekLimit(w))) issues.push(['52h 초과', dept, p, w, `주간 ${fmt(h)}h (기준 ${weekLimit(w)}h)`]);
     if (idle0.length >= 3) issues.push(['유휴', dept, p, w, `종일 미배정 ${idle0.length}일`]);
   }
   return { days, dm, issues };
@@ -1699,6 +1719,25 @@ function bindRoles() {
     document.body.appendChild(m);
     m.onclick = e => { if (e.target === m || e.target.dataset.a === 'close') m.remove(); };
   });
+}
+// 공휴일 편집 (이 PC 브라우저에 저장)
+function openHolEdit() {
+  const old = document.querySelector('.modal-bg'); if (old) old.remove();
+  const m = document.createElement('div'); m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal" style="min-width:460px"><header>공휴일 편집</header><div class="body">
+    <p class="muted" style="margin:0 0 6px">한 줄에 하나씩 YYYY-MM-DD 형식 (대체공휴일·임시공휴일 포함). 공휴일은 비근무일로 표시되고, 평일 공휴일 1일당 주간 초과 기준이 8시간씩 줄어듭니다 (52h → 44h …). 유휴·유틸리티 계산에서도 근무일에서 빠집니다.<br>기본 목록은 참고용이므로 회사 기준으로 확인해 주세요.</p>
+    <textarea id="holTxt" style="width:100%;height:260px;font-family:monospace">${[...HOL].sort().join('\n')}</textarea></div>
+    <div class="ft"><button class="ghost" data-a="reset">기본값으로</button><button class="ghost" data-a="close">취소</button><button data-a="save">저장</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { const a = e.target.dataset.a;
+    if (e.target === m || a === 'close') m.remove();
+    if (a === 'reset') $('holTxt').value = HOL_DEFAULT.join('\n');
+    if (a === 'save') {
+      const ds = $('holTxt').value.split(/[\s,]+/).map(t => t.trim()).filter(Boolean), bad = ds.filter(t => !/^\d{4}-\d{2}-\d{2}$/.test(t));
+      if (bad.length) { alert('날짜 형식이 맞지 않습니다: ' + bad.join(', ')); return; }
+      HOL = new Set(ds); try { localStorage.setItem('scheduleV.holidays', JSON.stringify([...HOL])); } catch (er) {}
+      S.statCache = null; m.remove(); renderAll(true);
+    } };
 }
 // ── 인원 설정: 휴직(기간)·퇴사(일자) → 해당 기간 업무 배정 삭제 ──
 // 휴직·퇴사 설정 저장 (이 PC 브라우저에만 저장, 서버 전송 없음)
@@ -1795,7 +1834,7 @@ function renderAsg(lines, dates) {
     const st = SC.mp.get(p), A = avgOf(p), pd = R.personDay.get(p) || {};
     const work = wdays.filter(d => st.dayW[d]).length, multi = wdays.filter(d => st.dayW[d] && st.dayW[d].size >= 2).length;
     const dupD = dates.filter(d => (pd[d] || 0) > q(DUP)).length;
-    const w52 = weeks0.filter(w => [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (pd[addDays(w, i)] || 0), 0) > q(W52)).length;
+    const w52 = weeks0.filter(w => [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (pd[addDays(w, i)] || 0), 0) > q(weekLimit(w))).length;
     const rs = [st.wbs.size / (A.d.avgW || 1), st.wbs.size / (A.g.avgW || 1), st.mates.size / (A.d.avgM || 1), st.mates.size / (A.g.avgM || 1)];
     const frag = rs.reduce((a, b) => a + b, 0) / 4;
     const cats = new Set(), flags = [];
