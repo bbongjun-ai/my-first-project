@@ -1571,7 +1571,7 @@ const weekFree = (p, d) => [0, 1, 2, 3, 4].map(i => addDays(weekStart(d), i)).fi
 const isRG = p => REC_GRADES.includes(GBASE(String(p).split('|')[0]));
 const isAudit = r => { const t = [r.proj, r.wbs, ((S.R.byWbs.get(r.wbs) || [])[0] || {}).eng].join(' ').replace(/비감사|non[-\s]?audit/gi, ''); return new RegExp(S.auditRx, 'i').test(t); };   // '비감사'는 감사로 보지 않음
 // 보수 구간 (기간과 무관하게 유지): [{lo, hi, a: 감사 기준, n: 비감사 기준}] · 금액 단위 원
-const wonLabel = v => v == null ? '' : v === 0 ? '0' : v >= 1e8 ? (v / 1e8) + '억' : (v / 1e4).toLocaleString('ko-KR') + '만';
+const wonLabel = v => v == null ? '' : v === 0 ? '0' : (v / 1e7).toLocaleString('ko-KR') + '천만';
 const bandName = b => `${wonLabel(b.lo)} ~ ${b.hi == null ? '' : wonLabel(b.hi) + ' 미만'}`;
 const capRowOf = r => { const amt = r.amt || 0; const b = S.capRows.find(b => amt >= b.lo && (b.hi == null || amt < b.hi)); return b ? { ...b, label: bandName(b) } : null; };
 const capOf = r => { const b = capRowOf(r); if (!b) return null; const v = isAudit(r) ? b.a : b.n; return v == null || isNaN(v) ? null : v; };
@@ -1592,51 +1592,70 @@ function capJobs() {
 function openCaps() {
   const old = document.querySelector('.modal-bg'); if (old) old.remove();
   const all = capJobs();
-  if (!S.capRows.length) { const bs = [...new Set(all.map(r => Math.floor((r.amt || 0) / 5e7)))].sort((a, z) => a - z); S.capRows = bs.map(b => ({ lo: b * 5e7, hi: (b + 1) * 5e7, a: null, n: null })); }
+  if (!S.capRows.length) { const bs = [...new Set(all.map(r => Math.floor((r.amt || 0) / 5e7)))].sort((a, z) => a - z);   // 기본: 5천만원 단위, 이어지는 구간
+    const full = bs.length ? Array.from({ length: bs.at(-1) - bs[0] + 1 }, (_, k) => bs[0] + k) : [];
+    S.capRows = (full.length <= 20 ? full : bs).map((b, k, arr) => ({ lo: b * 5e7, hi: k === arr.length - 1 ? null : (arr[k + 1]) * 5e7, a: null, n: null })); }
   let rows = S.capRows.map(b => ({ ...b }));
-  // 추천 인원: 기간 전체 배정 인원(업무별 합) × 업무 보수 비중 → 구간·감사 구분별 업무 1개 평균
-  const totP = all.reduce((a, x) => a + x.pp, 0), totA = all.reduce((a, x) => a + (x.amt || 0), 0);
+  // 추천: 기간 인원 합계(전체 업무)를 업무별 가중치로 나눔
+  //  가중치 = √보수 (작은 업무에 상대적으로 더 많이) × 시즌 가중(감사시즌이면 감사 업무 2배, 비감사시즌이면 비감사 업무 2배)
+  const totP = all.reduce((a, x) => a + x.pp, 0);
   const inB = (b, x) => (x.amt || 0) >= b.lo && (b.hi == null || (x.amt || 0) < b.hi);
-  const rec = (b, au) => { const ls = all.filter(x => inB(b, x) && x.au === au); if (!ls.length || !totA) return null;
-    return Math.max(1, Math.round(ls.reduce((a, x) => a + totP * (x.amt || 0) / totA, 0) / ls.length)); };
+  const wt = x => Math.sqrt(Math.max(x.amt || 0, 1e6)) * ((S.capSeason === 'audit' && x.au) || (S.capSeason === 'non' && !x.au) ? 2 : 1);
+  const rec = (b, au) => { const ls = all.filter(x => inB(b, x) && x.au === au), tw = all.reduce((a, x) => a + wt(x), 0); if (!ls.length || !tw) return null;
+    return Math.max(1, Math.round(ls.reduce((a, x) => a + totP * wt(x) / tw, 0) / ls.length)); };
+  const T = 1e7;   // 천만원 단위
   const m = document.createElement('div'); m.className = 'modal-bg';
   const draw = () => {
     const out = all.filter(x => !rows.some(b => inB(b, x)));
     const cnt = (b, i, au) => { const ls = all.filter(x => inB(b, x) && x.au === au); return ls.length ? `<a href="#" data-cl="${i}|${au ? 1 : 0}">${ls.length}개</a>` : '<span class="muted">0</span>'; };
     const num = (v, cls, i, w) => `<input class="h ${cls}" data-i="${i}" value="${v == null ? '' : v}" style="width:${w}px">`;
+    const spin = (cls, i) => `<span style="display:inline-flex;flex-direction:column;vertical-align:middle;margin:0 2px"><button class="ghost" data-sp="${cls}|${i}|1" style="padding:0 3px;font-size:8px;line-height:9px">▲</button><button class="ghost" data-sp="${cls}|${i}|-1" style="padding:0 3px;font-size:8px;line-height:9px">▼</button></span>`;
     $('capBody').innerHTML = rows.map((b, i) => { const ra = rec(b, true), rn = rec(b, false);
-      return `<tr><td>${num(b.lo / 1e4, 'clo', i, 70)} ~ ${num(b.hi == null ? '' : b.hi / 1e4, 'chi', i, 70)} <span class="muted">만원</span></td>
+      return `<tr><td style="white-space:nowrap">${num(b.lo / T, 'clo', i, 44)}${spin('clo', i)} ~ ${num(b.hi == null ? '' : b.hi / T, 'chi', i, 44)}${spin('chi', i)} <span class="muted">천만원</span></td>
       <td style="text-align:center">${cnt(b, i, true)}</td><td>${num(b.a, 'ca', i, 46)} <span class="muted" title="추천">${ra != null ? '추천 ' + ra : ''}</span></td>
       <td style="text-align:center">${cnt(b, i, false)}</td><td>${num(b.n, 'cn', i, 46)} <span class="muted" title="추천">${rn != null ? '추천 ' + rn : ''}</span></td>
-      <td><button class="ghost" data-cdel="${i}" title="행 삭제">✕</button></td></tr>`; }).join('');
+      <td style="white-space:nowrap"><button class="ghost" data-cins="${i}" title="이 행 아래에 행 넣기(이 구간을 둘로 나눔)">＋</button> <button class="ghost" data-cdel="${i}" title="행 삭제">✕</button></td></tr>`; }).join('');
     $('capOut').innerHTML = out.length ? `⚠ 어느 구간에도 없는 업무 <a href="#" data-cl="out">${out.length}개</a>` : '';
   };
-  m.innerHTML = `<div class="modal" style="max-width:860px"><header>기간 인원 기준 — 업무별 분석 기간 동안의 배정 인원 합계(주별 M·SN·SF 인원의 합) 최대치</header><div class="body">
+  m.innerHTML = `<div class="modal" style="max-width:860px"><header>기간 인원 기준 — 업무별 분석 기간 동안의 배정 인원 합계(일별 M·SN·SF 인원의 합, 인·일) 최대치</header><div class="body">
     <p class="muted" style="margin:0 0 6px">대상: ${S.dept ? `${esc(S.dept)} 소속 Partner 담당 업무` : '전체 업무'} ${all.length}개 · 분석 기간 ${S.from} ~ ${S.to} (기간을 바꿔도 이 기준은 유지)<br>
-    기준·추천 단위 = 인·일(일별 배정 인원의 합, 예: 2명×5일 = 10) · 추천 = 이 기간 인원 합계(전체 업무) ${totP}인·일을 업무 보수 비중으로 나눈 값의 구간 평균 · 빈칸이면 경고 없음 · 구간 끝을 비우면 "이상"<br>
+    기준·추천 단위 = 인·일(일별 배정 인원의 합, 예: 2명×5일 = 10) · 추천 = 이 기간 인원 합계(전체 업무) ${totP}인·일을 업무별 가중치(√보수: 작은 업무에 더 많이 · 해당 시즌 업무 2배)로 나눈 값의 구간 평균<br>
+    시즌: <label><input type="checkbox" id="seasonA" ${S.capSeason === 'audit' ? 'checked' : ''}> 감사시즌 (감사 업무 +100%)</label> <label><input type="checkbox" id="seasonN" ${S.capSeason === 'non' ? 'checked' : ''}> 비감사시즌 (비감사 업무 +100%)</label> · 빈칸이면 경고 없음 · 구간 끝을 비우면 "이상"<br>
     감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함 ('비감사' 제외)</p>
     <div style="max-height:44vh;overflow:auto"><table><thead><tr><th>보수 구간</th><th>감사 업무</th><th>감사 기준</th><th>비감사 업무</th><th>비감사 기준</th><th></th></tr></thead><tbody id="capBody"></tbody></table></div>
-    <p style="margin:6px 0"><button class="ghost" data-a="addRow">＋ 행 추가</button> <button class="ghost" data-a="recFill">추천값 넣기</button> <span id="capOut" style="color:#c4232b"></span></p>
+    <p style="margin:6px 0"><button class="ghost" data-a="addRow">＋ 맨 아래 행 추가</button> <button class="ghost" data-a="recFill">추천값 넣기</button> <span id="capOut" style="color:#c4232b"></span></p>
     <div id="capList"></div></div>
     <div class="ft"><button class="ghost" data-a="clear">기준 모두 비우기</button><span style="flex:1"></span><button class="ghost" data-a="close">취소</button><button data-a="ok">적용</button></div></div>`;
   document.body.appendChild(m); draw();
   m.addEventListener('keydown', e => e.stopPropagation());
   const nv = v => v.trim() === '' || isNaN(+v) ? null : +v;
-  m.addEventListener('change', e => { const t = e.target, i = +t.dataset.i; if (isNaN(i)) return;
-    if (t.classList.contains('clo')) rows[i].lo = (nv(t.value) || 0) * 1e4;
-    if (t.classList.contains('chi')) rows[i].hi = nv(t.value) == null ? null : nv(t.value) * 1e4;
+  // 구간 경계 변경: 위 행의 끝·아래 행의 시작도 함께 맞춤
+  const setLo = (i, v) => { rows[i].lo = Math.max(0, v); if (i > 0) rows[i - 1].hi = rows[i].lo; };
+  const setHi = (i, v) => { rows[i].hi = v; if (v != null && i + 1 < rows.length) rows[i + 1].lo = v; };
+  m.addEventListener('change', e => { const t = e.target;
+    if (t.id === 'seasonA' || t.id === 'seasonN') { S.capSeason = t.checked ? (t.id === 'seasonA' ? 'audit' : 'non') : ''; $('seasonA').checked = S.capSeason === 'audit'; $('seasonN').checked = S.capSeason === 'non'; draw(); return; }
+    const i = +t.dataset.i; if (isNaN(i)) return;
+    if (t.classList.contains('clo')) setLo(i, (nv(t.value) || 0) * T);
+    if (t.classList.contains('chi')) setHi(i, nv(t.value) == null ? null : nv(t.value) * T);
     if (t.classList.contains('ca')) rows[i].a = nv(t.value);
     if (t.classList.contains('cn')) rows[i].n = nv(t.value);
     if (t.classList.contains('clo') || t.classList.contains('chi')) draw(); });
   m.onclick = e => { const a = e.target.dataset.a, cl = e.target.dataset.cl, del = e.target.dataset.cdel;
     if (del != null) { rows.splice(+del, 1); draw(); return; }
+    const sp = e.target.dataset.sp;
+    if (sp) { const [c, i, d] = sp.split('|'), b = rows[+i];
+      if (c === 'clo') setLo(+i, b.lo + +d * T); else setHi(+i, (b.hi == null ? b.lo : b.hi) + +d * T); draw(); return; }
+    const ins = e.target.dataset.cins;
+    if (ins != null) { const i = +ins, b = rows[i], hi = b.hi == null ? b.lo + 2 * T : b.hi, mid = Math.floor((b.lo + hi) / 2 / T) * T;
+      if (mid <= b.lo) { alert('구간이 1천만원이라 나눌 수 없습니다. 끝값을 먼저 늘려 주세요.'); return; }
+      rows.splice(i + 1, 0, { lo: mid, hi: b.hi, a: null, n: null }); b.hi = mid; draw(); return; }
     if (cl) { e.preventDefault(); let ls, title;
       if (cl === 'out') { ls = all.filter(x => !rows.some(b => inB(b, x))); title = '구간 밖 업무'; }
       else { const [i, au] = cl.split('|'); ls = all.filter(x => inB(rows[+i], x) && x.au === (au === '1')); title = `${bandName(rows[+i])} · ${au === '1' ? '감사' : '비감사'}`; }
       ls.sort((x, z) => z.amt - x.amt);
       $('capList').innerHTML = `<h4 style="margin:4px 0;font-size:12px">${title} ${ls.length}개</h4><div style="max-height:22vh;overflow:auto"><table><thead><tr><th>Client</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th><th style="text-align:right">기간 인원 합계</th></tr></thead><tbody>
         ${ls.map(r => `<tr><td><b>${esc(r.client)}</b></td><td>${esc(r.wbs)}</td><td>${esc(r.proj || '')}</td><td class="n">${won(r.amt)}</td><td class="n">${r.pp}명</td></tr>`).join('')}</tbody></table></div>`; return; }
-    if (a === 'addRow') { const last = rows.at(-1); const lo = last ? (last.hi ?? last.lo + 5e7) : 0; rows.push({ lo, hi: lo + 5e7, a: null, n: null }); draw(); return; }
+    if (a === 'addRow') { const last = rows.at(-1); const lo = last ? (last.hi ?? last.lo + T) : 0; if (last && last.hi == null) last.hi = lo; rows.push({ lo, hi: lo + 5 * T, a: null, n: null }); draw(); return; }
     if (a === 'recFill') { rows.forEach(b => { b.a = rec(b, true); b.n = rec(b, false); }); draw(); return; }
     if (a === 'clear') { rows.forEach(b => { b.a = b.n = null; }); draw(); return; }
     if (e.target === m || a === 'close') { m.remove(); return; }
