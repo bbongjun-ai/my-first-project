@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v34</title>
+<title>감사1본부 스케쥴 관리</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -210,7 +210,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v34</div>
+  <div class="appname">감사1본부 스케쥴 관리</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -1363,6 +1363,7 @@ function renderAll(keep) {
       .map(p => ({ key: p, label: pLabel(p) + ' · ' + S.R.byPerson.get(p)[0].dept }));
     suggest($('asgQ'), ppl, p => { S.asgP = p; renderAll(true); });
     document.querySelectorAll('[data-acat2]').forEach(c => c.onclick = e => { e.stopPropagation(); S.asgCat = c.dataset.acat2; renderAll(true); });
+    if ($('mvG')) $('mvG').onchange = e => { S.mvG = e.target.value; renderAll(true); };
     if ($('woG')) $('woG').onchange = e => { S.woG = e.target.value; renderAll(true); };
     document.querySelectorAll('[data-ap]').forEach(c => c.onclick = () => { S.asgP = c.dataset.ap; renderAll(true); });
     document.querySelectorAll('[data-acat]').forEach(c => c.onclick = () => { S.asgCat = c.dataset.acat && S.asgCat !== c.dataset.acat ? c.dataset.acat : ''; renderAll(true); });
@@ -2133,7 +2134,7 @@ function renderStaff(lines) {
     <div class="card" style="padding:0"><table class="rec"><thead><tr><th>부서</th><th>직급</th><th>성명</th><th>휴직</th><th>휴직 기간</th><th>퇴사</th><th>퇴사 일자</th><th>상태</th></tr></thead><tbody>
     ${ppl.filter(x => !q0 || x.n.includes(q0)).map(x => { const st = S.staff.get(x.p) || {};
       return `<tr data-sp="${esc(x.p)}"><td>${esc(x.dept)}</td><td>${gChip(GBASE(x.g), '').replace(' </span>', '</span>')} ${esc(x.g)}</td><td><b>${esc(x.n)}</b></td>
-        <td><input type="checkbox" class="stL" ${st.leave ? 'checked' : ''}></td><td><input type="date" class="stLf" value="${st.lf || ''}" min="${mn}" max="${mx}"> ~ <input type="date" class="stLt" value="${st.lt || ''}" min="${mn}" max="${mx}"></td>
+        <td><input type="checkbox" class="stL" ${st.leave ? 'checked' : ''}></td><td><input type="date" class="stLf" value="${st.lf || ''}" min="${mn}" max="${mx}"> ~ <input type="date" class="stLt" value="${st.lt || ''}" min="${mn}" max="9999-12-31"></td>
         <td><input type="checkbox" class="stQ" ${st.quit ? 'checked' : ''}></td><td><input type="date" class="stQd" value="${st.qd || ''}" min="${mn}" max="${mx}"></td>
         <td>${st.applied ? `<span class="flag ${st.quit ? '' : 'y'}">${st.quit ? '퇴사' : '휴직'} 적용 · ${st.cleared}셀 삭제</span>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>`;
@@ -2141,6 +2142,12 @@ function renderStaff(lines) {
 }
 function bindStaff() {
   $('stQ').onchange = e => { S.staffQ = e.target.value; renderAll(true); };
+  // 휴직·퇴사 체크 시 기본값: 오늘 ~ 9999-12-31 (퇴사는 오늘)
+  const today = (() => { const t = new Date(), p2 = n => String(n).padStart(2, '0'); return `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`; })();
+  document.querySelectorAll('tr[data-sp]').forEach(tr => {
+    tr.querySelector('.stL').addEventListener('change', e => { if (!e.target.checked) return; const f = tr.querySelector('.stLf'), t = tr.querySelector('.stLt'); if (!f.value) f.value = today; if (!t.value) t.value = '9999-12-31'; });
+    tr.querySelector('.stQ').addEventListener('change', e => { if (!e.target.checked) return; const d = tr.querySelector('.stQd'); if (!d.value) d.value = today; });
+  });
   $('stApply').onclick = () => {
     const todo = [];
     for (const tr of document.querySelectorAll('tr[data-sp]')) {
@@ -2236,6 +2243,19 @@ function renderAsg(lines, dates) {
   h += `<div class="kp sm"><div data-acat="" class="${S.asgCat ? '' : 'kon'}"><small>관리 필요 인원 (전체 보기)</small><b class="r">${listRows.filter(r => r.nf).length}</b><i>명 / ${listRows.length}명</i></div>
     ${CATS.map(([k, t]) => `<div data-acat="${k}" class="${S.asgCat === k ? 'kon' : ''}"><small>${t}</small><b>${listRows.filter(r => r.cats.has(k)).length}</b><i>명</i></div>`).join('')}</div>
     <div class="card" style="margin-bottom:10px"><h3>관리 필요 인원 <span class="muted" style="font-weight:normal">${S.asgCat ? CATS.find(c => c[0] === S.asgCat)[1] + ' · ' : ''}특이사항 많은 순 · ✔ 해당 · 업무과다 = 기간 중 업무 어사인 수가 동일 직급 평균·M·SN·SF 전체 평균 둘 다의 1.5배 이상 · 위 카드 클릭: 항목별 보기 · 행 클릭: 상세 보기</span></h3>${tableHtml('asgList')}</div>`;
+  if (S.asgCat === 'mover') {   // 낮은 동료 일관성 세부 정보
+    const mvAll = listRows.filter(r => r.cats.has('mover')), mvG = [...new Set(mvAll.map(r => GBASE(r.g)))].sort((a, b) => gRank(a) - gRank(b));
+    if (S.mvG && !mvG.includes(S.mvG)) S.mvG = '';
+    const mv = mvAll.filter(r => !S.mvG || GBASE(r.g) === S.mvG).sort((a, b) => b.mates - a.mates);
+    const A2 = r => avgOf(r.p);
+    h += `<div class="card" style="margin-bottom:10px"><h3>낮은 동료 일관성 세부 정보 <span class="muted" style="font-weight:normal">${S.from} ~ ${S.to} · 함께 일한 인원 수(같은 날 같은 업무, GAS* 제외)가 부서 평균·직급 평균 둘 다의 1.5배 이상(최소 5명)</span></h3>
+      <p style="margin:0 0 6px">직급 <select id="mvG"><option value="">전체 (${mvAll.length}명)</option>${mvG.map(g => `<option value="${esc(g)}" ${S.mvG === g ? 'selected' : ''}>${esc(g)} (${mvAll.filter(r => GBASE(r.g) === g).length}명)</option>`).join('')}</select> <span class="muted">· 인원 수에 커서를 올리면 함께 일한 인원</span></p>
+      ${mv.length ? `<table class="rank"><tr><th>부서</th><th>직급</th><th>성명</th><th style="text-align:right">함께 일한 인원</th><th style="text-align:right">기준1 부서 평균</th><th style="text-align:right">배율</th><th style="text-align:right">기준2 직급 평균</th><th style="text-align:right">배율</th><th style="text-align:right">업무 수</th></tr>
+      ${mv.map(r => { const a = A2(r), dA = a.d.avgM || 0, gA = a.g.avgM || 0;
+        return `<tr data-ap="${esc(r.p)}" style="cursor:pointer"><td>${esc(r.dept || '')}</td><td>${gTag(r.g)}</td><td><b>${esc(r.nm)}</b></td>
+        <td class="n" style="cursor:help;text-decoration:underline dotted" data-tip="${esc('함께 일한 인원 ' + r.mates + '명\n' + [...r.st.mates].sort().map(x => '• ' + x.split('|')[1] + ' (' + x.split('|')[0] + ')').join('\n'))}"><b>${r.mates}</b></td>
+        <td class="n">${dA.toFixed(1)}</td><td class="n" style="color:#c4232b;font-weight:bold">${(r.mates / (dA || 1)).toFixed(1)}배</td><td class="n">${gA.toFixed(1)}</td><td class="n" style="color:#c4232b;font-weight:bold">${(r.mates / (gA || 1)).toFixed(1)}배</td><td class="n">${r.w}</td></tr>`; }).join('')}</table>` : '<p class="muted">해당 인원 없음</p>'}</div>`;
+  }
   if (S.asgCat === 'wover') {   // 업무과다 세부 정보
     const ovAll = listRows.filter(r => r.cats.has('wover')), ovG = [...new Set(ovAll.map(r => GBASE(r.g)))].sort((a, b) => gRank(a) - gRank(b));
     if (S.woG && !ovG.includes(S.woG)) S.woG = '';
