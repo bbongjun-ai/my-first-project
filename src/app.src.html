@@ -1577,7 +1577,7 @@ const isRG = p => REC_GRADES.includes(GBASE(String(p).split('|')[0]));
 const isAudit = r => { const t = [r.proj, r.wbs, ((S.R.byWbs.get(r.wbs) || [])[0] || {}).eng].join(' ').replace(/비감사|non[-\s]?audit/gi, ''); return new RegExp(S.auditRx, 'i').test(t); };   // '비감사'는 감사로 보지 않음
 // 보수 구간 (기간과 무관하게 유지): [{lo, hi, a: 감사 기준, n: 비감사 기준}] · 금액 단위 원
 const wonLabel = v => v == null ? '' : v === 0 ? '0' : (v / 1e7).toLocaleString('ko-KR') + '천만';
-const bandName = b => `${wonLabel(b.lo)} ~ ${b.hi == null ? '' : wonLabel(b.hi) + ' 미만'}`;
+const bandName = b => b.hi == null ? `${wonLabel(b.lo)} 이상` : `${wonLabel(b.lo)} ~ ${wonLabel(b.hi)} 미만`;
 const capRowOf = r => { const amt = r.amt || 0; const b = S.capRows.find(b => amt >= b.lo && (b.hi == null || amt < b.hi)); return b ? { ...b, label: bandName(b) } : null; };
 const capOf = r => { const b = capRowOf(r); if (!b) return null; const v = isAudit(r) ? b.a : b.n; return v == null || isNaN(v) ? null : v; };
 function deptPartnerJobs() {
@@ -1826,24 +1826,48 @@ function buildRec(lines, dates) {
   const sd = f => { const v = fair.map(f); const m = v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, v.length)); };
   return { out, sdBefore: sd(idx0), sdAfter: sd(idxNow) };
 }
-// 기간 인원 기준 초과 업무: 초과 인·일만큼 배정을 뺌
-//  빼는 순서: 그날 중복(다른 잡과 겹침)인 날 → 그 업무에 배정 일수가 적은 인원(단기 지원) → 시간이 적은 날
+// 기간 인원 기준 초과 업무: 초과 인·일만큼 배정을 빼고, 빠진 날은 기준 여유가 있는 다른 업무에 대체 배정
+//  빼기: 팀 최고 직급(대부분 ICA)과 ICA 본인은 유지 · 인원이 많은 직급부터(직급 균형) · 중복일 → 단기 지원 인원 → 시간 적은 날
+//  대체: 그날 다른 배정이 없는 날만 · 기준 여유(기준 − 합계)가 있는 업무 · 이미 참여 중인 업무 → 그 직급이 부족한 업무 → 여유 큰 업무, 하루 8h
 function capRecItems(dates) {
-  const out = [];
-  for (const x of capJobs(dates)) {
+  const out = [], jobs = capJobs(dates), room = new Map();
+  for (const x of jobs) { const c = capOf(x); if (c != null && x.pp < c) room.set(x.wbs, c - x.pp); }
+  const used = new Set();   // 대체로 채운 사람|날
+  const gCnt = (w, g) => new Set((S.R.byWbs.get(w) || []).filter(l => GBASE(l.grade) === g && dates.some(d => l.days[d])).map(l => l.person)).size;
+  for (const x of jobs) {
     const c = capOf(x); if (c == null || x.pp <= c) continue;
     let ex = x.pp - c;
     const ls = (S.R.byWbs.get(x.wbs) || []).filter(l => isRG(l.person) && dates.some(d => l.days[d]));
+    const top = Math.min(...ls.map(l => gRank(GBASE(l.grade)))), ica = String(inchOf(x.wbs) || '');
+    const keep = l => gRank(GBASE(l.grade)) === top || (ica && ica.includes(l.name));   // 안정성: 최고 직급·ICA 유지
     const nDays = l => dates.filter(d => l.days[d]).length;
+    const gc = {}; for (const l of ls) gc[GBASE(l.grade)] = (gc[GBASE(l.grade)] || 0) + nDays(l);
     const cand = [];
-    for (const l of ls) for (const d of dates) if (l.days[d]) cand.push({ l, d, dup: dupRaw(l.person, d) ? 1 : 0, nd: nDays(l), h: l.days[d] });
-    cand.sort((a, b) => (b.dup - a.dup) || (a.nd - b.nd) || (a.h - b.h) || a.d.localeCompare(b.d));
+    for (const l of ls) if (!keep(l)) for (const d of dates) if (l.days[d]) cand.push({ l, d, dup: dupRaw(l.person, d) ? 1 : 0, nd: nDays(l), h: l.days[d] });
     const pick = new Map();
-    for (const z of cand) { if (ex <= 0) break; if (!pick.has(z.l)) pick.set(z.l, []); pick.get(z.l).push(z.d); ex--; }
-    for (const [l, ds] of pick) { ds.sort(); const dupN = ds.filter(d => dupRaw(l.person, d)).length;
-      out.push({ type: 'cap', P: l.person, line: l, days: ds, cut: ds.reduce((a, d) => a + l.days[d], 0),
-        note: dupN ? `중복일 ${dupN}일 포함 · 다른 업무 유지` : `이 업무 배정 ${nDays(l)}일 중 ${ds.length}일 제외`,
-        why: `${x.wbs} 기간 인원 합계 ${x.pp}인·일 > 기준 ${c}인·일 (${capRowOf(x).label} · ${x.au ? '감사' : '비감사'}) → ${x.pp - c}인·일 축소` }); }
+    while (ex > 0 && cand.length) {
+      cand.sort((a, b) => (b.dup - a.dup) || (gc[GBASE(b.l.grade)] - gc[GBASE(a.l.grade)]) || (a.nd - b.nd) || (a.h - b.h) || a.d.localeCompare(b.d));
+      const z = cand.shift(); gc[GBASE(z.l.grade)]--;
+      if (!pick.has(z.l)) pick.set(z.l, []); pick.get(z.l).push(z.d); ex--;
+    }
+    for (const [l, ds] of pick) {
+      ds.sort();
+      const g = GBASE(l.grade), reps = [];
+      for (const d of ds) {
+        const other = (S.R.byPerson.get(l.person) || []).some(o => o !== l && o.days[d]);
+        if (other || isWE(d) || unav(l.person, d) || used.has(l.person + '|' + d)) continue;   // 그날 다른 업무가 있으면 대체 불필요
+        const tg = [...room.entries()].filter(([w, r]) => r > 0 && w !== x.wbs)
+          .map(([w, r]) => ({ w, r, on: (S.R.byPerson.get(l.person) || []).some(o => o.wbs === w) ? 1 : 0, gn: gCnt(w, g) }))
+          .sort((a, b) => (b.on - a.on) || (a.gn - b.gn) || (b.r - a.r))[0];
+        if (!tg) continue;
+        room.set(tg.w, tg.r - 1); used.add(l.person + '|' + d); reps.push({ d, w: tg.w });
+      }
+      const dupN = ds.filter(d => dupRaw(l.person, d)).length;
+      const byW = {}; for (const r of reps) (byW[r.w] = byW[r.w] || []).push(r.d);
+      out.push({ type: 'cap', P: l.person, line: l, days: ds, reps, cut: ds.reduce((a, d) => a + l.days[d], 0),
+        note: (reps.length ? Object.entries(byW).map(([w, xs]) => `→ ${w} ${dayRanges(xs)} 8h`).join(' · ') : '대체 배정 없음 (기준 여유 업무 없음)') + (dupN ? ` · 중복일 ${dupN}일은 다른 업무 유지` : ''),
+        why: `${x.wbs} 기간 인원 합계 ${x.pp}인·일 > 기준 ${c}인·일 (${capRowOf(x).label} · ${x.au ? '감사' : '비감사'}) → ${x.pp - c}인·일 축소 · 최고 직급·ICA 유지 · ${g} 인원이 많은 순으로 조정` });
+    }
   }
   return out;
 }
@@ -1889,7 +1913,7 @@ function renderRec(lines, dates0) {
   grows.forEach(g => {
     g.who = g.type === 'rep' ? g.rp : g.P;
     g.when = g.days.length ? dayRanges(g.days) : '기간 전체';
-    g.planH = g.type === 'cap' ? `${wtag(g.line.wbs, g.line.proj)} ${g.days.length}일 배정 제외 (-${g.days.length}인·일 · -${fmt(g.cut)}h)` : g.type === 'dup' ? `유지 ${wtag(g.line.wbs, g.line.proj)} 하루 8h<br>제외 ${g.dropsW.map(s2 => { const [w, pj] = s2.split('\u0001'); return wtag(w, pj); }).join(', ')}`
+    g.planH = g.type === 'cap' ? `${wtag(g.line.wbs, g.line.proj)} ${g.days.length}일 배정 제외 (-${g.days.length}인·일 · -${fmt(g.cut)}h)${g.items[0].reps.length ? `<br>대체 ${[...new Set(g.items[0].reps.map(r => r.w))].map(w => wtag(w, ((S.R.byWbs.get(w) || [])[0] || {}).proj)).join(', ')} ${g.items[0].reps.length}일 × 8h` : ''}` : g.type === 'dup' ? `유지 ${wtag(g.line.wbs, g.line.proj)} 하루 8h<br>제외 ${g.dropsW.map(s2 => { const [w, pj] = s2.split('\u0001'); return wtag(w, pj); }).join(', ')}`
       : g.type === 'rep' ? `${wtag(g.line.wbs, g.line.proj)}에 하루 8h × ${g.days.length}일` : g.type === 'bal' ? `${wtag(g.line.wbs, g.line.proj)} 배정 제외 (-${fmt(g.cut)}h)` : `${wtag(g.wbs, g.x.proj)} 약 ${fmt(g.need)}h 추가 필요`;
     g.plan = g.planH.replace(/<[^>]+>/g, '');
     g.target = g.type === 'cap' ? g.items[0].note : g.type === 'dup' ? (g.repNote || '대체 불필요') : g.type === 'rep' ? `대상 ${nmOf(g.P)} 제외분 보충${g.on ? '' : ' (업무 신규 배정)'}` : g.type === 'bal' ? '-'
@@ -1933,7 +1957,10 @@ function applyRec1(x) {
       rl = addLine(anchor, { name: src.name, grade: src.grade, dept: src.dept }); }
     for (const [d, h] of x.alloc) setHours(rl, d, h / Q);
   } else if (x.type === 'bal') { for (const d of periodDates()) if (x.line.days[d]) setHours(x.line, d, null); }
-  else if (x.type === 'cap') { for (const d of x.days) setHours(x.line, d, null); }
+  else if (x.type === 'cap') { for (const d of x.days) setHours(x.line, d, null);
+    for (const r of x.reps || []) { let rl = (S.R.byPerson.get(x.P) || []).find(l => l.wbs === r.w);
+      if (!rl) { const src = S.R.byPerson.get(x.P)[0]; rl = addLine(S.R.lines.filter(l => l.wbs === r.w).slice(-1)[0], { name: src.name, grade: src.grade, dept: src.dept }); }
+      setHours(rl, r.d, IDLE); } }
 }
 function bindRec() {
   $('rcGo').onclick = () => { const f = $('rcFrom').value, t = $('rcTo').value; if (!f || !t) { alert('기간을 선택하세요.'); return; }
