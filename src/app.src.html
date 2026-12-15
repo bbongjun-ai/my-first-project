@@ -1588,12 +1588,16 @@ function deptPartnerJobs() {
 // 설정 대상 업무 (부서 선택 시 그 부서 소속 Partner 담당) + 기간 배정 인원
 // 추천 보수 구간: 업무 보수 분포를 5등분(업무 수가 비슷하게) → 천만원 단위로 반올림, 0부터 이어지는 구간
 function recBands(all) {
-  const am = all.map(x => x.amt || 0).filter(v => v > 0).sort((a, b) => a - b); if (!am.length) return [];
+  const am = all.map(x => x.amt || 0).sort((a, b) => a - b); if (!am.length) return [];   // 보수 없는(0) 업무도 첫 구간에 포함
   const k = Math.min(5, am.length), cuts = [];
   for (let i = 1; i < k; i++) { const v = Math.max(1, Math.round(am[Math.floor(am.length * i / k)] / 1e7)) * 1e7; if (!cuts.includes(v)) cuts.push(v); }
   const bs = [0, ...cuts.sort((a, b) => a - b)];
   return bs.map((lo, i) => ({ lo, hi: i + 1 < bs.length ? bs[i + 1] : null, a: null, n: null }));
 }
+// 1인 연속 배정 상한 (근무일): 짧게 여러 인원이 나눠 가도록 · 3주는 보수 10억 초과만
+const BLOCKS = [[5e7, 2, '2일'], [1e8, 3, '3일'], [3e8, 5, '5일'], [5e8, 5, '1주'], [1e9, 10, '2주'], [Infinity, 15, '3주']];
+const wbsAmt = w => ((S.R.byWbs.get(w) || []).find(l => l.amt > 0) || {}).amt || 0;
+const blockOf = w => { const a = wbsAmt(w); const b = BLOCKS.find(([lim]) => a <= lim) || BLOCKS.at(-1); return { n: b[1], label: b[2] }; };
 function capJobs(dates0) {
   const okW = S.dept ? deptPartnerJobs().okW : null, dates = dates0 || periodDates(), J = new Map();
   for (const l of S.R.lines) { if (isInternal(l.wbs) || (okW && !okW.has(l.wbs))) continue;
@@ -1606,6 +1610,7 @@ function openCaps() {
   const old = document.querySelector('.modal-bg'); if (old) old.remove();
   const all = capJobs();
   if (!S.capRows.length) S.capRows = recBands(all);
+  else if (all.some(x => !S.capRows.some(b => (x.amt || 0) >= b.lo && (b.hi == null || (x.amt || 0) < b.hi)))) S.capRows = recBands(all);   // 구간 밖 업무가 있으면 전체가 들어가게 다시 추천
   if (!S.capRows.length) { const bs = [...new Set(all.map(r => Math.floor((r.amt || 0) / 5e7)))].sort((a, z) => a - z);   // 기본: 5천만원 단위, 이어지는 구간
     const full = bs.length ? Array.from({ length: bs.at(-1) - bs[0] + 1 }, (_, k) => bs[0] + k) : [];
     S.capRows = (full.length <= 20 ? full : bs).map((b, k, arr) => ({ lo: b * 5e7, hi: k === arr.length - 1 ? null : (arr[k + 1]) * 5e7, a: null, n: null })); }
@@ -1780,21 +1785,26 @@ function buildRec(lines, dates) {
     const cands = [...R.byPerson.keys()].filter(p2 => p2 !== g.P && recOK(p2) && GBASE(p2.split('|')[0]) === b && deptOf(p2) === deptOf(g.P)).map(p2 => {
       const free = wdays.filter(d => pday(p2, d) === 0 && !unav(p2, d));
       return { p: p2, free, on: expOn(p2, g.line.wbs) };
-    }).filter(z => z.free.length >= Math.max(3, nd)).sort((a, z) => (z.on - a.on) || (z.free.length - a.free.length));   // 3-3 경험 시간 → 빈 날
-    const c = cands[0];
-    if (!c) { g.note = '그 주 3일 이상 종일 비어 있는 같은 부서·직급 인원 없음'; continue; }
-    const cutDays = new Set(g.cuts.map(x => x[0]));
-    const pick = c.free.slice().sort((a, z) => (cutDays.has(z) - cutDays.has(a)) || a.localeCompare(z)).slice(0, nd).sort();
-    const alloc = pick.map(d => [d, T8]);
-    const rl = (R.byPerson.get(c.p) || []).find(l => l.wbs === g.line.wbs);
-    for (const [d, h] of alloc) { if (rl) sv(rl, d, h); else extra.set(c.p + '|' + d, h); }
-    addH(g.line.wbs, nd * T8);
-    g.rep = c.p;
-    out.push({ type: 'rep', P: g.P, rp: c.p, on: c.on, line: g.line, week: g.week, alloc, total: nd * T8, cutTotal: total,
-      why: `${g.P.split('|')[1]}님 제외분 ${fmt(total)}h 보충 → 하루 8h × ${nd}일 · 그 주 종일 가능 ${c.free.length}일 · 업무 강도 ${idx0(g.x).toFixed(2)}배` });
+    }).filter(z => z.free.length >= Math.min(2, nd)).sort((a, z) => (z.on - a.on) || (z.free.length - a.free.length));   // 3-3 경험 시간 → 빈 날
+    // 짧게 여러 인원: 1인 상한(보수 규모별 2일~3주) 안에서 나눠 배정
+    const blk = blockOf(g.line.wbs), cutDays = new Set(g.cuts.map(x => x[0])), taken = new Set(); let left = nd; const reps = [];
+    for (const c of cands) {
+      if (left <= 0) break;
+      const fd = c.free.filter(d => !taken.has(d)); const k = Math.min(blk.n, left, fd.length);
+      if (k < Math.min(2, left)) continue;
+      const pick = fd.sort((a, z) => (cutDays.has(z) - cutDays.has(a)) || a.localeCompare(z)).slice(0, k).sort();
+      const alloc = pick.map(d => [d, T8]); pick.forEach(d => taken.add(d)); left -= k;
+      const rl = (R.byPerson.get(c.p) || []).find(l => l.wbs === g.line.wbs);
+      for (const [d, h] of alloc) { if (rl) sv(rl, d, h); else extra.set(c.p + '|' + d, h); }
+      addH(g.line.wbs, k * T8); reps.push(c.p);
+      out.push({ type: 'rep', P: g.P, rp: c.p, on: c.on, line: g.line, week: g.week, alloc, total: k * T8, cutTotal: total * k / nd,
+        why: `${g.P.split('|')[1]}님 제외분 ${fmt(total)}h 보충 → 하루 8h × ${k}일 (1인 상한 ${blk.label} · 보수 ${won(wbsAmt(g.line.wbs))}) · 업무 강도 ${idx0(g.x).toFixed(2)}배` });
+    }
+    if (!reps.length) { g.note = '그 주 2일 이상 종일 비어 있는 같은 부서·직급 인원 없음'; continue; }
+    g.rep = reps.join(',');
   }
   for (const it of out) if (it.type === 'dup') {
-    const notes = it.drops.filter(x => !isInternal(x.l.wbs)).map(x => { const g = cutG.get(x.l.row + '|' + weekStart(it.d)); return g ? `${x.l.wbs}: ${g.rep ? '주간 대체 ' + g.rep.split('|')[1] : g.note || '대체 없음'}` : ''; }).filter(Boolean);
+    const notes = it.drops.filter(x => !isInternal(x.l.wbs)).map(x => { const g = cutG.get(x.l.row + '|' + weekStart(it.d)); return g ? `${x.l.wbs}: ${g.rep ? '주간 대체 ' + g.rep.split(',').map(r => r.split('|')[1]).join('·') : g.note || '대체 없음'}` : ''; }).filter(Boolean);
     it.repNote = notes.join(' / ') || '내부 업무(대체 불필요)';
   }
   // 2) 밸런스: 계약금액 대비 시간 과다(평균 1.5배 이상) 업무에서, 같은 직급이 중복되고 기여가 가장 적은 인원 제외
@@ -1852,15 +1862,15 @@ function capRecItems(dates) {
     }
     for (const [l, ds] of pick) {
       ds.sort();
-      const g = GBASE(l.grade), reps = [];
+      const g = GBASE(l.grade), reps = [], perW = {}; let lastW = null;
       for (const d of ds) {
         const other = (S.R.byPerson.get(l.person) || []).some(o => o !== l && o.days[d]);
         if (other || isWE(d) || unav(l.person, d) || used.has(l.person + '|' + d)) continue;   // 그날 다른 업무가 있으면 대체 불필요
-        const tg = [...room.entries()].filter(([w, r]) => r > 0 && w !== x.wbs)
-          .map(([w, r]) => ({ w, r, on: (S.R.byPerson.get(l.person) || []).some(o => o.wbs === w) ? 1 : 0, gn: gCnt(w, g) }))
-          .sort((a, b) => (b.on - a.on) || (a.gn - b.gn) || (b.r - a.r))[0];
+        const tg = [...room.entries()].filter(([w, r]) => r > 0 && w !== x.wbs && (perW[w] || 0) < blockOf(w).n)   // 1인 상한(보수 규모별)
+          .map(([w, r]) => ({ w, r, cont: w === lastW ? 1 : 0, on: (S.R.byPerson.get(l.person) || []).some(o => o.wbs === w) ? 1 : 0, gn: gCnt(w, g) }))
+          .sort((a, b) => (b.cont - a.cont) || (b.on - a.on) || (a.gn - b.gn) || (b.r - a.r))[0];   // 상한까지는 같은 업무에 이어서
         if (!tg) continue;
-        room.set(tg.w, tg.r - 1); used.add(l.person + '|' + d); reps.push({ d, w: tg.w });
+        room.set(tg.w, tg.r - 1); used.add(l.person + '|' + d); reps.push({ d, w: tg.w }); perW[tg.w] = (perW[tg.w] || 0) + 1; lastW = tg.w;
       }
       const dupN = ds.filter(d => dupRaw(l.person, d)).length;
       const byW = {}; for (const r of reps) (byW[r.w] = byW[r.w] || []).push(r.d);
