@@ -1577,8 +1577,10 @@ const isRG = p => REC_GRADES.includes(GBASE(String(p).split('|')[0]));
 const isAudit = r => { const t = [r.proj, r.wbs, ((S.R.byWbs.get(r.wbs) || [])[0] || {}).eng].join(' ').replace(/비감사|non[-\s]?audit/gi, ''); return new RegExp(S.auditRx, 'i').test(t); };   // '비감사'는 감사로 보지 않음
 // 보수 구간 (기간과 무관하게 유지): [{lo, hi, a: 감사 기준, n: 비감사 기준}] · 금액 단위 원
 const wonLabel = v => v == null ? '' : v === 0 ? '0' : (v / 1e7).toLocaleString('ko-KR') + '천만';
-const bandName = b => b.hi == null ? `${wonLabel(b.lo)} 이상` : `${wonLabel(b.lo)} ~ ${wonLabel(b.hi)} 미만`;
-const capRowOf = r => { const amt = r.amt || 0; const b = S.capRows.find(b => amt >= b.lo && (b.hi == null || amt < b.hi)); return b ? { ...b, label: bandName(b) } : null; };
+const bandName = b => b.hi == null ? `${wonLabel(b.lo)} 이상` : b === S.capRows.at(-1) ? `${wonLabel(b.lo)} ~ ${wonLabel(b.hi)} 이하` : `${wonLabel(b.lo)} ~ ${wonLabel(b.hi)} 미만`;
+// 구간 포함: 시작 이상 ~ 끝 미만, 마지막 행은 끝 '이하'(가장 큰 보수가 마지막 행의 끝)
+const inBand = (rows, b, amt) => amt >= b.lo && (b.hi == null || amt < b.hi || (b === rows[rows.length - 1] && amt <= b.hi));
+const capRowOf = r => { const amt = r.amt || 0; const b = S.capRows.find(b => inBand(S.capRows, b, amt)); return b ? { ...b, label: bandName(b) } : null; };
 const capOf = r => { const b = capRowOf(r); if (!b) return null; const v = isAudit(r) ? b.a : b.n; return v == null || isNaN(v) ? null : v; };
 function deptPartnerJobs() {
   const ptrs = new Set(S.R.lines.filter(l => l.dept === S.dept && (GBASE(l.grade) === 'PTR' || /파트너|partner/i.test(l.grade))).map(l => l.name));
@@ -1590,9 +1592,10 @@ function deptPartnerJobs() {
 function recBands(all) {
   const am = all.map(x => x.amt || 0).sort((a, b) => a - b); if (!am.length) return [];   // 보수 없는(0) 업무도 첫 구간에 포함
   const k = Math.min(5, am.length), cuts = [];
-  for (let i = 1; i < k; i++) { const v = Math.max(1, Math.round(am[Math.floor(am.length * i / k)] / 1e7)) * 1e7; if (!cuts.includes(v)) cuts.push(v); }
+  for (let i = 1; i < k; i++) { const v = Math.max(1, Math.round(am[Math.floor(am.length * i / k)] / 1e7)) * 1e7; if (!cuts.includes(v) && v < Math.ceil(am.at(-1) / 1e7) * 1e7) cuts.push(v); }   // 가장 큰 보수 미만에서만 나눔
   const bs = [0, ...cuts.sort((a, b) => a - b)];
-  return bs.map((lo, i) => ({ lo, hi: i + 1 < bs.length ? bs[i + 1] : null, a: null, n: null }));
+  const top = Math.max(bs.at(-1) + 1e7, Math.ceil(am.at(-1) / 1e7) * 1e7);   // 마지막 행 끝 = 가장 큰 보수(천만원 올림)
+  return bs.map((lo, i) => ({ lo, hi: i + 1 < bs.length ? bs[i + 1] : top, a: null, n: null }));
 }
 // 1인 연속 배정 상한 (근무일): 짧게 여러 인원이 나눠 가도록 · 3주는 보수 10억 초과만
 const BLOCKS = [[5e7, 2, '2일'], [1e8, 3, '3일'], [3e8, 5, '5일'], [5e8, 5, '1주'], [1e9, 10, '2주'], [Infinity, 15, '3주']];
@@ -1610,7 +1613,7 @@ function openCaps() {
   const old = document.querySelector('.modal-bg'); if (old) old.remove();
   const all = capJobs();
   if (!S.capRows.length) S.capRows = recBands(all);
-  else if (all.some(x => !S.capRows.some(b => (x.amt || 0) >= b.lo && (b.hi == null || (x.amt || 0) < b.hi)))) S.capRows = recBands(all);   // 구간 밖 업무가 있으면 전체가 들어가게 다시 추천
+  else if (all.some(x => !S.capRows.some(b => inBand(S.capRows, b, x.amt || 0))) || S.capRows.at(-1).hi == null) S.capRows = recBands(all);   // 구간 밖 업무가 있으면 전체가 들어가게 다시 추천
   if (!S.capRows.length) { const bs = [...new Set(all.map(r => Math.floor((r.amt || 0) / 5e7)))].sort((a, z) => a - z);   // 기본: 5천만원 단위, 이어지는 구간
     const full = bs.length ? Array.from({ length: bs.at(-1) - bs[0] + 1 }, (_, k) => bs[0] + k) : [];
     S.capRows = (full.length <= 20 ? full : bs).map((b, k, arr) => ({ lo: b * 5e7, hi: k === arr.length - 1 ? null : (arr[k + 1]) * 5e7, a: null, n: null })); }
@@ -1618,7 +1621,7 @@ function openCaps() {
   // 추천: 기간 인원 합계(전체 업무)를 업무별 가중치로 나눔
   //  가중치 = √보수 (작은 업무에 상대적으로 더 많이) × 시즌 가중(감사시즌이면 감사 업무 2배, 비감사시즌이면 비감사 업무 2배)
   const totP = all.reduce((a, x) => a + x.pp, 0);
-  const inB = (b, x) => (x.amt || 0) >= b.lo && (b.hi == null || (x.amt || 0) < b.hi);
+  const inB = (b, x) => inBand(rows, b, x.amt || 0);
   const wt = x => Math.sqrt(Math.max(x.amt || 0, 1e6)) * ((S.capSeason === 'audit' && x.au) || (S.capSeason === 'non' && !x.au) ? 2 : 1);
   const rec = (b, au) => { const ls = all.filter(x => inB(b, x) && x.au === au), tw = all.reduce((a, x) => a + wt(x), 0); if (!ls.length || !tw) return null;
     return Math.max(1, Math.round(ls.reduce((a, x) => a + totP * wt(x) / tw, 0) / ls.length)); };
@@ -1630,7 +1633,7 @@ function openCaps() {
     const num = (v, cls, i, w) => `<input class="h ${cls}" data-i="${i}" value="${v == null ? '' : v}" style="width:${w}px">`;
     const spin = (cls, i) => `<span style="display:inline-flex;flex-direction:column;vertical-align:middle;margin:0 2px"><button class="ghost" data-sp="${cls}|${i}|1" style="padding:0 3px;font-size:8px;line-height:9px">▲</button><button class="ghost" data-sp="${cls}|${i}|-1" style="padding:0 3px;font-size:8px;line-height:9px">▼</button></span>`;
     $('capBody').innerHTML = rows.map((b, i) => { const ra = rec(b, true), rn = rec(b, false);
-      return `<tr><td style="white-space:nowrap">${num(b.lo / T, 'clo', i, 44)}${spin('clo', i)} ~ ${num(b.hi == null ? '' : b.hi / T, 'chi', i, 44)}${spin('chi', i)} <span class="muted">천만원</span></td>
+      return `<tr><td style="white-space:nowrap">${num(b.lo / T, 'clo', i, 44)}${spin('clo', i)} ~ ${num(b.hi == null ? '' : b.hi / T, 'chi', i, 44)}${spin('chi', i)} <span class="muted">천만원 ${i === rows.length - 1 ? '이하' : '미만'}</span></td>
       <td style="text-align:center">${cnt(b, i, true)}</td><td>${num(b.a, 'ca', i, 46)} <span class="muted" title="추천">${ra != null ? '추천 ' + ra : ''}</span></td>
       <td style="text-align:center">${cnt(b, i, false)}</td><td>${num(b.n, 'cn', i, 46)} <span class="muted" title="추천">${rn != null ? '추천 ' + rn : ''}</span></td>
       <td style="white-space:nowrap"><button class="ghost" data-cins="${i}" title="이 행 아래에 행 넣기(이 구간을 둘로 나눔)">＋</button> <button class="ghost" data-cdel="${i}" title="행 삭제">✕</button></td></tr>`; }).join('');
