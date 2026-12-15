@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v28</title>
+<title>스케줄 중복 조정 v29</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -144,7 +144,7 @@
   td.ed:hover { outline: 2px solid #86BC25; outline-offset: -2px; }
   td.edtUp, td.dup.edtUp { background: #26890D !important; color: #fff !important; font-weight: bold; }   /* 늘림·새로 넣음·고침 */
   td.edtDn, td.dup.edtDn { background: #595959 !important; color: #fff !important; }                     /* 줄임·0으로 비움 */
-  td.capx { color: #c4232b !important; font-weight: bold; }
+  td.capx { background: #fde2e1 !important; color: #c4232b !important; font-weight: bold; }
   td.dupy { background: #FFE699 !important; color: #5c4400 !important; font-weight: bold; }               /* 조정 필요 */
   td.inchc { cursor: text; } td.inchc:hover { outline: 1px dashed #26890D; outline-offset: -2px; }
   td.icad { color: #c4232b !important; font-weight: bold; }
@@ -210,7 +210,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v28</div>
+  <div class="appname">스케줄 중복 조정 v29</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -1549,25 +1549,41 @@ const unav = (p, d) => { const x = S.staff && S.staff.get(p); if (!x) return fal
 // 하루 계획(중복 해소): 1인 1일 한 업무만 8h 전담, 나머지 업무는 그날 제외 → 제외 업무는 그날 하루 종일 비어 있는 같은 부서·직급 인원이 8h 대체
 const expOn = (p, w) => (S.R.byPerson.get(p) || []).filter(l => l.wbs === w).reduce((a, l) => a + Object.values(l.days).reduce((x, y) => x + y, 0), 0);
 const weekFree = (p, d) => [0, 1, 2, 3, 4].map(i => addDays(weekStart(d), i)).filter(x => S.R.dates.includes(x) && !isWE(x) && !unav(p, x) && !((S.R.personDay.get(p) || {})[x])).length;
-// 1-4 보수 구간 × 감사/비감사 → 주간 최대 인원 (빈칸이면 경고 없음)
+// 1-4 보수 구간(5천만원 단위) × 감사/비감사 → 주간 최대 인원 (빈칸이면 경고 없음)
+const BAND = 5e7, bandOf = amt => Math.floor((amt || 0) / BAND);
+const bandLabel = b => { const f = v => v === 0 ? '0' : (v % 1e8 === 0 ? v / 1e8 + '억' : (v >= 1e8 ? Math.floor(v / 1e8) + '억 ' : '') + (v % 1e8) / 1e4 + '만'); return `${f(b * BAND)} ~ ${f((b + 1) * BAND)} 미만`; };
+const isAudit = r => { const t = [r.proj, r.wbs, ((S.R.byWbs.get(r.wbs) || [])[0] || {}).eng].join(' ').replace(/비감사|non[-\s]?audit/gi, ''); return new RegExp(S.auditRx, 'i').test(t); };   // '비감사'는 감사로 보지 않음
 function capFor(cap, r) {
   if (!cap) return null;
-  const aud = new RegExp(S.auditRx, 'i').test([r.proj, r.wbs, ((S.R.byWbs.get(r.wbs) || [])[0] || {}).eng].join(' ')) ? 'a' : 'n';
-  const amt = r.amt || 0, band = amt < 1e8 ? 1 : amt < 3e8 ? 2 : 3, v = cap[aud + band];
+  const v = cap[(isAudit(r) ? 'a' : 'n') + bandOf(r.amt)];
   return v === '' || v == null || isNaN(+v) ? null : +v;
 }
 function openCaps() {
   const k = S.from + '~' + S.to, c = S.caps[k] || {}, old = document.querySelector('.modal-bg'); if (old) old.remove();
+  // 스케줄 현황에 포함된 업무(선택 부서 기준)의 보수로 구간 만들기
+  const jobs = new Map();
+  for (const l of S.R.lines) if ((!S.dept || l.dept === S.dept) && !jobs.has(l.wbs)) jobs.set(l.wbs, l);
+  const all = [...jobs.values()].map(l => { const f = (S.R.byWbs.get(l.wbs) || []).find(z => z.amt != null) || l;
+    return { wbs: l.wbs, proj: f.proj, client: f.client || ((S.R.byWbs.get(l.wbs) || []).find(z => z.client) || {}).client || '', amt: f.amt || 0 }; });
+  all.forEach(r => { r.b = bandOf(r.amt); r.au = isAudit(r); });
+  const bands = [...new Set(all.map(r => r.b))].sort((a, z) => a - z);
+  const list = (b, au) => all.filter(r => r.b === b && r.au === au);
+  const cell = id => `<td><input class="h" data-cap="${id}" value="${c[id] ?? ''}" style="width:56px"></td>`;
+  const cnt = (b, au) => { const n = list(b, au).length; return `<td style="text-align:center">${n ? `<a href="#" data-cl="${b}|${au ? 1 : 0}">${n}개</a>` : '<span class="muted">0</span>'}</td>`; };
   const m = document.createElement('div'); m.className = 'modal-bg';
-  const cell = id => `<td><input class="h" data-cap="${id}" value="${c[id] ?? ''}" style="width:60px"></td>`;
-  m.innerHTML = `<div class="modal"><header>기간별 주간 최대 인원 기준 — ${S.from} ~ ${S.to}</header><div class="body">
-    <p class="muted">빈칸이면 그 구간은 경고하지 않습니다. 감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함</p>
-    <table><thead><tr><th>보수 구간</th><th>감사</th><th>비감사</th></tr></thead><tbody>
-    <tr><td>~ 1억</td>${cell('a1')}${cell('n1')}</tr><tr><td>1억 ~ 3억</td>${cell('a2')}${cell('n2')}</tr><tr><td>3억 ~</td>${cell('a3')}${cell('n3')}</tr></tbody></table></div>
+  m.innerHTML = `<div class="modal" style="max-width:760px"><header>기간별 주간 최대 인원 기준 — ${S.from} ~ ${S.to}</header><div class="body">
+    <p class="muted">스케줄 현황 업무${S.dept ? `(${esc(S.dept)})` : ''} ${all.length}개의 보수로 5천만원 단위 구간을 만들었습니다 · 빈칸이면 경고 없음 · 업무 수 클릭: 업무 목록<br>감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함</p>
+    <div style="max-height:46vh;overflow:auto"><table><thead><tr><th>보수 구간</th><th>감사 업무</th><th>감사 최대 인원</th><th>비감사 업무</th><th>비감사 최대 인원</th></tr></thead><tbody>
+    ${bands.map(b => `<tr><td>${bandLabel(b)}</td>${cnt(b, true)}${cell('a' + b)}${cnt(b, false)}${cell('n' + b)}</tr>`).join('')}</tbody></table></div>
+    <div id="capList" style="margin-top:8px"></div></div>
     <div class="ft"><button class="ghost" data-a="clear">모두 비우기</button><span style="flex:1"></span><button class="ghost" data-a="close">취소</button><button data-a="ok">적용</button></div></div>`;
   document.body.appendChild(m);
   m.addEventListener('keydown', e => e.stopPropagation());
-  m.onclick = e => { const a = e.target.dataset.a; if (e.target === m || a === 'close') { m.remove(); return; }
+  m.onclick = e => { const a = e.target.dataset.a, cl = e.target.dataset.cl;
+    if (cl) { e.preventDefault(); const [b, au] = cl.split('|'), ls = list(+b, au === '1').sort((x, z) => z.amt - x.amt);
+      $('capList').innerHTML = `<h4 style="margin:4px 0;font-size:12px">${bandLabel(+b)} · ${au === '1' ? '감사' : '비감사'} ${ls.length}개</h4><div style="max-height:24vh;overflow:auto"><table><thead><tr><th>Client</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th></tr></thead><tbody>
+        ${ls.map(r => `<tr><td><b>${esc(r.client)}</b></td><td>${esc(r.wbs)}</td><td>${esc(r.proj || '')}</td><td class="n">${won(r.amt)}</td></tr>`).join('')}</tbody></table></div>`; return; }
+    if (e.target === m || a === 'close') { m.remove(); return; }
     if (a === 'clear') m.querySelectorAll('[data-cap]').forEach(i => i.value = '');
     if (a === 'ok' || a === 'clear') { const o = {}; m.querySelectorAll('[data-cap]').forEach(i => { if (i.value.trim() !== '' && !isNaN(+i.value)) o[i.dataset.cap] = +i.value; });
       try { new RegExp($('capAud').value); S.auditRx = $('capAud').value || S.auditRx; } catch (er) {}
