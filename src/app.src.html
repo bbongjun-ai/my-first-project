@@ -1158,7 +1158,8 @@ function renderAll(keep) {
     }
     const map = new Map();
     for (const l of wl0) {
-      let x = map.get(l.wbs); if (!x) { x = { wbs: l.wbs, proj: l.proj, amt: null, day: {}, ppl: new Set(), h: 0 }; map.set(l.wbs, x); }
+      let x = map.get(l.wbs); if (!x) { x = { wbs: l.wbs, proj: l.proj, amt: null, day: {}, ppl: new Set(), h: 0, mgr: '', inch: inchOf(l.wbs) || '' }; map.set(l.wbs, x); }
+      if (!x.mgr && l.manager) x.mgr = l.manager;
       if (x.amt == null && l.amt != null) x.amt = l.amt;
       for (const d of dates) if (l.days[d]) { x.h += l.days[d]; (x.day[d] = x.day[d] || []).push(l); x.ppl.add(l.person); }
     }
@@ -1197,6 +1198,8 @@ function renderAll(keep) {
     makeTable('den', [
       { key: 'wbs', label: 'WBS Code', w: 98, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'proj', label: '프로젝트명', w: 140, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
+      { key: 'mgr', label: 'EM', w: 70, fix: 1, get: r => r.mgr },
+      { key: 'inch', label: 'ICA', w: 70, fix: 1, get: r => r.inch },
       { key: 'amt', label: '계약금액(보수)', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt), cls: () => 'b' },
       { key: 'peak', label: '최다 주', w: 64, fix: 1, num: 1, get: r => r.peak, attr: r => `data-tip="최다 배정 주 ${r.peakW} · ${r.peak}인·일"` },
       { key: 'pp', label: '기간 인원 합계', w: 84, fix: 1, num: 1, get: r => r.pp, html: r => { const c = capOf(r); return `${r.pp}${c != null ? ` <small>/ ${c}</small>` : ''}`; },
@@ -1211,7 +1214,7 @@ function renderAll(keep) {
     const tD = S.tables.den; const fW = S.denWeek ? (r => r.wl[S.denWeek]) : null, fC = S.capOnly ? (r => capOver.includes(r)) : null;
     tD.pre = fW || fC ? (r => (!fW || fW(r)) && (!fC || fC(r))) : null; applyTable(tD);
     h += `<div class="tool" style="margin-bottom:4px"><label>분석 기간</label> <input type="date" id="denFrom" value="${S.from}" min="${S.R.dates[0]}" max="${S.R.dates.at(-1)}"> ~ <input type="date" id="denTo" value="${S.to}" min="${S.R.dates[0]}" max="${S.R.dates.at(-1)}">
-      <button class="ghost" id="capSet" style="margin-left:10px">⚙ 기간 인원 기준${S.capRows.some(b => b.a != null || b.n != null) ? ' · 설정됨' : ''}</button>${capOver.length ? ` <button id="capBtn" class="${S.capOnly ? 'dupon' : ''}" style="color:${S.capOnly ? '' : '#c4232b'};font-weight:bold">${S.capOnly ? '✔ ' : ''}기준 초과 잡 ${capOver.length}개</button>` : ''}</div>`;
+      <button class="ghost" id="capSet" style="margin-left:10px">⚙ 기간 인원 기준${S.capRows.some(b => b.a != null || b.n != null) ? ' · 설정됨' : ''}</button>${capOver.length ? ` <button id="capBtn" class="${S.capOnly ? 'dupon' : ''}" style="color:${S.capOnly ? '' : '#c4232b'};font-weight:bold">${S.capOnly ? '✔ ' : ''}기준 초과 잡 ${capOver.length}개</button> <button id="capRec" title="기준 초과분을 줄이는 조정안을 스케줄 추천 화면에 보여 줍니다">스케쥴 추천</button>` : ''}</div>`;
     // 우측: 계약금액 대비 인원 배정 순위 (계산 근거는 과다/과소 클릭 시)
     const withAmt = rows.filter(x => x.amt > 0);
     const totH = withAmt.reduce((a, x) => a + x.h, 0), totA = withAmt.reduce((a, x) => a + x.amt, 0), ratio = totA ? totH / totA : 0;
@@ -1349,6 +1352,8 @@ function renderAll(keep) {
   if ($('capSet')) $('capSet').onclick = openCaps;
   for (const id of ['denFrom', 'denTo']) if ($(id)) $(id).onchange = () => { let f = $('denFrom').value || S.from, t = $('denTo').value || S.to; if (f > t) [f, t] = [t, f];
     S.from = f; S.to = t; $('from').value = f; $('to').value = t; renderAll(); };   // 기간만 바뀌고 인원 기준은 그대로
+  if ($('capRec')) $('capRec').onclick = () => { S.recRange = { from: S.from, to: S.to }; S.capRecOn = true; S.tab = 'rec';
+    if (!S.tables.rec) S.tables.rec = { sort: null, f: {} }; S.tables.rec.f.type = new Set(['기준 초과 조정']); renderAll(); };
   if ($('capBtn')) $('capBtn').onclick = () => { S.capOnly = !S.capOnly; renderAll(true); };
   if ($('wrap_all') && $('shortWrap')) { const w = $('wrap_all'), sw = $('shortWrap'); w.addEventListener('scroll', () => { sw.scrollLeft = w.scrollLeft; }); sw.scrollLeft = w.scrollLeft; }
   if ($('undoAll')) $('undoAll').onclick = e => { e.preventDefault(); if (!confirm('수정한 내용을 모두 원래 값으로 되돌릴까요?')) return;
@@ -1581,8 +1586,16 @@ function deptPartnerJobs() {
   return { ptrs, okW: new Set([...wp].filter(([, pt]) => [...ptrs].some(n => n && pt.includes(n))).map(([w]) => w)) };
 }
 // 설정 대상 업무 (부서 선택 시 그 부서 소속 Partner 담당) + 기간 배정 인원
-function capJobs() {
-  const okW = S.dept ? deptPartnerJobs().okW : null, dates = periodDates(), J = new Map();
+// 추천 보수 구간: 업무 보수 분포를 5등분(업무 수가 비슷하게) → 천만원 단위로 반올림, 0부터 이어지는 구간
+function recBands(all) {
+  const am = all.map(x => x.amt || 0).filter(v => v > 0).sort((a, b) => a - b); if (!am.length) return [];
+  const k = Math.min(5, am.length), cuts = [];
+  for (let i = 1; i < k; i++) { const v = Math.max(1, Math.round(am[Math.floor(am.length * i / k)] / 1e7)) * 1e7; if (!cuts.includes(v)) cuts.push(v); }
+  const bs = [0, ...cuts.sort((a, b) => a - b)];
+  return bs.map((lo, i) => ({ lo, hi: i + 1 < bs.length ? bs[i + 1] : null, a: null, n: null }));
+}
+function capJobs(dates0) {
+  const okW = S.dept ? deptPartnerJobs().okW : null, dates = dates0 || periodDates(), J = new Map();
   for (const l of S.R.lines) { if (isInternal(l.wbs) || (okW && !okW.has(l.wbs))) continue;
     let x = J.get(l.wbs); if (!x) J.set(l.wbs, x = { wbs: l.wbs, proj: l.proj, client: '', amt: 0, ppl: new Set() });
     if (!x.amt && l.amt) x.amt = l.amt; if (!x.client && l.client) x.client = l.client; if (!x.proj && l.proj) x.proj = l.proj;
@@ -1592,6 +1605,7 @@ function capJobs() {
 function openCaps() {
   const old = document.querySelector('.modal-bg'); if (old) old.remove();
   const all = capJobs();
+  if (!S.capRows.length) S.capRows = recBands(all);
   if (!S.capRows.length) { const bs = [...new Set(all.map(r => Math.floor((r.amt || 0) / 5e7)))].sort((a, z) => a - z);   // 기본: 5천만원 단위, 이어지는 구간
     const full = bs.length ? Array.from({ length: bs.at(-1) - bs[0] + 1 }, (_, k) => bs[0] + k) : [];
     S.capRows = (full.length <= 20 ? full : bs).map((b, k, arr) => ({ lo: b * 5e7, hi: k === arr.length - 1 ? null : (arr[k + 1]) * 5e7, a: null, n: null })); }
@@ -1623,7 +1637,7 @@ function openCaps() {
     시즌: <label><input type="checkbox" id="seasonA" ${S.capSeason === 'audit' ? 'checked' : ''}> 감사시즌 (감사 업무 +100%)</label> <label><input type="checkbox" id="seasonN" ${S.capSeason === 'non' ? 'checked' : ''}> 비감사시즌 (비감사 업무 +100%)</label> · 빈칸이면 경고 없음 · 구간 끝을 비우면 "이상"<br>
     감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함 ('비감사' 제외)</p>
     <div style="max-height:44vh;overflow:auto"><table><thead><tr><th>보수 구간</th><th>감사 업무</th><th>감사 기준</th><th>비감사 업무</th><th>비감사 기준</th><th></th></tr></thead><tbody id="capBody"></tbody></table></div>
-    <p style="margin:6px 0"><button class="ghost" data-a="addRow">＋ 맨 아래 행 추가</button> <button class="ghost" data-a="recFill">추천값 넣기</button> <span id="capOut" style="color:#c4232b"></span></p>
+    <p style="margin:6px 0"><button class="ghost" data-a="addRow">＋ 맨 아래 행 추가</button> <button class="ghost" data-a="recBand" title="업무 보수 분포를 업무 수가 비슷하게 5등분">추천 구간으로 다시 나누기</button> <button class="ghost" data-a="recFill">추천값 넣기</button> <span id="capOut" style="color:#c4232b"></span></p>
     <div id="capList"></div></div>
     <div class="ft"><button class="ghost" data-a="clear">기준 모두 비우기</button><span style="flex:1"></span><button class="ghost" data-a="close">취소</button><button data-a="ok">적용</button></div></div>`;
   document.body.appendChild(m); draw();
@@ -1656,6 +1670,7 @@ function openCaps() {
       $('capList').innerHTML = `<h4 style="margin:4px 0;font-size:12px">${title} ${ls.length}개</h4><div style="max-height:22vh;overflow:auto"><table><thead><tr><th>Client</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th><th style="text-align:right">기간 인원 합계</th></tr></thead><tbody>
         ${ls.map(r => `<tr><td><b>${esc(r.client)}</b></td><td>${esc(r.wbs)}</td><td>${esc(r.proj || '')}</td><td class="n">${won(r.amt)}</td><td class="n">${r.pp}명</td></tr>`).join('')}</tbody></table></div>`; return; }
     if (a === 'addRow') { const last = rows.at(-1); const lo = last ? (last.hi ?? last.lo + T) : 0; if (last && last.hi == null) last.hi = lo; rows.push({ lo, hi: lo + 5 * T, a: null, n: null }); draw(); return; }
+    if (a === 'recBand') { rows = recBands(all); draw(); return; }
     if (a === 'recFill') { rows.forEach(b => { b.a = rec(b, true); b.n = rec(b, false); }); draw(); return; }
     if (a === 'clear') { rows.forEach(b => { b.a = b.n = null; }); draw(); return; }
     if (e.target === m || a === 'close') { m.remove(); return; }
@@ -1811,6 +1826,27 @@ function buildRec(lines, dates) {
   const sd = f => { const v = fair.map(f); const m = v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, v.length)); };
   return { out, sdBefore: sd(idx0), sdAfter: sd(idxNow) };
 }
+// 기간 인원 기준 초과 업무: 초과 인·일만큼 배정을 뺌
+//  빼는 순서: 그날 중복(다른 잡과 겹침)인 날 → 그 업무에 배정 일수가 적은 인원(단기 지원) → 시간이 적은 날
+function capRecItems(dates) {
+  const out = [];
+  for (const x of capJobs(dates)) {
+    const c = capOf(x); if (c == null || x.pp <= c) continue;
+    let ex = x.pp - c;
+    const ls = (S.R.byWbs.get(x.wbs) || []).filter(l => isRG(l.person) && dates.some(d => l.days[d]));
+    const nDays = l => dates.filter(d => l.days[d]).length;
+    const cand = [];
+    for (const l of ls) for (const d of dates) if (l.days[d]) cand.push({ l, d, dup: dupRaw(l.person, d) ? 1 : 0, nd: nDays(l), h: l.days[d] });
+    cand.sort((a, b) => (b.dup - a.dup) || (a.nd - b.nd) || (a.h - b.h) || a.d.localeCompare(b.d));
+    const pick = new Map();
+    for (const z of cand) { if (ex <= 0) break; if (!pick.has(z.l)) pick.set(z.l, []); pick.get(z.l).push(z.d); ex--; }
+    for (const [l, ds] of pick) { ds.sort(); const dupN = ds.filter(d => dupRaw(l.person, d)).length;
+      out.push({ type: 'cap', P: l.person, line: l, days: ds, cut: ds.reduce((a, d) => a + l.days[d], 0),
+        note: dupN ? `중복일 ${dupN}일 포함 · 다른 업무 유지` : `이 업무 배정 ${nDays(l)}일 중 ${ds.length}일 제외`,
+        why: `${x.wbs} 기간 인원 합계 ${x.pp}인·일 > 기준 ${c}인·일 (${capRowOf(x).label} · ${x.au ? '감사' : '비감사'}) → ${x.pp - c}인·일 축소` }); }
+  }
+  return out;
+}
 function renderRec(lines, dates0) {
   const R0 = S.R, rg = S.recRange;
   const head = `<div class="tool"><b>추천 대상 기간</b> <input type="date" id="rcFrom" value="${rg ? rg.from : S.from}" min="${R0.dates[0]}" max="${R0.dates[R0.dates.length - 1]}"> ~ <input type="date" id="rcTo" value="${rg ? rg.to : addDays(S.from, 6) > R0.dates[R0.dates.length - 1] ? R0.dates[R0.dates.length - 1] : addDays(S.from, 6)}" min="${R0.dates[0]}" max="${R0.dates[R0.dates.length - 1]}">
@@ -1818,6 +1854,7 @@ function renderRec(lines, dates0) {
   if (!rg) { S.recList = []; return head + `<div class="card"><p class="muted">추천 대상 기간을 설정하고 [추천 보기]를 누르세요. 기간이 짧을수록 빨리 계산됩니다.</p></div>`; }
   const dates = R0.dates.filter(d => d >= rg.from && d <= rg.to);
   const RC = buildRec(lines, dates); S.recList = RC.out;
+  if (S.capRows.some(b => b.a != null || b.n != null)) RC.out.push(...capRecItems(dates));
   const reps = RC.out.filter(x => x.type === 'rep');
   const dupN = RC.out.filter(x => x.type === 'dup'), bal = RC.out.filter(x => x.type === 'bal'), add = RC.out.filter(x => x.type === 'add');
   const dupDays = new Set(dupN.map(x => x.P + '|' + x.d)).size;
@@ -1828,32 +1865,34 @@ function renderRec(lines, dates0) {
   let h = head + `<div class="kp"><div data-rcat="dup" class="${kon('주간 대체,중복 해소')}"><small>중복(하루 잡 2개 이상)</small><b class="r">${dupDays}</b><i>인원·일 · 클릭: 해소안 보기</i></div>
     <div data-rcat="dup" class="${kon('주간 대체,중복 해소')}"><small>중복 해소 조정안</small><b>${dupN.length}</b><i>건 · 주간 대체 ${reps.length}건</i></div>
     <div data-rcat="bal" class="${kon('밸런스')}"><small>밸런스 조정 (과다 업무 인원 제외)</small><b>${bal.length}</b><i>건</i></div>
+    <div data-rcat="cap" class="${kon('기준 초과 조정')}"><small>기간 인원 기준 초과 조정</small><b class="r">${RC.out.filter(x => x.type === 'cap').length}</b><i>건 · 본부 업무 분석 기준</i></div>
     <div data-rcat="add" class="${kon('추가 배정 검토')}"><small>추가 배정 검토 (부족 업무)</small><b>${add.length}</b><i>건</i></div>
     <div data-rcat="" class="${curT ? '' : 'kon'}"><small>업무 간 강도 편차 (형평성) · 클릭: 전체 보기</small><b class="g">${RC.sdBefore.toFixed(2)} → ${RC.sdAfter.toFixed(2)}</b><i>낮을수록 균형</i></div></div>
     <p class="legend">중복 해소: <b>1인 1일 한 업무만 8시간 전담</b>(유지 업무는 내부 업무가 아닌 것 중 그날 시간이 가장 많은 업무)하고 나머지 업무는 그날 제외합니다. 제외로 시간이 평균 아래로 내려가는 업무는 같은 부서·직급에서 <b>그 주 3일 이상 하루 종일 비어 있는 1명</b>에게 하루 8시간 단위로만 주간 대체를 제안합니다. 업무 강도(= 실제 시간 ÷ 계약금액 × 전체 평균 시간/금액, 1.0 = 평균)는 보조 기준입니다. 휴직·퇴사 기간 인원은 대체에서 제외됩니다. 추천 대상: 같은 부서 내 ${REC_GRADES.join(' · ')} 직급만 (대체·추천 인원도 같은 부서·같은 직급). 선택한 부서·기간 기준.</p>
 `;
   // 표: 같은 내용(인원·유지 업무·제외 업무·대체 결과)은 날짜를 묶어 한 줄로
-  const TL = { dup: '중복 해소', rep: '주간 대체', bal: '밸런스', add: '추가 배정 검토' };
+  const TL = { dup: '중복 해소', rep: '주간 대체', bal: '밸런스', add: '추가 배정 검토', cap: '기준 초과 조정' };
   const nmOf = p => p ? p.split('|')[1] : '', grOf = p => p ? p.split('|')[0] : '';
   const wtag = (w, pj) => `<span class="lnk" data-wbs="${esc(w)}"><b>${esc(w)}</b></span> <span class="muted">${esc(pj || '')}</span>`;
   const GM = new Map();
   for (const x of RC.out) {
     const k = x.type === 'dup' ? ['dup', x.P, x.line.wbs, x.drops.map(z => z.l.wbs).sort().join(','), x.repNote || ''].join('|')
-      : x.type === 'rep' ? ['rep', x.rp, x.line.wbs, x.P].join('|') : x.type === 'bal' ? ['bal', x.line.row].join('|') : ['add', x.wbs].join('|');
+      : x.type === 'rep' ? ['rep', x.rp, x.line.wbs, x.P].join('|') : x.type === 'cap' ? ['cap', x.line.row].join('|') : x.type === 'bal' ? ['bal', x.line.row].join('|') : ['add', x.wbs].join('|');
     if (!GM.has(k)) GM.set(k, { key: k, type: x.type, items: [], P: x.P, rp: x.rp, line: x.line, wbs: x.wbs, x: x.x, why: x.why, repNote: x.repNote, on: x.on, pool: x.pool, need: x.need, cut: 0, days: [] });
     const g = GM.get(k); g.items.push(x);
     if (x.type === 'dup') { g.days.push(x.d); g.cut += x.drops.reduce((a, z) => a + z.h, 0); g.dropsW = [...new Set([...(g.dropsW || []), ...x.drops.map(z => z.l.wbs + '\u0001' + (z.l.proj || ''))])]; }
     if (x.type === 'rep') { g.days.push(...x.alloc.map(a => a[0])); g.cut += x.cutTotal; }
     if (x.type === 'bal') g.cut = x.cut;
+    if (x.type === 'cap') { g.days = x.days.slice(); g.cut = x.cut; }
   }
   const grows = [...GM.values()];
   grows.forEach(g => {
     g.who = g.type === 'rep' ? g.rp : g.P;
     g.when = g.days.length ? dayRanges(g.days) : '기간 전체';
-    g.planH = g.type === 'dup' ? `유지 ${wtag(g.line.wbs, g.line.proj)} 하루 8h<br>제외 ${g.dropsW.map(s2 => { const [w, pj] = s2.split('\u0001'); return wtag(w, pj); }).join(', ')}`
+    g.planH = g.type === 'cap' ? `${wtag(g.line.wbs, g.line.proj)} ${g.days.length}일 배정 제외 (-${g.days.length}인·일 · -${fmt(g.cut)}h)` : g.type === 'dup' ? `유지 ${wtag(g.line.wbs, g.line.proj)} 하루 8h<br>제외 ${g.dropsW.map(s2 => { const [w, pj] = s2.split('\u0001'); return wtag(w, pj); }).join(', ')}`
       : g.type === 'rep' ? `${wtag(g.line.wbs, g.line.proj)}에 하루 8h × ${g.days.length}일` : g.type === 'bal' ? `${wtag(g.line.wbs, g.line.proj)} 배정 제외 (-${fmt(g.cut)}h)` : `${wtag(g.wbs, g.x.proj)} 약 ${fmt(g.need)}h 추가 필요`;
     g.plan = g.planH.replace(/<[^>]+>/g, '');
-    g.target = g.type === 'dup' ? (g.repNote || '대체 불필요') : g.type === 'rep' ? `대상 ${nmOf(g.P)} 제외분 보충${g.on ? '' : ' (업무 신규 배정)'}` : g.type === 'bal' ? '-'
+    g.target = g.type === 'cap' ? g.items[0].note : g.type === 'dup' ? (g.repNote || '대체 불필요') : g.type === 'rep' ? `대상 ${nmOf(g.P)} 제외분 보충${g.on ? '' : ' (업무 신규 배정)'}` : g.type === 'bal' ? '-'
       : (g.pool.map(z => `${nmOf(z.p)}(${grOf(z.p)}) 여유 ${fmt(z.free)}h·주 ${z.d3}일`).join(', ') || '주 3일 이상 종일 가능한 여유 인원 없음');
     g.detail = g.type === 'dup' ? g.items.map(i => `${i.d} (${WD[wdi(i.d)]}) 일 합계 ${fmt(i.dayBefore)}h: ${i.line.wbs} ${fmt(i.keepBefore)}→8h, ` + i.drops.map(z => `${z.l.wbs} ${fmt(z.h)}→0`).join(', ')).join('\n') : g.why;
   });
@@ -1878,6 +1917,7 @@ function renderRec(lines, dates0) {
     <button data-rapply="dup" ${cnt('dup') ? '' : 'disabled'}>중복 해소 적용 (${cnt('dup')})</button>
     <button data-rapply="rep" ${cnt('rep') ? '' : 'disabled'}>주간 대체 적용 (${cnt('rep')})</button>
     <button data-rapply="bal" ${cnt('bal') ? '' : 'disabled'}>밸런스 적용 (${cnt('bal')})</button>
+    <button data-rapply="cap" ${cnt('cap') ? '' : 'disabled'}>기준 초과 조정 적용 (${cnt('cap')})</button>
     <span style="width:10px"></span>
     <button class="ghost" id="recApply">선택 항목 적용 (${S.recSel.size})</button>
     <button class="ghost" id="recAll">보이는 항목 모두 선택</button><button class="ghost" id="recNone">선택 해제</button>
@@ -1893,19 +1933,20 @@ function applyRec1(x) {
       rl = addLine(anchor, { name: src.name, grade: src.grade, dept: src.dept }); }
     for (const [d, h] of x.alloc) setHours(rl, d, h / Q);
   } else if (x.type === 'bal') { for (const d of periodDates()) if (x.line.days[d]) setHours(x.line, d, null); }
+  else if (x.type === 'cap') { for (const d of x.days) setHours(x.line, d, null); }
 }
 function bindRec() {
   $('rcGo').onclick = () => { const f = $('rcFrom').value, t = $('rcTo').value; if (!f || !t) { alert('기간을 선택하세요.'); return; }
     S.recRange = { from: f <= t ? f : t, to: f <= t ? t : f }; S.recSel = new Set(); $('main').innerHTML = '<div class="drop">추천 계산 중…</div>'; setTimeout(() => renderAll(), 20); };
   document.querySelectorAll('[data-rcat]').forEach(c => c.onclick = () => {
     const t = S.tables.rec; if (!t) return;
-    const m = { dup: ['중복 해소', '주간 대체'], bal: ['밸런스'], add: ['추가 배정 검토'] }[c.dataset.rcat];
+    const m = { dup: ['중복 해소', '주간 대체'], bal: ['밸런스'], add: ['추가 배정 검토'], cap: ['기준 초과 조정'] }[c.dataset.rcat];
     const cur = t.f.type ? [...t.f.type].sort().join(',') : '';
     if (!m || cur === m.slice().sort().join(',')) delete t.f.type; else t.f.type = new Set(m);
     renderAll(true);
   });
   if (!$('recApply')) return;
-  const TL = { dup: '중복 해소', rep: '주간 대체', bal: '밸런스' };
+  const TL = { dup: '중복 해소', rep: '주간 대체', bal: '밸런스', cap: '기준 초과 조정' };
   const run = (items, label) => {
     if (!items.length) { alert('적용할 항목이 없습니다.'); return; }
     if (!confirm(`${label} ${items.length}건을 스케줄에 반영할까요? (수정 내역에 기록되며, [수정 모두 취소]로 되돌릴 수 있습니다)`)) return;
