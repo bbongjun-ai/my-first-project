@@ -1166,8 +1166,8 @@ function renderAll(keep) {
     // 주차별 어사인 밀집도 (월~일)
     const wks = [...new Set(dates.map(weekStart))];
     rows.forEach(x => { x.wn = {}; x.wl = {}; let pk = 0, pw0 = ''; for (const d in x.day) { const w = weekStart(d); (x.wl[w] = x.wl[w] || []).push(...x.day[d].map(l => [l, d])); }
-      for (const w in x.wl) { const n2 = new Set(x.wl[w].filter(([l]) => REC_GRADES.includes(GBASE(l.grade))).map(([l]) => l.person)).size;   /* M·SN·SF만 인원 수 */ x.wn[w] = n2; if (n2 > pk) { pk = n2; pw0 = w; } } x.peak = pk; x.peakW = pw0; });
-    rows.forEach(x => { x.pp = Object.values(x.wn).reduce((a, v) => a + v, 0); x.ppd = [...x.ppl].filter(isRG).length; });   // 기간 인원 합계 = 주별 배정 인원(M·SN·SF)의 합
+      for (const w in x.wl) { const n2 = new Set(x.wl[w].filter(([l]) => REC_GRADES.includes(GBASE(l.grade))).map(([l, d]) => d + '|' + l.person)).size;   /* 일별 인원의 합(인·일), M·SN·SF만 */ x.wn[w] = n2; if (n2 > pk) { pk = n2; pw0 = w; } } x.peak = pk; x.peakW = pw0; });
+    rows.forEach(x => { x.pp = Object.values(x.wn).reduce((a, v) => a + v, 0);   /* 기간 인원 합계 = 일별 배정 인원의 합 */ x.ppd = [...x.ppl].filter(isRG).length; });   // 기간 인원 합계 = 주별 배정 인원(M·SN·SF)의 합
     // 주차별 어사인 밀집도: 어사인 가능 인원(M·SN·SF, 휴직·퇴사·빈자리 제외) 대비 어사인 인원(업무별로 세어 중복 포함)
     const phR = new RegExp(S.phRx, 'i');
     const avPool = [...S.R.byPerson.keys()].filter(p => isRG(p) && (!S.dept || deptOf(p) === S.dept) && !phR.test(p.split('|')[1]) && !/unassigned/i.test(p));
@@ -1198,11 +1198,11 @@ function renderAll(keep) {
       { key: 'wbs', label: 'WBS Code', w: 98, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'proj', label: '프로젝트명', w: 140, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'amt', label: '계약금액(보수)', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt), cls: () => 'b' },
-      { key: 'peak', label: '최다 인원', w: 64, fix: 1, num: 1, get: r => r.peak, attr: r => `data-tip="최다 배정 주 ${r.peakW} · ${r.peak}명"` },
-      { key: 'pp', label: '기간 인원 합계', w: 84, fix: 1, num: 1, get: r => r.pp, html: r => { const c = capOf(r); return `${r.pp}명${c != null ? ` <small>/ ${c}</small>` : ''}`; },
-        cls: r => { const c = capOf(r); return 'lastfix b' + (c != null && r.pp > c ? ' capx' : ''); }, attr: r => `data-tip="${esc(`${S.from} ~ ${S.to} 기간 인원 합계 ${r.pp}명 (주별 M·SN·SF 배정 인원의 합 · ${Object.keys(r.wn).length}주 · 실인원 ${r.ppd}명)` + (capOf(r) != null ? `\n기준 ${capOf(r)}명 (${capRowOf(r).label} · ${isAudit(r) ? '감사' : '비감사'})` : ''))}"` },
+      { key: 'peak', label: '최다 주', w: 64, fix: 1, num: 1, get: r => r.peak, attr: r => `data-tip="최다 배정 주 ${r.peakW} · ${r.peak}인·일"` },
+      { key: 'pp', label: '기간 인원 합계', w: 84, fix: 1, num: 1, get: r => r.pp, html: r => { const c = capOf(r); return `${r.pp}${c != null ? ` <small>/ ${c}</small>` : ''}`; },
+        cls: r => { const c = capOf(r); return 'lastfix b' + (c != null && r.pp > c ? ' capx' : ''); }, attr: r => `data-tip="${esc(`${S.from} ~ ${S.to} 기간 인원 합계 ${r.pp}인·일 (날마다 배정된 M·SN·SF 인원을 모두 더한 값 · 실인원 ${r.ppd}명)` + (capOf(r) != null ? `\n기준 ${capOf(r)}인·일 (${capRowOf(r).label} · ${isAudit(r) ? '감사' : '비감사'})` : ''))}"` },
       ...wks.map(w => ({ key: 'w' + w, w: 62, label: `${+w.slice(5, 7)}/${+w.slice(8)}<span class="wd">주</span>`,
-        get: r => r.wn[w] || null, html: r => r.wn[w] ? r.wn[w] + '명' : '',
+        get: r => r.wn[w] || null, html: r => r.wn[w] || '',
         cls: r => { const n2 = r.wn[w] || 0; return (n2 ? 'cntc den' + Math.min(4, Math.ceil(n2 / Math.max(1, r.peak) * 4)) : '') + (S.denWeek === w ? ' denpick' : ''); },
         attr: r => r.wl[w] ? `data-tip="${esc(`${r.wbs} ${r.proj} · ${w} 주 M·SN·SF ${r.wn[w] || 0}명\n` + [...new Set(r.wl[w].map(([l]) => l))].map(l => `• ${l.grade} ${l.name} ${fmt([0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (l.days[addDays(w, i)] || 0), 0))}h`).join('\n'))}"` : '' })),
     ], rows);
@@ -1233,7 +1233,7 @@ function renderAll(keep) {
     h += `<div class="split"><div class="lft">
       <div class="card" style="padding:8px 10px;margin-bottom:6px;flex:none"><h3>주차별 어사인 밀집도 <span class="muted" style="font-weight:normal"><b style="color:#888">▯ 어사인 가능 인원</b> · <b style="color:#26890D">■ 어사인 인원(업무별 합, 중복 포함)</b> · 위 % = 어사인÷가능 (<b style="color:#c4232b">100% 초과 빨강</b>) · 주 클릭: 그 주 업무만 보기${S.denWeek ? ` · <b style="color:#c4232b">${S.denWeek} 주 선택됨</b> <a href="#" id="denClr">해제</a>` : ''}</span></h3>
         ${svg}<p class="legend" style="margin:0">가동률 최고 주: ${peakW && peakW.av ? `<b>${peakW.w} 주</b> ${Math.round(peakW.r * 100)}% (어사인 ${peakW.a}명 / 가능 ${peakW.av}명 · 업무 ${peakW.nw}개)` : '-'}</p></div>
-      <p class="legend">업무 ${rows.length}개 (GAS로 시작하는 내부 업무 제외${pnote}) · 계약금액 높은 순 · 주차 칸 = 그 주 배정 인원 수(M·SN·SF만) (업무별 최다 대비 진하기) · 커서: 인원</p>` + tableHtml('den') + `</div><div class="splitter" id="splitter" title="드래그하여 크기 조절"></div>${right}</div>`;
+      <p class="legend">업무 ${rows.length}개 (GAS로 시작하는 내부 업무 제외${pnote}) · 계약금액 높은 순 · 주차 칸·기간 인원 합계 = 일별 배정 인원(M·SN·SF)의 합(인·일, 예: 2명×5일 = 10) (업무별 최다 대비 진하기) · 커서: 인원</p>` + tableHtml('den') + `</div><div class="splitter" id="splitter" title="드래그하여 크기 조절"></div>${right}</div>`;
   } else if (S.tab === 'idle') {
     const rows = idleRows;
     makeTable('idle', [
@@ -1586,7 +1586,7 @@ function capJobs() {
   for (const l of S.R.lines) { if (isInternal(l.wbs) || (okW && !okW.has(l.wbs))) continue;
     let x = J.get(l.wbs); if (!x) J.set(l.wbs, x = { wbs: l.wbs, proj: l.proj, client: '', amt: 0, ppl: new Set() });
     if (!x.amt && l.amt) x.amt = l.amt; if (!x.client && l.client) x.client = l.client; if (!x.proj && l.proj) x.proj = l.proj;
-    if (isRG(l.person)) for (const d of dates) if (l.days[d]) x.ppl.add(weekStart(d) + '|' + l.person); }   // 주×사람
+    if (isRG(l.person)) for (const d of dates) if (l.days[d]) x.ppl.add(d + '|' + l.person); }   // 일×사람 (인·일)
   const all = [...J.values()]; all.forEach(x => { x.au = isAudit(x); x.pp = x.ppl.size; }); return all;   // 기간 인원 합계 = 주별 배정 인원의 합
 }
 function openCaps() {
@@ -1613,7 +1613,7 @@ function openCaps() {
   };
   m.innerHTML = `<div class="modal" style="max-width:860px"><header>기간 인원 기준 — 업무별 분석 기간 동안의 배정 인원 합계(주별 M·SN·SF 인원의 합) 최대치</header><div class="body">
     <p class="muted" style="margin:0 0 6px">대상: ${S.dept ? `${esc(S.dept)} 소속 Partner 담당 업무` : '전체 업무'} ${all.length}개 · 분석 기간 ${S.from} ~ ${S.to} (기간을 바꿔도 이 기준은 유지)<br>
-    추천 = 이 기간 인원 합계(전체 업무) ${totP}명을 업무 보수 비중으로 나눈 값의 구간 평균 · 빈칸이면 경고 없음 · 구간 끝을 비우면 "이상"<br>
+    기준·추천 단위 = 인·일(일별 배정 인원의 합, 예: 2명×5일 = 10) · 추천 = 이 기간 인원 합계(전체 업무) ${totP}인·일을 업무 보수 비중으로 나눈 값의 구간 평균 · 빈칸이면 경고 없음 · 구간 끝을 비우면 "이상"<br>
     감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함 ('비감사' 제외)</p>
     <div style="max-height:44vh;overflow:auto"><table><thead><tr><th>보수 구간</th><th>감사 업무</th><th>감사 기준</th><th>비감사 업무</th><th>비감사 기준</th><th></th></tr></thead><tbody id="capBody"></tbody></table></div>
     <p style="margin:6px 0"><button class="ghost" data-a="addRow">＋ 행 추가</button> <button class="ghost" data-a="recFill">추천값 넣기</button> <span id="capOut" style="color:#c4232b"></span></p>
@@ -2063,11 +2063,18 @@ function renderRoles(lines, dates) {
   }
   S.roleData = data;
   const q0 = (S.roleQ || '').trim();
+  // 특이 배정: EP인데 Partner 아님 / EM인데 Director·SM 아님 / ICA인데 Partner·Director
+  const isPtrG = g => ['PTR', 'P'].includes(GBASE(g)) || /partner|파트너/i.test(g), isDirSmG = g => ['DIR', 'D', 'SM'].includes(GBASE(g)) || /director|디렉터/i.test(g);
+  const odd = (k, a) => { const gs = a.grade ? a.grade.split(', ') : []; if (!gs.length) return '';
+    if (k === 'partner' && !gs.some(isPtrG)) return 'EP인데 Partner 아님';
+    if (k === 'manager' && !gs.some(isDirSmG)) return 'EM인데 Director·SM 아님';
+    if (k === 'incharge' && gs.some(g => isPtrG(g) || ['DIR', 'D'].includes(GBASE(g)) || /director|디렉터/i.test(g))) return 'ICA인데 Partner·Director';
+    return ''; };
   const card = (k, t) => { const rs = data[k].filter(a => !q0 || a.nm.includes(q0)); const tot = rs.reduce((a, x) => a + x.amt, 0);
     return `<div class="card"><h3>${t} <span class="muted" style="font-weight:normal">${rs.length}명 · 업무 ${rs.reduce((a, x) => a + x.ws.length, 0)}개 · 보수 ${won(tot)}원</span></h3>
     <div style="max-height:calc(100vh / ${ZOOM} - 300px);overflow:auto"><table class="rank"><tr><th>#</th><th>직급</th><th>성명</th><th style="text-align:right">업무 수</th><th style="text-align:right">보수 합계</th></tr>
-    ${rs.map((a, i) => `<tr data-role="${k}|${esc(a.nm)}" style="cursor:pointer"><td>${i + 1}</td><td>${a.grade ? a.grade.split(', ').map(gTag).join(' ') : '<span class="muted">-</span>'}</td><td><b>${esc(a.nm)}</b></td><td class="n">${a.ws.length}</td><td class="n">${won(a.amt)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">없음</td></tr>'}</table></div></div>`; };
-  return `<div class="desc"><b>EP/EM/ICA 배정</b> — 원본 F열(Partner)·G열(Manager)·H열(In-charge)을 기준으로 인원별로 맡은 <b>업무 수와 보수(계약금액) 합계</b>를 보여줍니다. GAS로 시작하는 내부 업무는 제외합니다. <b>행을 클릭하면 세부 업무 정보</b>가 나옵니다. 직급은 같은 이름의 인원 정보로 표시합니다.</div>
+    ${rs.map((a, i) => { const o = odd(k, a); return `<tr data-role="${k}|${esc(a.nm)}" style="cursor:pointer${o ? ';background:#FFE699' : ''}"${o ? ` data-tip="${esc('특이 배정: ' + o)}"` : ''}><td>${i + 1}</td><td>${a.grade ? a.grade.split(', ').map(gTag).join(' ') : '<span class="muted">-</span>'}</td><td><b>${esc(a.nm)}</b></td><td class="n">${a.ws.length}</td><td class="n">${won(a.amt)}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">없음</td></tr>'}</table></div></div>`; };
+  return `<div class="desc"><b>EP/EM/ICA 배정</b> — 원본 F열(Partner)·G열(Manager)·H열(In-charge)을 기준으로 인원별로 맡은 <b>업무 수와 보수(계약금액) 합계</b>를 보여줍니다. GAS로 시작하는 내부 업무는 제외합니다. <span style="background:#FFE699;padding:0 4px">노란 행</span> = 특이 배정(EP가 Partner 아님 · EM이 Director/SM 아님 · ICA가 Partner/Director). <b>행을 클릭하면 세부 업무 정보</b>가 나옵니다. 직급은 같은 이름의 인원 정보로 표시합니다.</div>
     <div class="tool"><button class="${mode === 'dept' ? '' : 'ghost'}" data-rmode="dept">소속 본부 기준${S.dept ? ` (${esc(S.dept)})` : ''}</button><button class="${mode === 'all' ? '' : 'ghost'}" data-rmode="all">전체 기준</button>
       ${mode === 'dept' && !S.dept ? '<span class="warn-t" style="color:#8a6100">상단 [부서]에서 본부를 선택하면 그 본부 소속 인원만 보입니다 (지금은 전체 표시)</span>' : `<span class="muted">${mode === 'dept' ? '선택한 본부 소속 인원이 EP/EM/ICA로 지정된 업무' : '전체 부서의 EP/EM/ICA 지정 업무'}</span>`}
       <b style="margin-left:12px">성명 검색</b> <input id="roleQ" value="${esc(q0)}" placeholder="성명" style="width:140px"></div>
