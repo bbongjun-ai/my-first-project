@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v33</title>
+<title>스케줄 중복 조정 v34</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -210,7 +210,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v33</div>
+  <div class="appname">스케줄 중복 조정 v34</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -1363,6 +1363,7 @@ function renderAll(keep) {
       .map(p => ({ key: p, label: pLabel(p) + ' · ' + S.R.byPerson.get(p)[0].dept }));
     suggest($('asgQ'), ppl, p => { S.asgP = p; renderAll(true); });
     document.querySelectorAll('[data-acat2]').forEach(c => c.onclick = e => { e.stopPropagation(); S.asgCat = c.dataset.acat2; renderAll(true); });
+    if ($('woG')) $('woG').onchange = e => { S.woG = e.target.value; renderAll(true); };
     document.querySelectorAll('[data-ap]').forEach(c => c.onclick = () => { S.asgP = c.dataset.ap; renderAll(true); });
     document.querySelectorAll('[data-acat]').forEach(c => c.onclick = () => { S.asgCat = c.dataset.acat && S.asgCat !== c.dataset.acat ? c.dataset.acat : ''; renderAll(true); });
     if ($('wrap_asgList')) { $('wrap_asgList').onscroll = () => drawBody('asgList'); drawBody('asgList');
@@ -2236,13 +2237,16 @@ function renderAsg(lines, dates) {
     ${CATS.map(([k, t]) => `<div data-acat="${k}" class="${S.asgCat === k ? 'kon' : ''}"><small>${t}</small><b>${listRows.filter(r => r.cats.has(k)).length}</b><i>명</i></div>`).join('')}</div>
     <div class="card" style="margin-bottom:10px"><h3>관리 필요 인원 <span class="muted" style="font-weight:normal">${S.asgCat ? CATS.find(c => c[0] === S.asgCat)[1] + ' · ' : ''}특이사항 많은 순 · ✔ 해당 · 업무과다 = 기간 중 업무 어사인 수가 동일 직급 평균·M·SN·SF 전체 평균 둘 다의 1.5배 이상 · 위 카드 클릭: 항목별 보기 · 행 클릭: 상세 보기</span></h3>${tableHtml('asgList')}</div>`;
   if (S.asgCat === 'wover') {   // 업무과다 세부 정보
-    const ov = listRows.filter(r => r.cats.has('wover')).sort((a, b) => b.w - a.w);
+    const ovAll = listRows.filter(r => r.cats.has('wover')), ovG = [...new Set(ovAll.map(r => GBASE(r.g)))].sort((a, b) => gRank(a) - gRank(b));
+    if (S.woG && !ovG.includes(S.woG)) S.woG = '';
+    const ov = ovAll.filter(r => !S.woG || GBASE(r.g) === S.woG).sort((a, b) => b.w - a.w);
     const gAll = ['M', 'SN', 'SF'].map(g => { const x = SC.byG.get(g); return `${g} ${x ? x.avgW.toFixed(1) : '-'}개`; }).join(' · ');
     h += `<div class="card" style="margin-bottom:10px"><h3>업무과다 세부 정보 <span class="muted" style="font-weight:normal">${S.from} ~ ${S.to} · 업무 어사인 수(시간 아님, GAS* 제외) · 동일 직급 평균: ${gAll} · M·SN·SF 전체 평균 ${allAvgW.toFixed(1)}개 · 두 기준 모두 1.5배 이상</span></h3>
-      ${ov.length ? `<table class="rank"><tr><th>부서</th><th>직급</th><th>성명</th><th style="text-align:right">업무 수</th><th style="text-align:right">기준1 동일 직급 평균</th><th style="text-align:right">배율</th><th style="text-align:right">기준2 M·SN·SF 평균</th><th style="text-align:right">배율</th><th>배정 업무</th></tr>
-      ${ov.map(r => `<tr data-ap="${esc(r.p)}" style="cursor:pointer"><td>${esc(r.dept || '')}</td><td>${gTag(r.g)}</td><td><b>${esc(r.nm)}</b></td><td class="n"><b>${r.w}</b></td><td class="n">${r.gAvg.toFixed(1)}</td><td class="n" style="color:#c4232b;font-weight:bold">${(r.w / (r.gAvg || 1)).toFixed(1)}배</td>
+      <p style="margin:0 0 6px">직급 <select id="woG"><option value="">전체 (${ovAll.length}명)</option>${ovG.map(g => `<option value="${esc(g)}" ${S.woG === g ? 'selected' : ''}>${esc(g)} (${ovAll.filter(r => GBASE(r.g) === g).length}명)</option>`).join('')}</select> <span class="muted">· 업무 수에 커서를 올리면 배정 업무</span></p>
+      ${ov.length ? `<table class="rank"><tr><th>부서</th><th>직급</th><th>성명</th><th style="text-align:right">업무 수</th><th style="text-align:right">기준1 동일 직급 평균</th><th style="text-align:right">배율</th><th style="text-align:right">기준2 M·SN·SF 평균</th><th style="text-align:right">배율</th></tr>
+      ${ov.map(r => `<tr data-ap="${esc(r.p)}" style="cursor:pointer"><td>${esc(r.dept || '')}</td><td>${gTag(r.g)}</td><td><b>${esc(r.nm)}</b></td><td class="n" style="cursor:help;text-decoration:underline dotted" data-tip="${esc('배정 업무 ' + r.w + '개\n' + [...r.st.wbs].map(w => { const f = (R.byWbs.get(w) || []).find(z => z.proj) || {}; return '• ' + w + ' ' + (f.proj || ''); }).join('\n'))}"><b>${r.w}</b></td><td class="n">${r.gAvg.toFixed(1)}</td><td class="n" style="color:#c4232b;font-weight:bold">${(r.w / (r.gAvg || 1)).toFixed(1)}배</td>
         <td class="n">${allAvgW.toFixed(1)}</td><td class="n" style="color:#c4232b;font-weight:bold">${(r.w / (allAvgW || 1)).toFixed(1)}배</td>
-        <td style="white-space:normal">${[...r.st.wbs].map(w => { const f = (R.byWbs.get(w) || []).find(z => z.proj) || {}; return `${esc(w)} <span class="muted">${esc(f.proj || '')}</span>`; }).join(', ')}</td></tr>`).join('')}</table>` : '<p class="muted">해당 인원 없음</p>'}</div>`;
+      </tr>`).join('')}</table>` : '<p class="muted">해당 인원 없음</p>'}</div>`;
   }
   const AP = P && SC.mp.has(P) ? avgOf(P) : null;
   const avgW = AP ? AP.d.avgW : 0, avgM = AP ? AP.d.avgM : 0, avgI = AP ? AP.d.avgI : 0;
