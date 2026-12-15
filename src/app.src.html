@@ -1588,14 +1588,15 @@ function deptPartnerJobs() {
   return { ptrs, okW: new Set([...wp].filter(([, pt]) => [...ptrs].some(n => n && pt.includes(n))).map(([w]) => w)) };
 }
 // 설정 대상 업무 (부서 선택 시 그 부서 소속 Partner 담당) + 기간 배정 인원
-// 추천 보수 구간: 업무 보수 분포를 5등분(업무 수가 비슷하게) → 천만원 단위로 반올림, 0부터 이어지는 구간
+// 추천 보수 구간(천만원): 0~2 / 2~5 / 5~8 / 8~12 / 12~20 / 20~30 / 30~40 / 40~50 / 50~60 / 60~70, 이후 10 단위
+//  가장 큰 보수가 들어가는 구간까지만 만들고, 마지막 행은 끝값 이하 포함
 function recBands(all) {
-  const am = all.map(x => x.amt || 0).sort((a, b) => a - b); if (!am.length) return [];   // 보수 없는(0) 업무도 첫 구간에 포함
-  const k = Math.min(5, am.length), cuts = [];
-  for (let i = 1; i < k; i++) { const v = Math.max(1, Math.round(am[Math.floor(am.length * i / k)] / 1e7)) * 1e7; if (!cuts.includes(v) && v < Math.ceil(am.at(-1) / 1e7) * 1e7) cuts.push(v); }   // 가장 큰 보수 미만에서만 나눔
-  const bs = [0, ...cuts.sort((a, b) => a - b)];
-  const top = Math.max(bs.at(-1) + 1e7, Math.ceil(am.at(-1) / 1e7) * 1e7);   // 마지막 행 끝 = 가장 큰 보수(천만원 올림)
-  return bs.map((lo, i) => ({ lo, hi: i + 1 < bs.length ? bs[i + 1] : top, a: null, n: null }));
+  const am = all.map(x => x.amt || 0); if (!am.length) return [];
+  const mx = Math.max(...am), B = [0, 2, 5, 8, 12, 20, 30, 40, 50, 60, 70].map(v => v * 1e7);
+  while (B.at(-1) < mx) B.push(B.at(-1) + 1e8);
+  const rows = [];
+  for (let i = 0; i + 1 < B.length; i++) { rows.push({ lo: B[i], hi: B[i + 1], a: null, n: null }); if (B[i + 1] >= mx) break; }
+  return rows;
 }
 // 업무별 배정 가능 기간 상한 (근무일): 업무가 계속 늘어지지 않게 · 3주는 보수 10억 초과만
 const BLOCKS = [[5e7, 2, '2일'], [1e8, 3, '3일'], [3e8, 5, '5일'], [5e8, 5, '1주'], [1e9, 10, '2주'], [Infinity, 15, '3주']];
