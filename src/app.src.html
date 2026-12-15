@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v30</title>
+<title>스케줄 중복 조정 v31</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -210,7 +210,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v30</div>
+  <div class="appname">스케줄 중복 조정 v31</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -284,7 +284,7 @@ const nowStr = () => { const t = new Date(), p2 = n => String(n).padStart(2, '0'
 const S = { R: null, file: '', buf: null, wb: null, tab: 'all', dept: '', from: '', to: '', tables: {}, focus: null, edits: new Map(),
   minJob: 2,        // 1-1: 이 시간 이하로 붙은 잡은 중복 개수에서 제외
   subLen: 7,        // 1-11: Eng. Code가 없을 때 WBS 앞 몇 자리가 같으면 같은 엔게이지먼트로 볼지
-  inch: new Map(), inchOrig: new Map(), ack: new Map(), memo: new Map(), caps: {}, cur: null,
+  inch: new Map(), inchOrig: new Map(), ack: new Map(), memo: new Map(), caps: {}, capRows: [], cur: null,
   phRx: '빈자리|펜딩|pending|미정|TBD|^staff\\s*\\d|^STF\\d|^SF\\d$|^SN\\d$|^M\\d$',   // 1-5: 빈자리·펜딩·임의 인원 이름 규칙
   auditRx: '감사|audit' };   // 1-4: 감사 업무 판정 (WBS Code·프로젝트명)
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -1151,11 +1151,12 @@ function renderAll(keep) {
       for (const d of dates) if (l.days[d]) { x.h += l.days[d]; (x.day[d] = x.day[d] || []).push(l); x.ppl.add(l.person); }
     }
     const rows = [...map.values()].filter(x => x.ppl.size);
+    rows.forEach(x => { x.pp = [...x.ppl].filter(isRG).length; });   // 기간 전체 배정 인원 (M·SN·SF)
     // 주차별 어사인 밀집도 (월~일)
     const wks = [...new Set(dates.map(weekStart))];
     rows.forEach(x => { x.wn = {}; x.wl = {}; let pk = 0, pw0 = ''; for (const d in x.day) { const w = weekStart(d); (x.wl[w] = x.wl[w] || []).push(...x.day[d].map(l => [l, d])); }
       for (const w in x.wl) { const n2 = new Set(x.wl[w].filter(([l]) => REC_GRADES.includes(GBASE(l.grade))).map(([l]) => l.person)).size;   /* M·SN·SF만 인원 수 */ x.wn[w] = n2; if (n2 > pk) { pk = n2; pw0 = w; } } x.peak = pk; x.peakW = pw0; });
-    const dens = wks.map(w => { const ps = new Set(); let hh = 0, nw = 0; for (const x of rows) if (x.wl[w]) { nw++; for (const [l, d] of x.wl[w]) { ps.add(l.person); hh += l.days[d]; } } return { w, n: ps.size, h: hh, nw }; });
+    const dens = wks.map(w => { const ps = new Set(); let hh = 0, nw = 0; for (const x of rows) if (x.wl[w]) { nw++; for (const [l, d] of x.wl[w]) { if (isRG(l.person)) ps.add(l.person); hh += l.days[d]; } } return { w, n: ps.size, h: hh, nw }; });   /* 배정 인원: M·SN·SF만 */
     const mxY = Math.max(1, ...dens.map(x => Math.max(x.n, x.nw)));
     const GW = 760, GH = 150, gl = 30, gr = 16, gb = 26, gt = 16, step = (GW - gl - gr) / Math.max(1, wks.length - 1 || 1);
     const X = i => wks.length === 1 ? (GW - gl - gr) / 2 + gl : gl + i * step, Y = v => gt + (GH - gt - gb) * (1 - v / mxY);
@@ -1188,18 +1189,20 @@ function renderAll(keep) {
       { key: 'wbs', label: 'WBS Code', w: 98, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'proj', label: '프로젝트명', w: 140, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'amt', label: '계약금액(보수)', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt), cls: () => 'b' },
-      { key: 'peak', label: '최다 인원', w: 64, fix: 1, num: 1, get: r => r.peak, attr: r => `data-tip="최다 배정 주 ${r.peakW} · ${r.peak}명"`, cls: () => 'lastfix' },
+      { key: 'peak', label: '최다 인원', w: 64, fix: 1, num: 1, get: r => r.peak, attr: r => `data-tip="최다 배정 주 ${r.peakW} · ${r.peak}명"` },
+      { key: 'pp', label: '기간 인원', w: 70, fix: 1, num: 1, get: r => r.pp, html: r => { const c = capOf(r); return `${r.pp}명${c != null ? ` <small>/ ${c}</small>` : ''}`; },
+        cls: r => { const c = capOf(r); return 'lastfix b' + (c != null && r.pp > c ? ' capx' : ''); }, attr: r => `data-tip="${esc(`${S.from} ~ ${S.to} 기간에 배정된 M·SN·SF ${r.pp}명` + (capOf(r) != null ? `\n기준 ${capOf(r)}명 (${capRowOf(r).label} · ${isAudit(r) ? '감사' : '비감사'})` : ''))}"` },
       ...wks.map(w => ({ key: 'w' + w, w: 62, label: `${+w.slice(5, 7)}/${+w.slice(8)}<span class="wd">주</span>`,
         get: r => r.wn[w] || null, html: r => r.wn[w] ? r.wn[w] + '명' : '',
-        cls: r => { const n2 = r.wn[w] || 0, c = capFor(S.caps[S.from + '~' + S.to], r); return (n2 ? 'cntc den' + Math.min(4, Math.ceil(n2 / Math.max(1, r.peak) * 4)) : '') + (S.denWeek === w ? ' denpick' : '') + (c != null && n2 > c ? ' capx' : ''); },
+        cls: r => { const n2 = r.wn[w] || 0; return (n2 ? 'cntc den' + Math.min(4, Math.ceil(n2 / Math.max(1, r.peak) * 4)) : '') + (S.denWeek === w ? ' denpick' : ''); },
         attr: r => r.wl[w] ? `data-tip="${esc(`${r.wbs} ${r.proj} · ${w} 주 M·SN·SF ${r.wn[w] || 0}명\n` + [...new Set(r.wl[w].map(([l]) => l))].map(l => `• ${l.grade} ${l.name} ${fmt([0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (l.days[addDays(w, i)] || 0), 0))}h`).join('\n'))}"` : '' })),
     ], rows);
-    const capKey = S.from + '~' + S.to, cap = S.caps[capKey], capOf = r => capFor(cap, r);
-    const capOver = cap ? rows.filter(r => { const c = capOf(r); return c != null && Object.values(r.wn).some(n2 => n2 > c); }) : [];
+    const capOver = rows.filter(r => { const c = capOf(r); return c != null && r.pp > c; });   // 기간 전체 배정 인원 > 기준
     if (!capOver.length) S.capOnly = false;
     const tD = S.tables.den; const fW = S.denWeek ? (r => r.wl[S.denWeek]) : null, fC = S.capOnly ? (r => capOver.includes(r)) : null;
     tD.pre = fW || fC ? (r => (!fW || fW(r)) && (!fC || fC(r))) : null; applyTable(tD);
-    h += `<div class="tool" style="margin-bottom:4px"><button class="ghost" id="capSet">⚙ 기간별 인원 기준 (${S.from.slice(5)} ~ ${S.to.slice(5)})${cap ? ' · 설정됨' : ''}</button>${capOver.length ? ` <button id="capBtn" class="${S.capOnly ? 'dupon' : ''}" style="color:${S.capOnly ? '' : '#c4232b'};font-weight:bold">${S.capOnly ? '✔ ' : ''}기준 초과 잡 ${capOver.length}개</button>` : ''}</div>`;
+    h += `<div class="tool" style="margin-bottom:4px"><label>분석 기간</label> <input type="date" id="denFrom" value="${S.from}" min="${S.R.dates[0]}" max="${S.R.dates.at(-1)}"> ~ <input type="date" id="denTo" value="${S.to}" min="${S.R.dates[0]}" max="${S.R.dates.at(-1)}">
+      <button class="ghost" id="capSet" style="margin-left:10px">⚙ 기간 인원 기준${S.capRows.some(b => b.a != null || b.n != null) ? ' · 설정됨' : ''}</button>${capOver.length ? ` <button id="capBtn" class="${S.capOnly ? 'dupon' : ''}" style="color:${S.capOnly ? '' : '#c4232b'};font-weight:bold">${S.capOnly ? '✔ ' : ''}기준 초과 잡 ${capOver.length}개</button>` : ''}</div>`;
     // 우측: 계약금액 대비 인원 배정 순위 (계산 근거는 과다/과소 클릭 시)
     const withAmt = rows.filter(x => x.amt > 0);
     const totH = withAmt.reduce((a, x) => a + x.h, 0), totA = withAmt.reduce((a, x) => a + x.amt, 0), ratio = totA ? totH / totA : 0;
@@ -1335,6 +1338,8 @@ function renderAll(keep) {
   if ($('shortBtn')) $('shortBtn').onclick = () => { S.showShort = !S.showShort; renderAll(true); };
   if ($('setBtn')) $('setBtn').onclick = openSettings;
   if ($('capSet')) $('capSet').onclick = openCaps;
+  for (const id of ['denFrom', 'denTo']) if ($(id)) $(id).onchange = () => { let f = $('denFrom').value || S.from, t = $('denTo').value || S.to; if (f > t) [f, t] = [t, f];
+    S.from = f; S.to = t; $('from').value = f; $('to').value = t; renderAll(); };   // 기간만 바뀌고 인원 기준은 그대로
   if ($('capBtn')) $('capBtn').onclick = () => { S.capOnly = !S.capOnly; renderAll(true); };
   if ($('wrap_all') && $('shortWrap')) { const w = $('wrap_all'), sw = $('shortWrap'); w.addEventListener('scroll', () => { sw.scrollLeft = w.scrollLeft; }); sw.scrollLeft = w.scrollLeft; }
   if ($('undoAll')) $('undoAll').onclick = e => { e.preventDefault(); if (!confirm('수정한 내용을 모두 원래 값으로 되돌릴까요?')) return;
@@ -1548,51 +1553,81 @@ const unav = (p, d) => { const x = S.staff && S.staff.get(p); if (!x) return fal
 const expOn = (p, w) => (S.R.byPerson.get(p) || []).filter(l => l.wbs === w).reduce((a, l) => a + Object.values(l.days).reduce((x, y) => x + y, 0), 0);
 const weekFree = (p, d) => [0, 1, 2, 3, 4].map(i => addDays(weekStart(d), i)).filter(x => S.R.dates.includes(x) && !isWE(x) && !unav(p, x) && !((S.R.personDay.get(p) || {})[x])).length;
 // 1-4 보수 구간(5천만원 단위) × 감사/비감사 → 주간 최대 인원 (빈칸이면 경고 없음)
-const BAND = 5e7, bandOf = amt => Math.floor((amt || 0) / BAND);
-const bandLabel = b => { const f = v => v === 0 ? '0' : (v % 1e8 === 0 ? v / 1e8 + '억' : (v >= 1e8 ? Math.floor(v / 1e8) + '억 ' : '') + (v % 1e8) / 1e4 + '만'); return `${f(b * BAND)} ~ ${f((b + 1) * BAND)} 미만`; };
+const isRG = p => REC_GRADES.includes(GBASE(String(p).split('|')[0]));
 const isAudit = r => { const t = [r.proj, r.wbs, ((S.R.byWbs.get(r.wbs) || [])[0] || {}).eng].join(' ').replace(/비감사|non[-\s]?audit/gi, ''); return new RegExp(S.auditRx, 'i').test(t); };   // '비감사'는 감사로 보지 않음
-// 선택 부서 소속 Partner가 Partner인 업무 (GAS* 내부 업무 제외)
+// 보수 구간 (기간과 무관하게 유지): [{lo, hi, a: 감사 기준, n: 비감사 기준}] · 금액 단위 원
+const wonLabel = v => v == null ? '' : v === 0 ? '0' : v >= 1e8 ? (v / 1e8) + '억' : (v / 1e4).toLocaleString('ko-KR') + '만';
+const bandName = b => `${wonLabel(b.lo)} ~ ${b.hi == null ? '' : wonLabel(b.hi) + ' 미만'}`;
+const capRowOf = r => { const amt = r.amt || 0; const b = S.capRows.find(b => amt >= b.lo && (b.hi == null || amt < b.hi)); return b ? { ...b, label: bandName(b) } : null; };
+const capOf = r => { const b = capRowOf(r); if (!b) return null; const v = isAudit(r) ? b.a : b.n; return v == null || isNaN(v) ? null : v; };
 function deptPartnerJobs() {
   const ptrs = new Set(S.R.lines.filter(l => l.dept === S.dept && (GBASE(l.grade) === 'PTR' || /파트너|partner/i.test(l.grade))).map(l => l.name));
   const wp = new Map(); for (const l of S.R.lines) if (!isInternal(l.wbs) && l.partner && !wp.has(l.wbs)) wp.set(l.wbs, l.partner);
   return { ptrs, okW: new Set([...wp].filter(([, pt]) => [...ptrs].some(n => n && pt.includes(n))).map(([w]) => w)) };
 }
-function capFor(cap, r) {
-  if (!cap) return null;
-  const v = cap[(isAudit(r) ? 'a' : 'n') + bandOf(r.amt)];
-  return v === '' || v == null || isNaN(+v) ? null : +v;
+// 설정 대상 업무 (부서 선택 시 그 부서 소속 Partner 담당) + 기간 배정 인원
+function capJobs() {
+  const okW = S.dept ? deptPartnerJobs().okW : null, dates = periodDates(), J = new Map();
+  for (const l of S.R.lines) { if (isInternal(l.wbs) || (okW && !okW.has(l.wbs))) continue;
+    let x = J.get(l.wbs); if (!x) J.set(l.wbs, x = { wbs: l.wbs, proj: l.proj, client: '', amt: 0, ppl: new Set() });
+    if (!x.amt && l.amt) x.amt = l.amt; if (!x.client && l.client) x.client = l.client; if (!x.proj && l.proj) x.proj = l.proj;
+    if (isRG(l.person) && dates.some(d => l.days[d])) x.ppl.add(l.person); }
+  const all = [...J.values()]; all.forEach(x => { x.au = isAudit(x); x.pp = x.ppl.size; }); return all;
 }
 function openCaps() {
-  const k = S.from + '~' + S.to, c = S.caps[k] || {}, old = document.querySelector('.modal-bg'); if (old) old.remove();
-  // 스케줄 현황에 포함된 업무(선택 부서 기준)의 보수로 구간 만들기
-  const jobs = new Map();
-  const okW = S.dept ? deptPartnerJobs().okW : null;   // 부서 선택 시: 그 부서 소속 Partner가 담당인 업무만
-  for (const l of S.R.lines) if (!isInternal(l.wbs) && (!okW || okW.has(l.wbs)) && !jobs.has(l.wbs)) jobs.set(l.wbs, l);
-  const all = [...jobs.values()].map(l => { const f = (S.R.byWbs.get(l.wbs) || []).find(z => z.amt != null) || l;
-    return { wbs: l.wbs, proj: f.proj, client: f.client || ((S.R.byWbs.get(l.wbs) || []).find(z => z.client) || {}).client || '', amt: f.amt || 0 }; });
-  all.forEach(r => { r.b = bandOf(r.amt); r.au = isAudit(r); });
-  const bands = [...new Set(all.map(r => r.b))].sort((a, z) => a - z);
-  const list = (b, au) => all.filter(r => r.b === b && r.au === au);
-  const cell = id => `<td><input class="h" data-cap="${id}" value="${c[id] ?? ''}" style="width:56px"></td>`;
-  const cnt = (b, au) => { const n = list(b, au).length; return `<td style="text-align:center">${n ? `<a href="#" data-cl="${b}|${au ? 1 : 0}">${n}개</a>` : '<span class="muted">0</span>'}</td>`; };
+  const old = document.querySelector('.modal-bg'); if (old) old.remove();
+  const all = capJobs();
+  if (!S.capRows.length) { const bs = [...new Set(all.map(r => Math.floor((r.amt || 0) / 5e7)))].sort((a, z) => a - z); S.capRows = bs.map(b => ({ lo: b * 5e7, hi: (b + 1) * 5e7, a: null, n: null })); }
+  let rows = S.capRows.map(b => ({ ...b }));
+  // 추천 인원: 기간 전체 배정 인원(업무별 합) × 업무 보수 비중 → 구간·감사 구분별 업무 1개 평균
+  const totP = all.reduce((a, x) => a + x.pp, 0), totA = all.reduce((a, x) => a + (x.amt || 0), 0);
+  const inB = (b, x) => (x.amt || 0) >= b.lo && (b.hi == null || (x.amt || 0) < b.hi);
+  const rec = (b, au) => { const ls = all.filter(x => inB(b, x) && x.au === au); if (!ls.length || !totA) return null;
+    return Math.max(1, Math.round(ls.reduce((a, x) => a + totP * (x.amt || 0) / totA, 0) / ls.length)); };
   const m = document.createElement('div'); m.className = 'modal-bg';
-  m.innerHTML = `<div class="modal" style="max-width:760px"><header>기간별 주간 최대 인원 기준 — ${S.from} ~ ${S.to}</header><div class="body">
-    <p class="muted">${S.dept ? `${esc(S.dept)} 소속 Partner 담당 업무` : '전체 업무'} ${all.length}개의 보수로 5천만원 단위 구간을 만들었습니다 · 빈칸이면 경고 없음 · 업무 수 클릭: 업무 목록<br>감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함</p>
-    <div style="max-height:46vh;overflow:auto"><table><thead><tr><th>보수 구간</th><th>감사 업무</th><th>감사 최대 인원</th><th>비감사 업무</th><th>비감사 최대 인원</th></tr></thead><tbody>
-    ${bands.map(b => `<tr><td>${bandLabel(b)}</td>${cnt(b, true)}${cell('a' + b)}${cnt(b, false)}${cell('n' + b)}</tr>`).join('')}</tbody></table></div>
-    <div id="capList" style="margin-top:8px"></div></div>
-    <div class="ft"><button class="ghost" data-a="clear">모두 비우기</button><span style="flex:1"></span><button class="ghost" data-a="close">취소</button><button data-a="ok">적용</button></div></div>`;
-  document.body.appendChild(m);
+  const draw = () => {
+    const out = all.filter(x => !rows.some(b => inB(b, x)));
+    const cnt = (b, i, au) => { const ls = all.filter(x => inB(b, x) && x.au === au); return ls.length ? `<a href="#" data-cl="${i}|${au ? 1 : 0}">${ls.length}개</a>` : '<span class="muted">0</span>'; };
+    const num = (v, cls, i, w) => `<input class="h ${cls}" data-i="${i}" value="${v == null ? '' : v}" style="width:${w}px">`;
+    $('capBody').innerHTML = rows.map((b, i) => { const ra = rec(b, true), rn = rec(b, false);
+      return `<tr><td>${num(b.lo / 1e4, 'clo', i, 70)} ~ ${num(b.hi == null ? '' : b.hi / 1e4, 'chi', i, 70)} <span class="muted">만원</span></td>
+      <td style="text-align:center">${cnt(b, i, true)}</td><td>${num(b.a, 'ca', i, 46)} <span class="muted" title="추천">${ra != null ? '추천 ' + ra : ''}</span></td>
+      <td style="text-align:center">${cnt(b, i, false)}</td><td>${num(b.n, 'cn', i, 46)} <span class="muted" title="추천">${rn != null ? '추천 ' + rn : ''}</span></td>
+      <td><button class="ghost" data-cdel="${i}" title="행 삭제">✕</button></td></tr>`; }).join('');
+    $('capOut').innerHTML = out.length ? `⚠ 어느 구간에도 없는 업무 <a href="#" data-cl="out">${out.length}개</a>` : '';
+  };
+  m.innerHTML = `<div class="modal" style="max-width:860px"><header>기간 인원 기준 — 업무별 기간 중 배정 인원(M·SN·SF) 최대치</header><div class="body">
+    <p class="muted" style="margin:0 0 6px">대상: ${S.dept ? `${esc(S.dept)} 소속 Partner 담당 업무` : '전체 업무'} ${all.length}개 · 분석 기간 ${S.from} ~ ${S.to} (기간을 바꿔도 이 기준은 유지)<br>
+    추천 = 이 기간 전체 배정 인원 ${totP}명을 업무 보수 비중으로 나눈 값의 구간 평균 · 빈칸이면 경고 없음 · 구간 끝을 비우면 "이상"<br>
+    감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함 ('비감사' 제외)</p>
+    <div style="max-height:44vh;overflow:auto"><table><thead><tr><th>보수 구간</th><th>감사 업무</th><th>감사 기준</th><th>비감사 업무</th><th>비감사 기준</th><th></th></tr></thead><tbody id="capBody"></tbody></table></div>
+    <p style="margin:6px 0"><button class="ghost" data-a="addRow">＋ 행 추가</button> <button class="ghost" data-a="recFill">추천값 넣기</button> <span id="capOut" style="color:#c4232b"></span></p>
+    <div id="capList"></div></div>
+    <div class="ft"><button class="ghost" data-a="clear">기준 모두 비우기</button><span style="flex:1"></span><button class="ghost" data-a="close">취소</button><button data-a="ok">적용</button></div></div>`;
+  document.body.appendChild(m); draw();
   m.addEventListener('keydown', e => e.stopPropagation());
-  m.onclick = e => { const a = e.target.dataset.a, cl = e.target.dataset.cl;
-    if (cl) { e.preventDefault(); const [b, au] = cl.split('|'), ls = list(+b, au === '1').sort((x, z) => z.amt - x.amt);
-      $('capList').innerHTML = `<h4 style="margin:4px 0;font-size:12px">${bandLabel(+b)} · ${au === '1' ? '감사' : '비감사'} ${ls.length}개</h4><div style="max-height:24vh;overflow:auto"><table><thead><tr><th>Client</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th></tr></thead><tbody>
-        ${ls.map(r => `<tr><td><b>${esc(r.client)}</b></td><td>${esc(r.wbs)}</td><td>${esc(r.proj || '')}</td><td class="n">${won(r.amt)}</td></tr>`).join('')}</tbody></table></div>`; return; }
+  const nv = v => v.trim() === '' || isNaN(+v) ? null : +v;
+  m.addEventListener('change', e => { const t = e.target, i = +t.dataset.i; if (isNaN(i)) return;
+    if (t.classList.contains('clo')) rows[i].lo = (nv(t.value) || 0) * 1e4;
+    if (t.classList.contains('chi')) rows[i].hi = nv(t.value) == null ? null : nv(t.value) * 1e4;
+    if (t.classList.contains('ca')) rows[i].a = nv(t.value);
+    if (t.classList.contains('cn')) rows[i].n = nv(t.value);
+    if (t.classList.contains('clo') || t.classList.contains('chi')) draw(); });
+  m.onclick = e => { const a = e.target.dataset.a, cl = e.target.dataset.cl, del = e.target.dataset.cdel;
+    if (del != null) { rows.splice(+del, 1); draw(); return; }
+    if (cl) { e.preventDefault(); let ls, title;
+      if (cl === 'out') { ls = all.filter(x => !rows.some(b => inB(b, x))); title = '구간 밖 업무'; }
+      else { const [i, au] = cl.split('|'); ls = all.filter(x => inB(rows[+i], x) && x.au === (au === '1')); title = `${bandName(rows[+i])} · ${au === '1' ? '감사' : '비감사'}`; }
+      ls.sort((x, z) => z.amt - x.amt);
+      $('capList').innerHTML = `<h4 style="margin:4px 0;font-size:12px">${title} ${ls.length}개</h4><div style="max-height:22vh;overflow:auto"><table><thead><tr><th>Client</th><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th><th style="text-align:right">기간 인원</th></tr></thead><tbody>
+        ${ls.map(r => `<tr><td><b>${esc(r.client)}</b></td><td>${esc(r.wbs)}</td><td>${esc(r.proj || '')}</td><td class="n">${won(r.amt)}</td><td class="n">${r.pp}명</td></tr>`).join('')}</tbody></table></div>`; return; }
+    if (a === 'addRow') { const last = rows.at(-1); const lo = last ? (last.hi ?? last.lo + 5e7) : 0; rows.push({ lo, hi: lo + 5e7, a: null, n: null }); draw(); return; }
+    if (a === 'recFill') { rows.forEach(b => { b.a = rec(b, true); b.n = rec(b, false); }); draw(); return; }
+    if (a === 'clear') { rows.forEach(b => { b.a = b.n = null; }); draw(); return; }
     if (e.target === m || a === 'close') { m.remove(); return; }
-    if (a === 'clear') m.querySelectorAll('[data-cap]').forEach(i => i.value = '');
-    if (a === 'ok' || a === 'clear') { const o = {}; m.querySelectorAll('[data-cap]').forEach(i => { if (i.value.trim() !== '' && !isNaN(+i.value)) o[i.dataset.cap] = +i.value; });
+    if (a === 'ok') { if (rows.some(b => b.hi != null && b.hi <= b.lo)) { alert('구간 끝은 시작보다 커야 합니다.'); return; }
       try { new RegExp($('capAud').value); S.auditRx = $('capAud').value || S.auditRx; } catch (er) {}
-      if (Object.keys(o).length) S.caps[k] = o; else delete S.caps[k]; m.remove(); renderAll(true); } };
+      S.capRows = rows.sort((x, z) => x.lo - z.lo); m.remove(); renderAll(true); } };
 }
 // 판정 기준 설정 (중복 제외 시간 · 서브 자리수 · 빈자리 이름 규칙)
 function openSettings() {
