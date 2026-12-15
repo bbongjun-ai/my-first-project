@@ -1597,10 +1597,16 @@ function recBands(all) {
   const top = Math.max(bs.at(-1) + 1e7, Math.ceil(am.at(-1) / 1e7) * 1e7);   // 마지막 행 끝 = 가장 큰 보수(천만원 올림)
   return bs.map((lo, i) => ({ lo, hi: i + 1 < bs.length ? bs[i + 1] : top, a: null, n: null }));
 }
-// 1인 연속 배정 상한 (근무일): 짧게 여러 인원이 나눠 가도록 · 3주는 보수 10억 초과만
+// 업무별 배정 가능 기간 상한 (근무일): 업무가 계속 늘어지지 않게 · 3주는 보수 10억 초과만
 const BLOCKS = [[5e7, 2, '2일'], [1e8, 3, '3일'], [3e8, 5, '5일'], [5e8, 5, '1주'], [1e9, 10, '2주'], [Infinity, 15, '3주']];
 const wbsAmt = w => ((S.R.byWbs.get(w) || []).find(l => l.amt > 0) || {}).amt || 0;
 const blockOf = w => { const a = wbsAmt(w); const b = BLOCKS.find(([lim]) => a <= lim) || BLOCKS.at(-1); return { n: b[1], label: b[2] }; };
+// 업무의 추천 배정 가능 날짜: 기간 안에서 그 업무가 처음 배정된 날부터 상한(근무일)까지
+function jobWin(w, dates) {
+  const wd = dates.filter(d => !isWE(d)), ls = S.R.byWbs.get(w) || [];
+  let i = wd.findIndex(d => ls.some(l => l.days[d])); if (i < 0) i = 0;
+  return new Set(wd.slice(i, i + blockOf(w).n));
+}
 function capJobs(dates0) {
   const okW = S.dept ? deptPartnerJobs().okW : null, dates = dates0 || periodDates(), J = new Map();
   for (const l of S.R.lines) { if (isInternal(l.wbs) || (okW && !okW.has(l.wbs))) continue;
@@ -1789,11 +1795,11 @@ function buildRec(lines, dates) {
       const free = wdays.filter(d => pday(p2, d) === 0 && !unav(p2, d));
       return { p: p2, free, on: expOn(p2, g.line.wbs) };
     }).filter(z => z.free.length >= Math.min(2, nd)).sort((a, z) => (z.on - a.on) || (z.free.length - a.free.length));   // 3-3 경험 시간 → 빈 날
-    // 짧게 여러 인원: 1인 상한(보수 규모별 2일~3주) 안에서 나눠 배정
-    const blk = blockOf(g.line.wbs), cutDays = new Set(g.cuts.map(x => x[0])), taken = new Set(); let left = nd; const reps = [];
+    // 업무 배정 가능 기간(보수 규모별 2일~3주) 안의 날만, 여러 인원에게 나눠 배정
+    const blk = blockOf(g.line.wbs), win = jobWin(g.line.wbs, dates), cutDays = new Set(g.cuts.map(x => x[0])), taken = new Set(); let left = nd; const reps = [];
     for (const c of cands) {
       if (left <= 0) break;
-      const fd = c.free.filter(d => !taken.has(d)); const k = Math.min(blk.n, left, fd.length);
+      const fd = c.free.filter(d => !taken.has(d) && win.has(d)); const k = Math.min(left, fd.length);   // 업무 배정 가능 기간 안에서만
       if (k < Math.min(2, left)) continue;
       const pick = fd.sort((a, z) => (cutDays.has(z) - cutDays.has(a)) || a.localeCompare(z)).slice(0, k).sort();
       const alloc = pick.map(d => [d, T8]); pick.forEach(d => taken.add(d)); left -= k;
@@ -1801,9 +1807,9 @@ function buildRec(lines, dates) {
       for (const [d, h] of alloc) { if (rl) sv(rl, d, h); else extra.set(c.p + '|' + d, h); }
       addH(g.line.wbs, k * T8); reps.push(c.p);
       out.push({ type: 'rep', P: g.P, rp: c.p, on: c.on, line: g.line, week: g.week, alloc, total: k * T8, cutTotal: total * k / nd,
-        why: `${g.P.split('|')[1]}님 제외분 ${fmt(total)}h 보충 → 하루 8h × ${k}일 (1인 상한 ${blk.label} · 보수 ${won(wbsAmt(g.line.wbs))}) · 업무 강도 ${idx0(g.x).toFixed(2)}배` });
+        why: `${g.P.split('|')[1]}님 제외분 ${fmt(total)}h 보충 → 하루 8h × ${k}일 (업무 배정 가능 기간 ${blk.label} · 보수 ${won(wbsAmt(g.line.wbs))}) · 업무 강도 ${idx0(g.x).toFixed(2)}배` });
     }
-    if (!reps.length) { g.note = '그 주 2일 이상 종일 비어 있는 같은 부서·직급 인원 없음'; continue; }
+    if (!reps.length) { g.note = '업무 배정 가능 기간 안에 종일 비어 있는 같은 부서·직급 인원 없음'; continue; }
     g.rep = reps.join(',');
   }
   for (const it of out) if (it.type === 'dup') {
@@ -1846,6 +1852,7 @@ function capRecItems(dates) {
   const out = [], jobs = capJobs(dates), room = new Map();
   for (const x of jobs) { const c = capOf(x); if (c != null && x.pp < c) room.set(x.wbs, c - x.pp); }
   const used = new Set();   // 대체로 채운 사람|날
+  const wins = new Map(); const winOf = w => { if (!wins.has(w)) wins.set(w, jobWin(w, dates)); return wins.get(w); };
   const gCnt = (w, g) => new Set((S.R.byWbs.get(w) || []).filter(l => GBASE(l.grade) === g && dates.some(d => l.days[d])).map(l => l.person)).size;
   for (const x of jobs) {
     const c = capOf(x); if (c == null || x.pp <= c) continue;
@@ -1869,7 +1876,7 @@ function capRecItems(dates) {
       for (const d of ds) {
         const other = (S.R.byPerson.get(l.person) || []).some(o => o !== l && o.days[d]);
         if (other || isWE(d) || unav(l.person, d) || used.has(l.person + '|' + d)) continue;   // 그날 다른 업무가 있으면 대체 불필요
-        const tg = [...room.entries()].filter(([w, r]) => r > 0 && w !== x.wbs && (perW[w] || 0) < blockOf(w).n)   // 1인 상한(보수 규모별)
+        const tg = [...room.entries()].filter(([w, r]) => r > 0 && w !== x.wbs && winOf(w).has(d))   // 그 업무의 배정 가능 기간 안의 날만
           .map(([w, r]) => ({ w, r, cont: w === lastW ? 1 : 0, on: (S.R.byPerson.get(l.person) || []).some(o => o.wbs === w) ? 1 : 0, gn: gCnt(w, g) }))
           .sort((a, b) => (b.cont - a.cont) || (b.on - a.on) || (a.gn - b.gn) || (b.r - a.r))[0];   // 상한까지는 같은 업무에 이어서
         if (!tg) continue;
