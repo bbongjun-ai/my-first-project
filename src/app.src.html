@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 외부 통신 차단: 이 파일 안의 스크립트/스타일만 사용, 네트워크 요청 금지 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>스케줄 중복 조정 v29</title>
+<title>스케줄 중복 조정 v30</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 11.5px/1.45 "NanumBarunGothic", "나눔바른고딕", "Nanum Barun Gothic", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #1a1a1a; background: #f5f5f5; }
@@ -210,7 +210,7 @@
 <body>
 <aside>
   <div class="logo">Deloitte<span>.</span></div>
-  <div class="appname">스케줄 중복 조정 v29</div>
+  <div class="appname">스케줄 중복 조정 v30</div>
   <nav id="tabs" hidden>
     <div class="grp">스케줄 관리</div>
     <button data-tab="all" class="on">스케줄 현황 <span class="cnt g" id="edCnt" title="수정 내역"></span></button>
@@ -1140,9 +1140,7 @@ function renderAll(keep) {
     // 본부 업무 분석: 일자별 어사인 밀집도(그래프 + 업무별 일자 표) + 계약금액 대비 인원 배정 순위 (GAS* 내부 업무 제외)
     let wl0 = S.R.lines.filter(l => !isInternal(l.wbs)), pnote = '';
     if (S.dept) {   // 부서 선택 시: 그 부서 소속 Partner가 Partner인 WBS만 (참여 인원은 부서와 무관하게 전체)
-      const ptrs = new Set(S.R.lines.filter(l => l.dept === S.dept && (GBASE(l.grade) === 'PTR' || /파트너|partner/i.test(l.grade))).map(l => l.name));
-      const wp = new Map(); for (const l of wl0) if (l.partner && !wp.has(l.wbs)) wp.set(l.wbs, l.partner);
-      const okW = new Set([...wp].filter(([, pt]) => [...ptrs].some(n => n && pt.includes(n))).map(([w]) => w));
+      const { ptrs, okW } = deptPartnerJobs();
       wl0 = wl0.filter(l => okW.has(l.wbs));
       pnote = ` · ${esc(S.dept)} 소속 Partner ${ptrs.size}명(${[...ptrs].slice(0, 4).map(esc).join(', ')}${ptrs.size > 4 ? ' 외' : ''})이 Partner인 업무`;
     }
@@ -1156,7 +1154,7 @@ function renderAll(keep) {
     // 주차별 어사인 밀집도 (월~일)
     const wks = [...new Set(dates.map(weekStart))];
     rows.forEach(x => { x.wn = {}; x.wl = {}; let pk = 0, pw0 = ''; for (const d in x.day) { const w = weekStart(d); (x.wl[w] = x.wl[w] || []).push(...x.day[d].map(l => [l, d])); }
-      for (const w in x.wl) { const n2 = new Set(x.wl[w].map(([l]) => l.person)).size; x.wn[w] = n2; if (n2 > pk) { pk = n2; pw0 = w; } } x.peak = pk; x.peakW = pw0; });
+      for (const w in x.wl) { const n2 = new Set(x.wl[w].filter(([l]) => REC_GRADES.includes(GBASE(l.grade))).map(([l]) => l.person)).size;   /* M·SN·SF만 인원 수 */ x.wn[w] = n2; if (n2 > pk) { pk = n2; pw0 = w; } } x.peak = pk; x.peakW = pw0; });
     const dens = wks.map(w => { const ps = new Set(); let hh = 0, nw = 0; for (const x of rows) if (x.wl[w]) { nw++; for (const [l, d] of x.wl[w]) { ps.add(l.person); hh += l.days[d]; } } return { w, n: ps.size, h: hh, nw }; });
     const mxY = Math.max(1, ...dens.map(x => Math.max(x.n, x.nw)));
     const GW = 760, GH = 150, gl = 30, gr = 16, gb = 26, gt = 16, step = (GW - gl - gr) / Math.max(1, wks.length - 1 || 1);
@@ -1194,7 +1192,7 @@ function renderAll(keep) {
       ...wks.map(w => ({ key: 'w' + w, w: 62, label: `${+w.slice(5, 7)}/${+w.slice(8)}<span class="wd">주</span>`,
         get: r => r.wn[w] || null, html: r => r.wn[w] ? r.wn[w] + '명' : '',
         cls: r => { const n2 = r.wn[w] || 0, c = capFor(S.caps[S.from + '~' + S.to], r); return (n2 ? 'cntc den' + Math.min(4, Math.ceil(n2 / Math.max(1, r.peak) * 4)) : '') + (S.denWeek === w ? ' denpick' : '') + (c != null && n2 > c ? ' capx' : ''); },
-        attr: r => r.wl[w] ? `data-tip="${esc(`${r.wbs} ${r.proj} · ${w} 주 ${r.wn[w]}명\n` + [...new Set(r.wl[w].map(([l]) => l))].map(l => `• ${l.grade} ${l.name} ${fmt([0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (l.days[addDays(w, i)] || 0), 0))}h`).join('\n'))}"` : '' })),
+        attr: r => r.wl[w] ? `data-tip="${esc(`${r.wbs} ${r.proj} · ${w} 주 M·SN·SF ${r.wn[w] || 0}명\n` + [...new Set(r.wl[w].map(([l]) => l))].map(l => `• ${l.grade} ${l.name} ${fmt([0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (l.days[addDays(w, i)] || 0), 0))}h`).join('\n'))}"` : '' })),
     ], rows);
     const capKey = S.from + '~' + S.to, cap = S.caps[capKey], capOf = r => capFor(cap, r);
     const capOver = cap ? rows.filter(r => { const c = capOf(r); return c != null && Object.values(r.wn).some(n2 => n2 > c); }) : [];
@@ -1224,7 +1222,7 @@ function renderAll(keep) {
       <div class="card" style="padding:8px 10px;margin-bottom:6px;flex:none"><h3>주차별 어사인 밀집도 <span class="muted" style="font-weight:normal"><b style="color:#26890D">━ 배정 인원</b> · <b style="color:#0076A8">┅ 진행 업무 수</b> · 주 클릭: 그 주 업무만 보기${S.denWeek ? ` · <b style="color:#c4232b">${S.denWeek} 주 선택됨</b> <a href="#" id="denClr">해제</a>` : ''}</span></h3>
         ${svg}<p class="legend" style="margin:0">최다 밀집 주: ${peakW && peakW.n ? `<b>${peakW.w} 주</b> ${peakW.n}명 · ${peakW.nw}개 업무 · ${fmt(peakW.h)}h` : '-'}</p></div>
       <div class="card" style="padding:8px 10px;margin-bottom:6px;flex:none"><h3>직급별 보유 인원 대비 어사인 수요 (M·SN·SF) <span class="muted" style="font-weight:normal">칸 = 어사인 수요(배정 시간÷40h, 명) / 보유 인원 · 아래 % = 수요÷보유 · <span style="background:#7d0d12;color:#fff">&nbsp;300% 초과&nbsp;</span> <span style="background:#c4232b;color:#fff">&nbsp;200% 초과&nbsp;</span> <span style="background:#f08080;color:#5a0a0e">&nbsp;150% 초과&nbsp;</span> <span style="background:#fde2e2;color:#c4232b">100% 초과 부족</span> <span style="background:#e3f1cc">80~100% 적정</span> <span style="background:#fff1c2">50% 미만 여유</span></span></h3>${gTbl}</div>
-      <p class="legend">업무 ${rows.length}개 (GAS로 시작하는 내부 업무 제외${pnote}) · 계약금액 높은 순 · 주차 칸 = 그 주 배정 인원 수 (업무별 최다 대비 진하기) · 커서: 인원</p>` + tableHtml('den') + `</div><div class="splitter" id="splitter" title="드래그하여 크기 조절"></div>${right}</div>`;
+      <p class="legend">업무 ${rows.length}개 (GAS로 시작하는 내부 업무 제외${pnote}) · 계약금액 높은 순 · 주차 칸 = 그 주 배정 인원 수(M·SN·SF만) (업무별 최다 대비 진하기) · 커서: 인원</p>` + tableHtml('den') + `</div><div class="splitter" id="splitter" title="드래그하여 크기 조절"></div>${right}</div>`;
   } else if (S.tab === 'idle') {
     const rows = idleRows;
     makeTable('idle', [
@@ -1553,6 +1551,12 @@ const weekFree = (p, d) => [0, 1, 2, 3, 4].map(i => addDays(weekStart(d), i)).fi
 const BAND = 5e7, bandOf = amt => Math.floor((amt || 0) / BAND);
 const bandLabel = b => { const f = v => v === 0 ? '0' : (v % 1e8 === 0 ? v / 1e8 + '억' : (v >= 1e8 ? Math.floor(v / 1e8) + '억 ' : '') + (v % 1e8) / 1e4 + '만'); return `${f(b * BAND)} ~ ${f((b + 1) * BAND)} 미만`; };
 const isAudit = r => { const t = [r.proj, r.wbs, ((S.R.byWbs.get(r.wbs) || [])[0] || {}).eng].join(' ').replace(/비감사|non[-\s]?audit/gi, ''); return new RegExp(S.auditRx, 'i').test(t); };   // '비감사'는 감사로 보지 않음
+// 선택 부서 소속 Partner가 Partner인 업무 (GAS* 내부 업무 제외)
+function deptPartnerJobs() {
+  const ptrs = new Set(S.R.lines.filter(l => l.dept === S.dept && (GBASE(l.grade) === 'PTR' || /파트너|partner/i.test(l.grade))).map(l => l.name));
+  const wp = new Map(); for (const l of S.R.lines) if (!isInternal(l.wbs) && l.partner && !wp.has(l.wbs)) wp.set(l.wbs, l.partner);
+  return { ptrs, okW: new Set([...wp].filter(([, pt]) => [...ptrs].some(n => n && pt.includes(n))).map(([w]) => w)) };
+}
 function capFor(cap, r) {
   if (!cap) return null;
   const v = cap[(isAudit(r) ? 'a' : 'n') + bandOf(r.amt)];
@@ -1562,7 +1566,8 @@ function openCaps() {
   const k = S.from + '~' + S.to, c = S.caps[k] || {}, old = document.querySelector('.modal-bg'); if (old) old.remove();
   // 스케줄 현황에 포함된 업무(선택 부서 기준)의 보수로 구간 만들기
   const jobs = new Map();
-  for (const l of S.R.lines) if ((!S.dept || l.dept === S.dept) && !jobs.has(l.wbs)) jobs.set(l.wbs, l);
+  const okW = S.dept ? deptPartnerJobs().okW : null;   // 부서 선택 시: 그 부서 소속 Partner가 담당인 업무만
+  for (const l of S.R.lines) if (!isInternal(l.wbs) && (!okW || okW.has(l.wbs)) && !jobs.has(l.wbs)) jobs.set(l.wbs, l);
   const all = [...jobs.values()].map(l => { const f = (S.R.byWbs.get(l.wbs) || []).find(z => z.amt != null) || l;
     return { wbs: l.wbs, proj: f.proj, client: f.client || ((S.R.byWbs.get(l.wbs) || []).find(z => z.client) || {}).client || '', amt: f.amt || 0 }; });
   all.forEach(r => { r.b = bandOf(r.amt); r.au = isAudit(r); });
@@ -1572,7 +1577,7 @@ function openCaps() {
   const cnt = (b, au) => { const n = list(b, au).length; return `<td style="text-align:center">${n ? `<a href="#" data-cl="${b}|${au ? 1 : 0}">${n}개</a>` : '<span class="muted">0</span>'}</td>`; };
   const m = document.createElement('div'); m.className = 'modal-bg';
   m.innerHTML = `<div class="modal" style="max-width:760px"><header>기간별 주간 최대 인원 기준 — ${S.from} ~ ${S.to}</header><div class="body">
-    <p class="muted">스케줄 현황 업무${S.dept ? `(${esc(S.dept)})` : ''} ${all.length}개의 보수로 5천만원 단위 구간을 만들었습니다 · 빈칸이면 경고 없음 · 업무 수 클릭: 업무 목록<br>감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함</p>
+    <p class="muted">${S.dept ? `${esc(S.dept)} 소속 Partner 담당 업무` : '전체 업무'} ${all.length}개의 보수로 5천만원 단위 구간을 만들었습니다 · 빈칸이면 경고 없음 · 업무 수 클릭: 업무 목록<br>감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함</p>
     <div style="max-height:46vh;overflow:auto"><table><thead><tr><th>보수 구간</th><th>감사 업무</th><th>감사 최대 인원</th><th>비감사 업무</th><th>비감사 최대 인원</th></tr></thead><tbody>
     ${bands.map(b => `<tr><td>${bandLabel(b)}</td>${cnt(b, true)}${cell('a' + b)}${cnt(b, false)}${cell('n' + b)}</tr>`).join('')}</tbody></table></div>
     <div id="capList" style="margin-top:8px"></div></div>
