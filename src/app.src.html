@@ -1036,7 +1036,7 @@ function renderAll(keep) {
   const weeks = [...new Set(dates.map(weekStart))];
   const w52Rows = [], w52People = new Set(); const seen2 = new Set();
   for (const l of lines) {
-    if (seen2.has(l.person)) continue; seen2.add(l.person);
+    if (seen2.has(l.person) || isExec(l.grade)) continue; seen2.add(l.person);   // Partner·Director·SM 제외
     const pd = R.personDay.get(l.person);
     for (const w of weeks) {
       const days = [...Array(7)].map((_, i) => pd[addDays(w, i)] || 0);
@@ -1055,7 +1055,7 @@ function renderAll(keep) {
   // 유휴 인원: 평일 하루 합계 < 8h
   const idleRows = [], seen3 = new Set(), wd = dates.filter(d => !isWE(d));
   for (const l of lines) {
-    if (seen3.has(l.person)) continue; seen3.add(l.person);
+    if (seen3.has(l.person) || isExec(l.grade)) continue; seen3.add(l.person);   // Partner·Director·SM 제외
     const pd = R.personDay.get(l.person); let n = 0, gap = 0;
     let big = 0;
     for (const d of wd) { const v = pd[d] || 0; if (v < q(IDLE)) { n++; gap += q(IDLE) - v; if (q(IDLE) - v >= q(S.idleMin || 0)) big++; } }
@@ -1410,6 +1410,8 @@ const NET_MODES = { hours: '함께한 업무의 상대 투입시간', count: '�
 // 직급: 영문 부분만 직급(뒤 숫자는 연차), 표시 순서와 색
 const GBASE = g => ((String(g).trim().match(/^[A-Za-z]+/) || [String(g).trim()])[0] || '').toUpperCase();
 const GORD = ['M', 'SN', 'SF', 'CN', 'PTR', 'SM'];
+// Partner / Director / SM 직급
+const isExec = g => ['PTR', 'P', 'DIR', 'D', 'SM'].includes(GBASE(g)) || /partner|파트너|director|디렉터|이사|상무|전무/i.test(String(g));
 const gRank = b => { const i = GORD.indexOf(b); return i < 0 ? 50 : i; };
 // M·SN·SF: 서로 잘 구분되는 3색 / 그 외 직급(PTR·D·CN·SC 등): 검정 계열 명암
 const GCOL = { M: ['#86BC25', '#000'], SN: ['#0076A8', '#fff'], SF: ['#ED8B00', '#000'], PTR: ['#000', '#fff'], D: ['#262626', '#fff'], CN: ['#4d4d4d', '#fff'], SC: ['#6e6e6e', '#fff'], SM: ['#595959', '#fff'] };
