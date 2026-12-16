@@ -239,6 +239,7 @@
 <div class="bar" id="bar" hidden>
   <span><label>부서</label> <select id="dept"></select></span>
   <span><label>기간</label> <input type="date" id="from"> ~ <input type="date" id="to"></span>
+  <button class="ghost" id="unfocusTop" hidden data-tip="기간·필터는 그대로 두고 보기만 원래대로">← 원래 화면</button>
   <button class="ghost" id="reset">초기화</button>
   <span class="muted" id="info"></span>
 </div>
@@ -1343,6 +1344,7 @@ function renderAll(keep) {
   if ($('idGo')) $('idGo').onclick = () => { const f = $('idFrom').value || S.R.dates[0], t = $('idTo').value || S.R.dates[S.R.dates.length - 1];
     S.from = f <= t ? f : t; S.to = f <= t ? t : f; $('from').value = S.from; $('to').value = S.to;
     S.idleMode = $('idMode').value; S.idleMin = Math.max(0, parseFloat($('idMin').value) || 0); renderAll(); };
+  $('unfocusTop').hidden = !S.focus;
   if ($('unfocus')) $('unfocus').onclick = () => { S.focus = null; renderAll(); };
   if ($('undup')) $('undup').onclick = () => { S.dupOnly = false; renderAll(); };
   if ($('dupBtn')) $('dupBtn').onclick = () => { S.dupOnly = !S.dupOnly; renderAll(); };
@@ -2586,6 +2588,7 @@ document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.
 $('dept').onchange = e => { S.dept = e.target.value; renderAll(); };
 $('from').onchange = e => { S.from = e.target.value || S.R.dates[0]; if (S.to < S.from) { S.to = S.from; $('to').value = S.to; } renderAll(); };
 $('to').onchange = e => { S.to = e.target.value || S.R.dates[S.R.dates.length - 1]; if (S.to < S.from) { S.from = S.to; $('from').value = S.from; } renderAll(); };
+$('unfocusTop').onclick = () => { S.focus = null; renderAll(); };
 $('reset').onclick = () => { S.dept = ''; S.focus = null; S.dupOnly = false; S.from = S.R.dates[0]; S.to = S.R.dates[S.R.dates.length - 1]; S.tables = {};
   $('dept').value = ''; $('from').value = S.from; $('to').value = S.to; renderAll(); };
 $('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (!b) return; S.tab = b.dataset.tab; renderAll(); };
