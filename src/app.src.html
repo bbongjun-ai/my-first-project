@@ -947,7 +947,7 @@ function buildPatchedXlsx() {
     const dim = sx.getElementsByTagName('dimension')[0], maxR = Math.max(...[...sd.children].map(r => +r.getAttribute('r')));
     if (dim && dim.getAttribute('ref')) { const rg = XLSX.utils.decode_range(dim.getAttribute('ref')); if (rg.e.r + 1 < maxR) { rg.e.r = maxR - 1; dim.setAttribute('ref', XLSX.utils.encode_range(rg)); } }
   }
-  const enc = x => new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + new XMLSerializer().serializeToString(x));
+  const enc = x => new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + new XMLSerializer().serializeToString(x).replace(/^\s*<\?xml[^>]*\?>\s*/, ""));
   sf.content = enc(sx); sf.size = sf.content.length;
   if (fRemoved && find('xl/calcChain.xml')) {   // 수식을 숫자로 바꾼 경우 계산 체인 제거 (엑셀 복구 경고 방지)
     C.utils.cfb_del(cfb, find('xl/calcChain.xml').name ? '/xl/calcChain.xml' : 'xl/calcChain.xml');
