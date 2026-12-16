@@ -284,7 +284,7 @@ const nowStr = () => { const t = new Date(), p2 = n => String(n).padStart(2, '0'
 const S = { R: null, file: '', buf: null, wb: null, tab: 'all', dept: '', from: '', to: '', tables: {}, focus: null, edits: new Map(),
   minJob: 2,        // 1-1: 이 시간 이하로 붙은 잡은 중복 개수에서 제외
   subLen: 7,        // 1-11: Eng. Code가 없을 때 WBS 앞 몇 자리가 같으면 같은 엔게이지먼트로 볼지
-  inch: new Map(), inchOrig: new Map(), ack: new Map(), memo: new Map(), caps: {}, capRows: [], cur: null,
+  inch: new Map(), inchOrig: new Map(), ack: new Map(), memo: new Map(), caps: {}, capRows: [], field: new Map(), cur: null,
   phRx: '빈자리|펜딩|pending|미정|TBD|^staff\\s*\\d|^STF\\d|^SF\\d$|^SN\\d$|^M\\d$',   // 1-5: 빈자리·펜딩·임의 인원 이름 규칙
   auditRx: '감사|audit' };   // 1-4: 감사 업무 판정 (WBS Code·프로젝트명)
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -1200,6 +1200,8 @@ function renderAll(keep) {
       { key: 'proj', label: '프로젝트명', w: 140, fix: 1, get: r => r.proj, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'mgr', label: 'EM', w: 70, fix: 1, get: r => r.mgr },
       { key: 'inch', label: 'ICA', w: 70, fix: 1, get: r => r.inch },
+      { key: 'field', label: '필드기간', w: 96, fix: 1, get: r => fieldTxt(r.wbs), html: r => S.field.has(r.wbs) ? `<span data-fld="${esc(r.wbs)}" class="lnk">${fieldTxt(r.wbs)}</span>` : `<span data-fld="${esc(r.wbs)}" class="muted" style="cursor:pointer">＋ 설정</span>`,
+        attr: () => 'data-tip="클릭: 필드기간 설정 · 추천 시 이 기간 안에서만 배정하고, 기간 밖 배정부터 줄입니다"' },
       { key: 'amt', label: '계약금액(보수)', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt), cls: () => 'b' },
       { key: 'peak', label: '최다 주', w: 64, fix: 1, num: 1, get: r => r.peak, attr: r => `data-tip="최다 배정 주 ${r.peakW} · ${r.peak}인·일"` },
       { key: 'pp', label: '기간 인원 합계', w: 84, fix: 1, num: 1, get: r => r.pp, html: r => { const c = capOf(r); return `${r.pp}${c != null ? ` <small>/ ${c}</small>` : ''}`; },
@@ -1352,6 +1354,7 @@ function renderAll(keep) {
   if ($('capSet')) $('capSet').onclick = openCaps;
   for (const id of ['denFrom', 'denTo']) if ($(id)) $(id).onchange = () => { let f = $('denFrom').value || S.from, t = $('denTo').value || S.to; if (f > t) [f, t] = [t, f];
     S.from = f; S.to = t; $('from').value = f; $('to').value = t; renderAll(); };   // 기간만 바뀌고 인원 기준은 그대로
+  document.querySelectorAll('[data-fld]').forEach(x => x.onclick = e => { e.stopPropagation(); openField(x.dataset.fld); });
   if ($('capRec')) $('capRec').onclick = () => { S.recRange = { from: S.from, to: S.to }; S.capRecOn = true; S.tab = 'rec';
     if (!S.tables.rec) S.tables.rec = { sort: null, f: {} }; S.tables.rec.f.type = new Set(['기준 초과 조정']); renderAll(); };
   if ($('capBtn')) $('capBtn').onclick = () => { S.capOnly = !S.capOnly; renderAll(true); };
@@ -1603,8 +1606,26 @@ const BLOCKS = [[5e7, 2, '2일'], [1e8, 3, '3일'], [3e8, 5, '5일'], [5e8, 5, '
 const wbsAmt = w => ((S.R.byWbs.get(w) || []).find(l => l.amt > 0) || {}).amt || 0;
 const blockOf = w => { const a = wbsAmt(w); const b = BLOCKS.find(([lim]) => a <= lim) || BLOCKS.at(-1); return { n: b[1], label: b[2] }; };
 // 업무의 추천 배정 가능 날짜: 기간 안에서 그 업무가 처음 배정된 날부터 상한(근무일)까지
+const fieldTxt = w => { const f = S.field.get(w); return f ? `${f.from.slice(5).replace('-', '/')}~${f.to.slice(5).replace('-', '/')}` : ''; };
+const inField = (w, d) => { const f = S.field.get(w); return !f || (d >= f.from && d <= f.to); };
+// 필드기간 설정 (업무별, 이 화면에서만 유지)
+function openField(w) {
+  const f = S.field.get(w) || {}, old = document.querySelector('.modal-bg'); if (old) old.remove();
+  const ls = (S.R.byWbs.get(w) || []).filter(l => periodDates().some(d => l.days[d])), ds = S.R.dates.filter(d => ls.some(l => l.days[d]));
+  const m = document.createElement('div'); m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal" style="min-width:420px"><header>필드기간 — ${esc(w)} ${esc(((S.R.byWbs.get(w) || [])[0] || {}).proj || '')}</header><div class="body mf">
+    <label>시작 <input type="date" id="fdF" value="${f.from || ''}"></label><label>종료 <input type="date" id="fdT" value="${f.to || ''}"></label>
+    <p class="muted" style="margin:6px 0 0">현재 배정: ${ds.length ? ds[0] + ' ~ ' + ds.at(-1) + ` (${ds.length}일)` : '없음'}<br>스케쥴 추천 때 이 업무는 필드기간 안에서만 배정하고, 기준을 넘으면 필드기간 밖 배정부터 줄입니다.</p></div>
+    <div class="ft"><button class="ghost" data-a="clr">해제</button><span style="flex:1"></span><button class="ghost" data-a="close">취소</button><button data-a="ok">저장</button></div></div>`;
+  document.body.appendChild(m); m.addEventListener('keydown', e => e.stopPropagation());
+  m.onclick = e => { const a = e.target.dataset.a; if (e.target === m || a === 'close') { m.remove(); return; }
+    if (a === 'clr') { S.field.delete(w); m.remove(); renderAll(true); return; }
+    if (a === 'ok') { let fr = $('fdF').value, to = $('fdT').value; if (!fr || !to) { alert('시작일과 종료일을 입력하세요.'); return; } if (fr > to) [fr, to] = [to, fr];
+      S.field.set(w, { from: fr, to }); m.remove(); renderAll(true); } };
+}
 function jobWin(w, dates) {
   const wd = dates.filter(d => !isWE(d)), ls = S.R.byWbs.get(w) || [];
+  if (S.field.has(w)) return new Set(wd.filter(d => inField(w, d)));   // 필드기간이 있으면 그 기간 전체
   let i = wd.findIndex(d => ls.some(l => l.days[d])); if (i < 0) i = 0;
   return new Set(wd.slice(i, i + blockOf(w).n));
 }
@@ -1864,10 +1885,10 @@ function capRecItems(dates) {
     const nDays = l => dates.filter(d => l.days[d]).length;
     const gc = {}; for (const l of ls) gc[GBASE(l.grade)] = (gc[GBASE(l.grade)] || 0) + nDays(l);
     const cand = [];
-    for (const l of ls) if (!keep(l)) for (const d of dates) if (l.days[d]) cand.push({ l, d, dup: dupRaw(l.person, d) ? 1 : 0, nd: nDays(l), h: l.days[d] });
+    for (const l of ls) for (const d of dates) if (l.days[d] && (!keep(l) || !inField(x.wbs, d))) cand.push({ l, d, out: inField(x.wbs, d) ? 0 : 1, dup: dupRaw(l.person, d) ? 1 : 0, nd: nDays(l), h: l.days[d] });   // 필드기간 밖은 최고 직급·ICA도 줄임
     const pick = new Map();
     while (ex > 0 && cand.length) {
-      cand.sort((a, b) => (b.dup - a.dup) || (gc[GBASE(b.l.grade)] - gc[GBASE(a.l.grade)]) || (a.nd - b.nd) || (a.h - b.h) || a.d.localeCompare(b.d));
+      cand.sort((a, b) => (b.out - a.out) || (b.dup - a.dup) || (gc[GBASE(b.l.grade)] - gc[GBASE(a.l.grade)]) || (a.nd - b.nd) || (a.h - b.h) || a.d.localeCompare(b.d));
       const z = cand.shift(); gc[GBASE(z.l.grade)]--;
       if (!pick.has(z.l)) pick.set(z.l, []); pick.get(z.l).push(z.d); ex--;
     }
@@ -1887,7 +1908,22 @@ function capRecItems(dates) {
       const byW = {}; for (const r of reps) (byW[r.w] = byW[r.w] || []).push(r.d);
       out.push({ type: 'cap', P: l.person, line: l, days: ds, reps, cut: ds.reduce((a, d) => a + l.days[d], 0),
         note: (reps.length ? Object.entries(byW).map(([w, xs]) => `→ ${w} ${dayRanges(xs)} 8h`).join(' · ') : '대체 배정 없음 (기준 여유 업무 없음)') + (dupN ? ` · 중복일 ${dupN}일은 다른 업무 유지` : ''),
-        why: `${x.wbs} 기간 인원 합계 ${x.pp}인·일 > 기준 ${c}인·일 (${capRowOf(x).label} · ${x.au ? '감사' : '비감사'}) → ${x.pp - c}인·일 축소 · 최고 직급·ICA 유지 · ${g} 인원이 많은 순으로 조정` });
+        why: `${x.wbs} 기간 인원 합계 ${x.pp}인·일 > 기준 ${c}인·일 (${capRowOf(x).label} · ${x.au ? '감사' : '비감사'}) → ${x.pp - c}인·일 축소${S.field.has(x.wbs) ? ` · 필드기간(${fieldTxt(x.wbs)}) 밖 배정부터` : ''} · 최고 직급·ICA 유지 · ${g} 인원이 많은 순으로 조정` });
+    }
+  }
+  // 필드기간이 있는 업무: 기간 밖 배정을 같은 사람의 필드기간 안 빈 날로 옮김 (기준 초과 조정으로 이미 뺀 날은 제외)
+  const picked = new Set(out.map(o => o.days.map(d => o.line.row + '|' + d)).flat());
+  for (const x of jobs) {
+    const f = S.field.get(x.wbs); if (!f) continue;
+    const fdays = S.R.dates.filter(d => d >= f.from && d <= f.to && !isWE(d));
+    for (const l of (S.R.byWbs.get(x.wbs) || []).filter(l => isRG(l.person))) {
+      const outD = dates.filter(d => l.days[d] && !inField(x.wbs, d) && !picked.has(l.row + '|' + d)); if (!outD.length) continue;
+      const pd = S.R.personDay.get(l.person) || {}, reps = [];
+      const free = fdays.filter(d => !pd[d] && !unav(l.person, d) && !used.has(l.person + '|' + d));
+      for (const d of outD) { const t = free.shift(); if (!t) break; used.add(l.person + '|' + t); reps.push({ d: t, w: x.wbs }); }
+      out.push({ type: 'cap', kind: 'field', P: l.person, line: l, days: outD, reps, cut: outD.reduce((a, d) => a + l.days[d], 0),
+        note: reps.length ? `→ ${x.wbs} 필드기간 안 ${dayRanges(reps.map(r => r.d))} 8h로 이동${reps.length < outD.length ? ` · ${outD.length - reps.length}일은 빈 날 없어 제외만` : ''}` : '필드기간 안에 빈 날 없음 (제외만)',
+        why: `${x.wbs} 필드기간 ${f.from} ~ ${f.to} 밖 배정 ${outD.length}일 → 필드기간 안으로 이동` });
     }
   }
   return out;
@@ -1899,7 +1935,7 @@ function renderRec(lines, dates0) {
   if (!rg) { S.recList = []; return head + `<div class="card"><p class="muted">추천 대상 기간을 설정하고 [추천 보기]를 누르세요. 기간이 짧을수록 빨리 계산됩니다.</p></div>`; }
   const dates = R0.dates.filter(d => d >= rg.from && d <= rg.to);
   const RC = buildRec(lines, dates); S.recList = RC.out;
-  if (S.capRows.some(b => b.a != null || b.n != null)) RC.out.push(...capRecItems(dates));
+  if (S.capRows.some(b => b.a != null || b.n != null) || S.field.size) RC.out.push(...capRecItems(dates));
   const reps = RC.out.filter(x => x.type === 'rep');
   const dupN = RC.out.filter(x => x.type === 'dup'), bal = RC.out.filter(x => x.type === 'bal'), add = RC.out.filter(x => x.type === 'add');
   const dupDays = new Set(dupN.map(x => x.P + '|' + x.d)).size;
@@ -1922,7 +1958,7 @@ function renderRec(lines, dates0) {
   const GM = new Map();
   for (const x of RC.out) {
     const k = x.type === 'dup' ? ['dup', x.P, x.line.wbs, x.drops.map(z => z.l.wbs).sort().join(','), x.repNote || ''].join('|')
-      : x.type === 'rep' ? ['rep', x.rp, x.line.wbs, x.P].join('|') : x.type === 'cap' ? ['cap', x.line.row].join('|') : x.type === 'bal' ? ['bal', x.line.row].join('|') : ['add', x.wbs].join('|');
+      : x.type === 'rep' ? ['rep', x.rp, x.line.wbs, x.P].join('|') : x.type === 'cap' ? ['cap', x.line.row, x.kind || ''].join('|') : x.type === 'bal' ? ['bal', x.line.row].join('|') : ['add', x.wbs].join('|');
     if (!GM.has(k)) GM.set(k, { key: k, type: x.type, items: [], P: x.P, rp: x.rp, line: x.line, wbs: x.wbs, x: x.x, why: x.why, repNote: x.repNote, on: x.on, pool: x.pool, need: x.need, cut: 0, days: [] });
     const g = GM.get(k); g.items.push(x);
     if (x.type === 'dup') { g.days.push(x.d); g.cut += x.drops.reduce((a, z) => a + z.h, 0); g.dropsW = [...new Set([...(g.dropsW || []), ...x.drops.map(z => z.l.wbs + '\u0001' + (z.l.proj || ''))])]; }
