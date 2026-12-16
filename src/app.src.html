@@ -154,6 +154,7 @@
   .modal input.h { width: 80px; text-align: right; }
   .tip { position: fixed; z-index: 60; background: #1a1a1a; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 11px; pointer-events: none; white-space: pre; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   td[data-tip] { cursor: help; }
+  td[data-fld], td [data-fld] { cursor: pointer !important; }
   td.sel { background: #e3f1cc !important; outline: 1px solid #26890D; outline-offset: -1px; }
   .wk input.h { width: 62px; }
   .wk td.c { padding: 2px 4px; }
@@ -1201,7 +1202,7 @@ function renderAll(keep) {
       { key: 'mgr', label: 'EM', w: 70, fix: 1, get: r => r.mgr },
       { key: 'inch', label: 'ICA', w: 70, fix: 1, get: r => r.inch },
       { key: 'field', label: '필드기간', w: 96, fix: 1, get: r => fieldTxt(r.wbs), html: r => S.field.has(r.wbs) ? `<span data-fld="${esc(r.wbs)}" class="lnk">${fieldTxt(r.wbs)}</span>` : `<span data-fld="${esc(r.wbs)}" class="muted" style="cursor:pointer">＋ 설정</span>`,
-        attr: () => 'data-tip="클릭: 필드기간 설정 · 추천 시 이 기간 안에서만 배정하고, 기간 밖 배정부터 줄입니다"' },
+        attr: r => `data-fld="${esc(r.wbs)}" data-tip="클릭: 필드기간 설정 · 추천 시 이 기간 안에서만 배정하고, 기간 밖 배정부터 줄입니다"` },   // 칸 전체 클릭
       { key: 'amt', label: '계약금액(보수)', w: 105, fix: 1, num: 1, get: r => r.amt, text: r => won(r.amt), html: r => won(r.amt), cls: () => 'b' },
       { key: 'peak', label: '최다 주', w: 64, fix: 1, num: 1, get: r => r.peak, attr: r => `data-tip="최다 배정 주 ${r.peakW} · ${r.peak}인·일"` },
       { key: 'pp', label: '기간 인원 합계', w: 84, fix: 1, num: 1, get: r => r.pp, html: r => { const c = capOf(r); return `${r.pp}${c != null ? ` <small>/ ${c}</small>` : ''}`; },
@@ -1354,7 +1355,6 @@ function renderAll(keep) {
   if ($('capSet')) $('capSet').onclick = openCaps;
   for (const id of ['denFrom', 'denTo']) if ($(id)) $(id).onchange = () => { let f = $('denFrom').value || S.from, t = $('denTo').value || S.to; if (f > t) [f, t] = [t, f];
     S.from = f; S.to = t; $('from').value = f; $('to').value = t; renderAll(); };   // 기간만 바뀌고 인원 기준은 그대로
-  document.querySelectorAll('[data-fld]').forEach(x => x.onclick = e => { e.stopPropagation(); openField(x.dataset.fld); });
   if ($('capRec')) $('capRec').onclick = () => { S.recRange = { from: S.from, to: S.to }; S.capRecOn = true; S.tab = 'rec';
     if (!S.tables.rec) S.tables.rec = { sort: null, f: {} }; S.tables.rec.f.type = new Set(['기준 초과 조정']); renderAll(); };
   if ($('capBtn')) $('capBtn').onclick = () => { S.capOnly = !S.capOnly; renderAll(true); };
@@ -1609,6 +1609,9 @@ const blockOf = w => { const a = wbsAmt(w); const b = BLOCKS.find(([lim]) => a <
 const fieldTxt = w => { const f = S.field.get(w); return f ? `${f.from.slice(5).replace('-', '/')}~${f.to.slice(5).replace('-', '/')}` : ''; };
 const inField = (w, d) => { const f = S.field.get(w); return !f || (d >= f.from && d <= f.to); };
 // 필드기간 설정 (업무별, 이 화면에서만 유지)
+// 표는 스크롤 때 다시 그려지므로 문서 전체에서 클릭을 받음
+document.addEventListener('mousedown', e => { if (e.button !== 0) return; const x = e.target.closest && e.target.closest('[data-fld]'); if (!x) return; e.stopPropagation(); e.preventDefault(); const w = x.dataset.fld; setTimeout(() => openField(w), 0); }, true);
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-fld]')) { e.stopPropagation(); e.preventDefault(); } }, true);
 function openField(w) {
   const f = S.field.get(w) || {}, old = document.querySelector('.modal-bg'); if (old) old.remove();
   const ls = (S.R.byWbs.get(w) || []).filter(l => periodDates().some(d => l.days[d])), ds = S.R.dates.filter(d => ls.some(l => l.days[d]));
