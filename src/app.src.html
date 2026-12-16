@@ -673,8 +673,8 @@ function openDupDetail(person, d) {
   m.innerHTML = `<div class="modal wk" style="max-width:1100px"><header>중복 어사인 — ${esc(name)} (${esc(grade)}) · ${days[0]} ~ ${days[4].slice(5)} (월~금)</header>
     <div class="body"><p style="margin:0 0 8px">선택 칸 일괄 입력 <input class="h" id="wkAll" placeholder="시간"> <button class="ghost" id="wkApply">선택 칸에 적용</button> <button class="ghost" id="wkClr">선택 칸 비우기</button>
       <span class="muted">· 칸을 드래그해 여러 칸 선택 · 숫자 수정 후 [저장]</span></p>
-    <table><thead><tr><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th>${days.map(x => `<th class="${x === d ? 'cur' : ''}" style="text-align:right">${x.slice(5).replace('-', '/')} (${WD[wdi(x)]})</th>`).join('')}<th style="text-align:right">주 합계</th></tr></thead><tbody>
-    ${ls.map((l, r) => `<tr><td>${dupWbs.has(l.wbs) ? '<b>' + esc(l.wbs) + '</b>' : esc(l.wbs)}</td><td>${esc(l.proj)}</td><td class="n">${won(l.amt)}</td>
+    <table><thead><tr><th>WBS Code</th><th>Client</th><th style="text-align:right">계약금액</th>${days.map(x => `<th class="${x === d ? 'cur' : ''}" style="text-align:right">${x.slice(5).replace('-', '/')} (${WD[wdi(x)]})</th>`).join('')}<th style="text-align:right">주 합계</th></tr></thead><tbody>
+    ${ls.map((l, r) => `<tr><td>${dupWbs.has(l.wbs) ? '<b>' + esc(l.wbs) + '</b>' : esc(l.wbs)}</td><td>${esc(l.client || l.proj)}</td><td class="n">${won(l.amt)}</td>
       ${days.map((x, c) => `<td class="c n${x === d ? ' cur' : ''}" data-r="${r}" data-c="${c}">${inR(x) ? `<input class="h" data-r="${r}" data-c="${c}" value="${l.days[x] == null ? '' : l.days[x] / Q}">` : '<span class="muted">-</span>'}</td>`).join('')}
       <td class="n" id="wkR${r}"></td></tr>`).join('')}
     <tr><td colspan="3"><b>일 합계</b></td>${days.map((x, c) => `<td class="n tot" id="wkC${c}"></td>`).join('')}<td class="n tot" id="wkT"></td></tr></tbody></table>
@@ -694,7 +694,7 @@ function openDupDetail(person, d) {
           if (!G.has(k)) G.set(k, { pl, days: [] }); G.get(k).days.push(x); }
         const noRep = z => `<span class="muted">${isInternal(z.l.wbs) ? '내부 업무(대체 불필요)' : recOK(person) ? '종일 비어 있는 같은 부서·직급 인원 없음' : '추천 대상 직급 아님'}</span>`;
         return `<table><thead><tr><th>날짜</th><th>유지 (하루 8h 전담)</th><th>그날 제외</th><th>대체 추천 인원 (8h)</th><th></th></tr></thead><tbody>${[...G.values()].map(g => `<tr><td><b>${dayRanges(g.days)}</b></td>
-          <td><b>${esc(g.pl.keep.wbs)}</b> <span class="muted">${esc(g.pl.keep.proj || '')}</span></td><td>${g.pl.drops.map(z => `${esc(z.l.wbs)} <span class="muted">${esc(z.l.proj || '')}</span>`).join('<br>')}</td>
+          <td><b>${esc(g.pl.keep.wbs)}</b> <span class="muted">${esc(g.pl.keep.client || g.pl.keep.proj || '')}</span></td><td>${g.pl.drops.map(z => `${esc(z.l.wbs)} <span class="muted">${esc(z.l.client || z.l.proj || '')}</span>`).join('<br>')}</td>
           <td>${g.pl.drops.map(z => z.rep ? `<b>${esc(z.rep.split('|')[1])}</b> ${gTag(z.rep.split('|')[0])} → ${esc(z.l.wbs)}` : noRep(z)).join('<br>')}</td>
           <td><button class="ghost" data-dplan="${g.days.join(',')}">이 안 적용${g.days.length > 1 ? ` (${g.days.length}일)` : ''}</button></td></tr>`).join('')}</tbody></table>`; })()}`; })()}</div>
     <div class="ft"><button class="ghost" data-a="ackD">확인함 (이 날)</button><button class="ghost" data-a="ackW">확인함 (이 주)</button><span style="flex:1"></span><button class="ghost" data-a="close">닫기</button><button class="ghost" data-a="me">중복 업무 보기</button><button class="ghost" data-a="all">중복 업무 전체 인원 보기</button><button data-a="save">저장</button></div></div>`;
@@ -737,7 +737,7 @@ function openDupDetail(person, d) {
         if ((p.v == null ? null : q(p.v)) !== (l.days[x] ?? null)) setHours(l, x, p.v); });
       m.remove(); renderAll(true);
     }
-    if (a === 'me' || a === 'all') { m.remove(); S.focus = { mode: a, person, d, wbs: dupWbs, name, grade }; S.tab = 'all';
+    if (a === 'me' || a === 'all') { m.remove(); if (!S.focus) { const w0 = $('wrap_all'); S.focusBack = { tab: S.tab, cur: S.cur, w: w0 ? [w0.scrollTop, w0.scrollLeft] : null, m: $('main').scrollTop }; } S.focus = { mode: a, person, d, wbs: dupWbs, name, grade }; S.tab = 'all';
       renderAll(); }
   };
 }
@@ -1349,7 +1349,7 @@ function renderAll(keep) {
     S.from = f <= t ? f : t; S.to = f <= t ? t : f; $('from').value = S.from; $('to').value = S.to;
     S.idleMode = $('idMode').value; S.idleMin = Math.max(0, parseFloat($('idMin').value) || 0); renderAll(); };
   $('unfocusTop').hidden = !S.focus;
-  if ($('unfocus')) $('unfocus').onclick = () => { S.focus = null; renderAll(); };
+  if ($('unfocus')) $('unfocus').onclick = unfocus;
   if ($('undup')) $('undup').onclick = () => { S.dupOnly = false; renderAll(); };
   if ($('dupBtn')) $('dupBtn').onclick = () => { S.dupOnly = !S.dupOnly; renderAll(); };
   if ($('djBtn')) $('djBtn').onclick = () => { S.djOn = !S.djOn; renderAll(); };
@@ -2592,7 +2592,11 @@ document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.
 $('dept').onchange = e => { S.dept = e.target.value; renderAll(); };
 $('from').onchange = e => { S.from = e.target.value || S.R.dates[0]; if (S.to < S.from) { S.to = S.from; $('to').value = S.to; } renderAll(); };
 $('to').onchange = e => { S.to = e.target.value || S.R.dates[S.R.dates.length - 1]; if (S.to < S.from) { S.from = S.to; $('from').value = S.from; } renderAll(); };
-$('unfocusTop').onclick = () => { S.focus = null; renderAll(); };
+// 중복 업무 보기 → 보던 화면(탭·스크롤 위치) 그대로 복귀
+function unfocus() { const b = S.focusBack; S.focus = null; S.focusBack = null;
+  if (b) { S.tab = b.tab; S.cur = b.cur; } renderAll();
+  if (b) { const w = $('wrap_' + S.tab); if (w && b.w) { w.scrollTop = b.w[0]; w.scrollLeft = b.w[1]; w.dispatchEvent(new Event('scroll')); } $('main').scrollTop = b.m; } }
+$('unfocusTop').onclick = unfocus;
 $('reset').onclick = () => { S.dept = ''; S.focus = null; S.dupOnly = false; S.from = S.R.dates[0]; S.to = S.R.dates[S.R.dates.length - 1]; S.tables = {};
   $('dept').value = ''; $('from').value = S.from; $('to').value = S.to; renderAll(); };
 $('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (!b) return; S.tab = b.dataset.tab; renderAll(); };
