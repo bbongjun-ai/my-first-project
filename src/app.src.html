@@ -515,6 +515,10 @@ function parseIn(str) {
 }
 function setHours(l, d, v) {
   const key = l.row + '|' + d, ov = l.days[d] || 0, nv = v == null ? 0 : q(v);
+  if (!S.noUndo) {   // Ctrl+Z: 한 번의 동작(같은 처리 묶음)에서 바뀐 칸을 한 단계로 기록
+    if (!S.ub) { S.ub = []; (S.undo || (S.undo = [])).push(S.ub); if (S.undo.length > 200) S.undo.shift(); queueMicrotask(() => { S.ub = null; }); }
+    S.ub.push([l, d, l.days[d]]);
+  }
   if (!S.edits.has(key)) S.edits.set(key, { line: l, d, orig: l.days[d] });
   if (v == null) delete l.days[d]; else l.days[d] = nv;
   const pd = S.R.personDay.get(l.person); pd[d] = (pd[d] || 0) - ov + nv; if (!pd[d]) delete pd[d];
@@ -2559,7 +2563,7 @@ function openWb(wb, fileName, buf) {
   const today = new Date().toISOString().slice(0, 10), w0 = weekStart(today), w1 = addDays(w0, 6), d0 = R.dates[0], d1 = R.dates[R.dates.length - 1];
   let pf = d0, pt = d1;
   if (S.recRange) { pf = S.recRange.from; pt = S.recRange.to; } else if (w1 >= d0 && w0 <= d1) { pf = w0 < d0 ? d0 : w0; pt = w1 > d1 ? d1 : w1; }
-  Object.assign(S, { R, wb, buf, edits: new Map(), focus: null, file: fileName, dept: dDept, from: pf, to: pt, tables: {}, inch: new Map(), inchOrig: new Map(), memo: new Map(), cur: null, inchLog: [] });
+  Object.assign(S, { R, wb, buf, undo: [], ub: null, edits: new Map(), focus: null, file: fileName, dept: dDept, from: pf, to: pt, tables: {}, inch: new Map(), inchOrig: new Map(), memo: new Map(), cur: null, inchLog: [] });
   try { S.ack = new Map(Object.entries(JSON.parse(localStorage.getItem('scheduleV.ack') || '{}'))); } catch (e) { S.ack = new Map(); }
   $('dept').innerHTML = '<option value="">전체</option>' + depts.map(d => `<option>${esc(d)}</option>`).join('');
   for (const id of ['from', 'to']) { $(id).min = R.dates[0]; $(id).max = R.dates[R.dates.length - 1]; }
@@ -2668,6 +2672,14 @@ function openMovePerson(A, B) {
   };
 }
 // Esc: 열린 팝업 닫기 → 메뉴 → 중복 잡 보기 해제
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.key !== 'z' && e.key !== 'Z' && e.code !== 'KeyZ')) return;
+  if (!S.R || document.querySelector('.modal-bg') || e.target.matches('input,textarea,select')) return;
+  e.preventDefault(); const st = (S.undo || []).pop();
+  if (!st || !st.length) return;
+  S.noUndo = true; try { for (const [l, d, v] of st.slice().reverse()) setHours(l, d, v == null ? null : v / Q); } finally { S.noUndo = false; }
+  renderAll(true);
+});
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const mb = document.querySelector('.modal-bg'); if (mb) { mb.remove(); return; }
   const cm = document.querySelector('.ctx'); if (cm) { cm.remove(); return; } if (document.querySelector('.pop')) { closePop(); return; }
   if (S.tab === 'all' && S.djOn && !e.target.matches('input,textarea,select')) { S.djOn = false; renderAll(true); } });
