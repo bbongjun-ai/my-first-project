@@ -2154,6 +2154,15 @@ function openRankCalc(w) {
 }
 // ── EP(Partner) / EM(Manager) / ICA(In-charge) 배정 현황 ──
 const ROLES = [['partner', 'EP (Partner)'], ['manager', 'EM (Manager)'], ['incharge', 'ICA (In-charge)']];
+// 이름 → 사람: 동명이인이면 ① 그 업무에 배정된 사람 ② 역할에 맞는 직급(EP=Partner, EM=Director·SM, ICA=그 외) ③ 그래도 여럿이면 미확정
+const isPtrG = g => ['PTR', 'P'].includes(GBASE(g)) || /partner|파트너/i.test(g), isDirSmG = g => ['DIR', 'D', 'SM'].includes(GBASE(g)) || /director|디렉터/i.test(g);
+function resolveRole(nm, k, w, byName) {
+  const ps = byName.get(nm) || []; if (ps.length <= 1) return ps[0] || null;
+  const fit = p => { const g = p.split('|')[0]; return k === 'partner' ? isPtrG(g) : k === 'manager' ? isDirSmG(g) : !isPtrG(g) && !isDirSmG(g); };
+  const onJob = ps.filter(p => (S.R.byWbs.get(w) || []).some(l => l.person === p));
+  for (const set of [onJob.filter(fit), ps.filter(fit), onJob]) if (set.length === 1) return set[0];
+  return null;
+}
 function renderRoles(lines, dates) {
   const R = S.R;
   const mode = S.roleMode || 'dept', useDept = mode === 'dept' && S.dept;
@@ -2164,16 +2173,18 @@ function renderRoles(lines, dates) {
   const data = {};
   for (const [k] of ROLES) {
     const mp = new Map();
-    for (const w of ws) { const x = info(w); for (const nm of String(x[k]).split(/[,/;·\n]+/).map(t => t.trim()).filter(Boolean)) { const a = mp.get(nm) || { nm, ws: [], amt: 0 }; a.ws.push(x); a.amt += x.amt || 0; mp.set(nm, a); } }
-    data[k] = [...mp.values()].map(a => { const ps = byName.get(a.nm) || []; return { ...a, grade: ps.map(p => p.split('|')[0]).join(', '), dept: [...new Set(ps.map(deptOf))].join(', ') }; })
+    for (const w of ws) { const x = info(w); for (const nm of String(x[k]).split(/[,/;·\n]+/).map(t => t.trim()).filter(Boolean)) {
+      const p = resolveRole(nm, k, w, byName), key = p || nm;
+      const a = mp.get(key) || { key, nm, p, ws: [], amt: 0 }; a.ws.push(x); a.amt += x.amt || 0; mp.set(key, a); } }
+    data[k] = [...mp.values()].map(a => { const ps = a.p ? [a.p] : (byName.get(a.nm) || []);
+      return { ...a, homo: (byName.get(a.nm) || []).length > 1, grade: ps.map(p => p.split('|')[0]).join(', '), dept: [...new Set(ps.map(deptOf))].join(', ') }; })
       .filter(a => !useDept || (a.dept && a.dept.split(', ').includes(S.dept)))   // 소속 본부 기준: 그 본부 소속 인원만
       .sort((x, y) => y.amt - x.amt || y.ws.length - x.ws.length);
   }
   S.roleData = data;
   const q0 = (S.roleQ || '').trim();
   // 특이 배정: EP인데 Partner 아님 / EM인데 Director·SM 아님 / ICA인데 Partner·Director
-  const isPtrG = g => ['PTR', 'P'].includes(GBASE(g)) || /partner|파트너/i.test(g), isDirSmG = g => ['DIR', 'D', 'SM'].includes(GBASE(g)) || /director|디렉터/i.test(g);
-  const odd = (k, a) => { const gs = a.grade ? a.grade.split(', ') : []; if (!gs.length) return '';
+  const odd = (k, a) => { const gs = a.grade ? a.grade.split(', ') : []; if (!gs.length || (!a.p && gs.length > 1)) return '';   // 동명이인 미확정은 판단 안 함
     if (k === 'partner' && !gs.some(isPtrG)) return 'EP인데 Partner 아님';
     if (k === 'manager' && !gs.some(isDirSmG)) return 'EM인데 Director·SM 아님';
     if (k === 'incharge' && gs.some(g => isPtrG(g) || ['DIR', 'D'].includes(GBASE(g)) || /director|디렉터/i.test(g))) return 'ICA인데 Partner·Director';
@@ -2181,22 +2192,22 @@ function renderRoles(lines, dates) {
   const card = (k, t) => { const rs = data[k].filter(a => !q0 || a.nm.includes(q0)); const tot = rs.reduce((a, x) => a + x.amt, 0);
     return `<div class="card"><h3>${t} <span class="muted" style="font-weight:normal">${rs.length}명 · 업무 ${rs.reduce((a, x) => a + x.ws.length, 0)}개 · 보수 ${won(tot)}원</span></h3>
     <div style="max-height:calc(100vh / ${ZOOM} - 300px);overflow:auto"><table class="rank"><tr><th>#</th><th>직급</th><th>성명</th><th style="text-align:right">업무 수</th><th style="text-align:right">보수 합계</th></tr>
-    ${rs.map((a, i) => { const o = odd(k, a); return `<tr data-role="${k}|${esc(a.nm)}" style="cursor:pointer${o ? ';background:#FFE699' : ''}"${o ? ` data-tip="${esc('특이 배정: ' + o)}"` : ''}><td>${i + 1}</td><td>${a.grade ? a.grade.split(', ').map(gTag).join(' ') : '<span class="muted">-</span>'}</td><td><b>${esc(a.nm)}</b></td><td class="n">${a.ws.length}</td><td class="n">${won(a.amt)}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">없음</td></tr>'}</table></div></div>`; };
+    ${rs.map((a, i) => { const o = odd(k, a);  return `<tr data-role="${k}|${esc(a.key)}" style="cursor:pointer${o ? ';background:#FFE699' : ''}"${o ? ` data-tip="${esc('특이 배정: ' + o)}"` : ''}><td>${i + 1}</td><td>${a.grade ? a.grade.split(', ').map(gTag).join(' ') : '<span class="muted">-</span>'}</td><td><b>${esc(a.nm)}</b>${a.homo ? ` <small class="muted" data-tip="${esc(a.p ? '동명이인 · ' + (deptOf(a.p) || '') + ' 소속으로 판단' : '동명이인 · 업무 배정·직급으로 구분하지 못함')}">${a.p ? '동명' : '동명?'}</small>` : ''}</td><td class="n">${a.ws.length}</td><td class="n">${won(a.amt)}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">없음</td></tr>'}</table></div></div>`; };
   return `<div class="desc"><b>EP/EM/ICA 배정</b> — 원본 F열(Partner)·G열(Manager)·H열(In-charge)을 기준으로 인원별로 맡은 <b>업무 수와 보수(계약금액) 합계</b>를 보여줍니다. GAS로 시작하는 내부 업무는 제외합니다. <span style="background:#FFE699;padding:0 4px">노란 행</span> = 특이 배정(EP가 Partner 아님 · EM이 Director/SM 아님 · ICA가 Partner/Director). <b>행을 클릭하면 세부 업무 정보</b>가 나옵니다. 직급은 같은 이름의 인원 정보로 표시합니다.</div>
     <div class="tool"><button class="${mode === 'dept' ? '' : 'ghost'}" data-rmode="dept">소속 본부 기준${S.dept ? ` (${esc(S.dept)})` : ''}</button><button class="${mode === 'all' ? '' : 'ghost'}" data-rmode="all">전체 기준</button>
       ${mode === 'dept' && !S.dept ? '<span class="warn-t" style="color:#8a6100">상단 [부서]에서 본부를 선택하면 그 본부 소속 인원만 보입니다 (지금은 전체 표시)</span>' : `<span class="muted">${mode === 'dept' ? '선택한 본부 소속 인원이 EP/EM/ICA로 지정된 업무' : '전체 부서의 EP/EM/ICA 지정 업무'}</span>`}
       <b style="margin-left:12px">성명 검색</b> <input id="roleQ" value="${esc(q0)}" placeholder="성명" style="width:140px"></div>
-    <div class="net" style="grid-template-columns:1fr 1fr 1fr">${ROLES.map(([k, t]) => card(k, t)).join('')}</div>`;
+    <div class="net" style="grid-template-columns:1fr 1fr;align-items:start"><div style="display:flex;flex-direction:column;gap:10px">${card('partner', ROLES[0][1])}${card('manager', ROLES[1][1])}</div><div>${card('incharge', ROLES[2][1])}</div></div>`;
 }
 function bindRoles() {
   $('roleQ').onchange = e => { S.roleQ = e.target.value; renderAll(true); };
   document.querySelectorAll('[data-rmode]').forEach(b => b.onclick = () => { S.roleMode = b.dataset.rmode; renderAll(true); });
   document.querySelectorAll('[data-role]').forEach(tr => tr.onclick = () => {
-    const [k, ...rest] = tr.dataset.role.split('|'), nm = rest.join('|'), a = S.roleData[k].find(x => x.nm === nm); if (!a) return;
+    const [k, ...rest] = tr.dataset.role.split('|'), nm = rest.join('|'), a = S.roleData[k].find(x => x.key === nm); if (!a) return;
     const dates = periodDates();
     const old = document.querySelector('.modal-bg'); if (old) old.remove();
     const m = document.createElement('div'); m.className = 'modal-bg';
-    m.innerHTML = `<div class="modal" style="max-width:1000px"><header>${esc(nm)} — ${ROLES.find(r => r[0] === k)[1]} 업무 ${a.ws.length}개 · 보수 ${won(a.amt)}원</header><div class="body" style="max-height:70vh;overflow:auto">
+    m.innerHTML = `<div class="modal" style="max-width:1000px"><header>${esc(a.nm)}${a.p ? ' (' + esc(a.p.split('|')[0]) + ' · ' + esc(deptOf(a.p) || '') + ')' : ''} — ${ROLES.find(r => r[0] === k)[1]} 업무 ${a.ws.length}개 · 보수 ${won(a.amt)}원</header><div class="body" style="max-height:70vh;overflow:auto">
       <table class="rank"><tr><th>WBS Code</th><th>프로젝트명</th><th style="text-align:right">계약금액</th><th>Client</th><th>업무기간</th><th style="text-align:right">배정 인원</th><th style="text-align:right">배정 시간</th></tr>
       ${a.ws.slice().sort((x, y) => (y.amt || 0) - (x.amt || 0)).map(x => { const ls = S.R.byWbs.get(x.wbs) || []; let hh = 0; const ps = new Set(); for (const l of ls) { const v = sumIn(l.days, dates); if (v) { hh += v; ps.add(l.person); } }
         return `<tr><td class="lnk" data-wbs="${esc(x.wbs)}">${esc(x.wbs)}</td><td>${esc(x.proj)}</td><td class="n">${won(x.amt)}</td><td>${esc(x.client)}</td><td>${x.start ? x.start.slice(2) + ' ~ ' + (x.end || '').slice(2) : '-'}</td><td class="n">${ps.size}명</td><td class="n">${fmt(hh) || 0}h</td></tr>`; }).join('')}</table>
