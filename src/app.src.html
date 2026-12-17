@@ -1735,12 +1735,20 @@ function capJobs(dates0) {
     if (isRG(l.person)) for (const d of dates) if (l.days[d]) x.ppl.add(d + '|' + l.person); }   // 일×사람 (인·일)
   const all = [...J.values()]; all.forEach(x => { x.au = isAudit(x); x.pp = x.ppl.size; }); return all;   // 기간 인원 합계 = 주별 배정 인원의 합
 }
+// 기간 인원 기준: 이 PC 브라우저에 저장 (보수 구간·기준·시즌·감사 판정)
+const CAPS_KEY = 'scheduleV.caps';
+function saveCaps() { try { localStorage.setItem(CAPS_KEY, JSON.stringify({ rows: S.capRows.map(b => ({ lo: b.lo, hi: b.hi, a: b.a, n: b.n })), season: S.capSeason || '', auditRx: S.auditRx })); } catch (e) {} }
+function loadCaps() { try { const o = JSON.parse(localStorage.getItem(CAPS_KEY) || 'null'); if (!o || !Array.isArray(o.rows)) return;
+  S.capRows = o.rows.filter(b => b && typeof b.lo === 'number'); S.capSeason = o.season || ''; if (o.auditRx) S.auditRx = o.auditRx; } catch (e) {} }
 function openCaps(host) {
   const panel = !!host;
   if (!panel) { const old = document.querySelector('.modal-bg'); if (old) old.remove(); }
   const all = capJobs();
   if (!S.capRows.length) S.capRows = recBands(all);
-  else if (all.some(x => !S.capRows.some(b => inBand(S.capRows, b, x.amt || 0))) || S.capRows.at(-1).hi == null) S.capRows = recBands(all);   // 구간 밖 업무가 있으면 전체가 들어가게 다시 추천
+  else if (all.some(x => !S.capRows.some(b => inBand(S.capRows, b, x.amt || 0))) || S.capRows.at(-1).hi == null) {   // 구간 밖 업무: 입력한 기준은 두고 처음·끝 구간만 넓힘
+    const mx = Math.max(0, ...all.map(x => x.amt || 0)), last = S.capRows.at(-1);
+    S.capRows[0].lo = Math.min(S.capRows[0].lo, 0); if (last.hi == null || last.hi < mx) last.hi = Math.max(last.lo + 1e7, Math.ceil(mx / 1e7) * 1e7);
+    if (all.some(x => !S.capRows.some(b => inBand(S.capRows, b, x.amt || 0)))) S.capRows = recBands(all); }
   if (!S.capRows.length) { const bs = [...new Set(all.map(r => Math.floor((r.amt || 0) / 5e7)))].sort((a, z) => a - z);   // 기본: 5천만원 단위, 이어지는 구간
     const full = bs.length ? Array.from({ length: bs.at(-1) - bs[0] + 1 }, (_, k) => bs[0] + k) : [];
     S.capRows = (full.length <= 20 ? full : bs).map((b, k, arr) => ({ lo: b * 5e7, hi: k === arr.length - 1 ? null : (arr[k + 1]) * 5e7, a: null, n: null })); }
@@ -1758,7 +1766,7 @@ function openCaps(host) {
   const commit = () => { if (!panel) return; if (rows.some(b => b.hi != null && b.hi <= b.lo)) { $('capOut').innerHTML = '<span style="color:#c4232b">구간 끝은 시작보다 커야 합니다.</span>'; return; }
     setTimeout(() => { const ae = document.activeElement, fk = ae && host.contains(ae) && ae.dataset.i != null ? `input.${[...ae.classList].find(c => /^c(lo|hi|a|n)$/.test(c))}[data-i="${ae.dataset.i}"]` : null, st = host.scrollTop;
       try { new RegExp($('capAud').value); S.auditRx = $('capAud').value || S.auditRx; } catch (er) {}
-      S.capRows = rows.slice().sort((x, z) => x.lo - z.lo); renderAll(true);
+      S.capRows = rows.slice().sort((x, z) => x.lo - z.lo); saveCaps(); renderAll(true);
       const nh = $('capPanel'); if (nh) { nh.scrollTop = st; const f = fk && nh.querySelector(fk); if (f) { f.focus(); f.select && f.select(); } } }, 0); };
   const draw = () => {
     const out = all.filter(x => !rows.some(b => inB(b, x)));
@@ -1819,7 +1827,7 @@ function openCaps(host) {
     if (!panel && (e.target === m || a === 'close')) { m.remove(); return; }
     if (a === 'ok') { if (rows.some(b => b.hi != null && b.hi <= b.lo)) { alert('구간 끝은 시작보다 커야 합니다.'); return; }
       try { new RegExp($('capAud').value); S.auditRx = $('capAud').value || S.auditRx; } catch (er) {}
-      S.capRows = rows.sort((x, z) => x.lo - z.lo); m.remove(); renderAll(true); } };
+      S.capRows = rows.sort((x, z) => x.lo - z.lo); saveCaps(); m.remove(); renderAll(true); } };
 }
 // 판정 기준 설정 (중복 제외 시간 · 서브 자리수 · 빈자리 이름 규칙)
 function openSettings() {
@@ -2666,7 +2674,7 @@ function openWb(wb, fileName, buf) {
   for (const id of ['from', 'to']) { $(id).min = R.dates[0]; $(id).max = R.dates[R.dates.length - 1]; }
   $('from').value = S.from; $('to').value = S.to; $('dept').value = S.dept;
   $('bar').hidden = $('tabs').hidden = $('dl').hidden = false; $('dupYelL').hidden = false;
-  loadStaff();
+  loadStaff(); if (!S.capRows.length) loadCaps();
   renderAll();
 }
 $('open').onclick = () => $('file').click();
