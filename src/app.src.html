@@ -1484,9 +1484,25 @@ function editRows() {   // 인원·일자별, 직접 수정한 업무만
 function downloadEdits() {
   const rows = editRows().sort((a, b) => a.d.localeCompare(b.d) || a.name.localeCompare(b.name, 'ko'));
   if (!rows.length && !S.inch.size) { alert('수정 내역이 없습니다.'); return; }
-  const aoa = [['부서', '직급', '성명', '일자', '변경 전 업무', '변경 전 시간', '변경 후 업무', '변경 후 시간']]
-    .concat(rows.map(r => [r.dept, r.grade, r.name, r.d, r.bw, r.bh / Q, r.aw, r.ah / Q]));
-  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [12, 8, 9, 11, 50, 11, 50, 11].map(w => ({ wch: w }));
+  // 인원·일자별로 줄어든 업무(변경 전)와 늘어난 업무(변경 후)를 시간 기준으로 짝지음
+  const g = new Map();
+  for (const e of S.edits.values()) { const k = e.line.person + '|' + e.d; if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
+  const cl = l => l.client || ((S.R.byWbs.get(l.wbs) || []).find(x => x.client) || {}).client || '';
+  const out = [];
+  for (const es of g.values()) {
+    const dn = [], up = [];
+    for (const e of es) { const dv = (e.line.days[e.d] || 0) - (e.orig || 0); if (dv < 0) dn.push({ l: e.line, h: -dv }); else if (dv > 0) up.push({ l: e.line, h: dv }); }
+    const [grade, name] = es[0].line.person.split('|'), d = es[0].d;
+    while (dn.length || up.length) {
+      const x = dn[0], y = up[0], h = x && y ? Math.min(x.h, y.h) : (x || y).h;
+      out.push([d, name, grade, x ? x.l.wbs : '', x ? cl(x.l) : '', y ? y.l.wbs : '', y ? cl(y.l) : '', h / Q]);
+      if (x) { x.h -= h; if (!x.h) dn.shift(); } if (y) { y.h -= h; if (!y.h) up.shift(); }
+    }
+  }
+  out.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1], 'ko'));
+  const aoa = [['변경일자', '이름', '직급', '변경전 WBS Code', '변경전 Client', '변경후 WBS Code', '변경후 Client', '시간']].concat(out);
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [11, 9, 8, 16, 24, 16, 24, 7].map(w => ({ wch: w }));
+  ws['!autofilter'] = { ref: 'A1:H' + aoa.length };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '수정 내역');
   if (S.inch.size) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['WBS Code', '프로젝트명', '인차지 변경 전', '인차지 변경 후']].concat([...S.inch].map(([w, v]) => [w, ((S.R.byWbs.get(w) || [])[0] || {}).proj, S.inchOrig.get(w) || '', v]))), '인차지 변경');
   saveBlob(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), S.file.replace(/\.[^.]+$/, '') + '_수정내역.xlsx');
