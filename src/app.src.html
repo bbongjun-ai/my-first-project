@@ -78,6 +78,7 @@
   .lnk { cursor: pointer; } .lnk:hover { color: #26890D; text-decoration: underline; }
   .info th { width: 120px; text-align: left; background: #f2f2f2; } .info td { text-align: left; }
   td.selc { background: #d6ebb4 !important; outline: 1px solid #26890D; outline-offset: -1px; }
+  td.copyc { outline: 2px dashed #26890D !important; outline-offset: -2px; }
   #body_all td[data-k^="d"] { user-select: none; }
   .fillbar { position: fixed; z-index: 45; background: #000; color: #fff; padding: 6px 8px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); display: flex; gap: 6px; align-items: center; font-size: 11px; }
   .fillbar input { width: 60px; text-align: right; } .fillbar button { padding: 2px 8px; }
@@ -560,8 +561,12 @@ function startFieldEdit(td, k, init) {
   const inp = td.querySelector('input'); inp.focus(); if (init == null) inp.select(); else inp.setSelectionRange(inp.value.length, inp.value.length);
   let done = false;
   const commit = (save, move) => { if (done) return; done = true;
-    if (save && inp.value.trim() !== cur) renameLine(r, { [k]: inp.value.trim() });
-    setTimeout(() => { renderAll(true); if (move) curMove(move); }, 0); };
+    if (save && inp.value.trim() !== cur) { const ch = { [k]: inp.value.trim() };
+      if (k === 'name' && !r.grade) { const hit = [...S.R.byPerson.keys()].filter(p => p.split('|')[1] === ch.name && p.split('|')[0]);
+        if (hit.length === 1) { ch.grade = hit[0].split('|')[0]; ch.dept = S.R.byPerson.get(hit[0])[0].dept || r.dept; } }
+      renameLine(r, ch); }
+    const needG = k === 'name' && save && r.name && !r.grade;
+    setTimeout(() => { renderAll(true); if (needG) { S.cur = { i: S.cur.i, k: 'grade' }; ensureCurVisible(); editCur(); } else if (move) curMove(move); }, 0); };
   inp.onkeydown = e => { e.stopPropagation();
     if (e.key === 'Enter') { e.preventDefault(); commit(true, e.shiftKey ? 'up' : 'down'); } else if (e.key === 'Tab') { e.preventDefault(); commit(true, e.shiftKey ? 'left' : 'right'); }
     else if (e.key === 'Escape') commit(false);
@@ -583,8 +588,8 @@ function renameLine(l, ch) {
 }
 function startEdit(td, init) {
   if (!td || td.querySelector('input')) return;
-  closeFill();
   const i = +td.parentNode.dataset.i, key = td.dataset.k, r = S.tables.all.rows[i], d = key.slice(1);
+  { const keep = S.sel && inSel(i, selKeys().indexOf(key)) ? S.sel : null; closeFill(); if (keep) { S.sel = keep; markSel(); } }
   S.cur = { i, k: key };
   const cur = r.days[d];
   td.innerHTML = `<input class="cell" value="${init != null ? esc(init) : cur == null ? '' : cur / Q}">`;
@@ -597,6 +602,8 @@ function startEdit(td, init) {
     setTimeout(() => { renderAll(true); if (move) curMove(move); else markCur(); }, 0);   // 저장 후 커서만 이동 (엑셀과 같음)
   };
   inp.onkeydown = e => { e.stopPropagation();
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && S.sel) { e.preventDefault(); const p = parseIn(inp.value);   // Ctrl+Enter: 선택한 모든 칸에 같은 값
+      if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); return; } done = true; fillSel(p.v); return; }
     if (e.key === 'Tab') { e.preventDefault(); commit(true, e.shiftKey ? 'left' : 'right'); }
     else if (e.key === 'Enter') { e.preventDefault(); commit(true, e.shiftKey ? 'up' : 'down'); }
     else if (e.key === 'Escape') commit(false);
@@ -617,6 +624,61 @@ function markSel() {
     for (let k = k0; k <= k1; k++) { const c = tr.querySelector(`td[data-k="${keys[k]}"]`); if (c) c.classList.add('selc'); } }
 }
 function closeFill() { const f = document.querySelector('.fillbar'); if (f) f.remove(); if (S.sel) { S.sel = null; markSel(); } }
+// ── 엑셀식 키보드 선택·복사·붙여넣기 ──
+const selBox = D => ({ i0: Math.min(D.i0, D.i1), i1: Math.max(D.i0, D.i1), k0: Math.min(D.k0, D.k1), k1: Math.max(D.k0, D.k1) });
+function inSel(i, k) { if (!S.sel || k < 0) return false; const b = selBox(S.sel); return i >= b.i0 && i <= b.i1 && k >= b.k0 && k <= b.k1; }
+function fillSel(v) {   // 선택 칸(없으면 커서 칸) 모두 같은 값 (v=null: 비움)
+  const keys = selKeys(), rows = S.tables.all.rows;
+  const b = S.sel ? selBox(S.sel) : (() => { const k = keys.indexOf(S.cur.k); return k < 0 ? null : { i0: S.cur.i, i1: S.cur.i, k0: k, k1: k }; })();
+  if (!b) return;
+  for (let i = b.i0; i <= b.i1; i++) { const row = rows[i]; if (!row) continue; for (let k = b.k0; k <= b.k1; k++) { const d = keys[k].slice(1);
+    if ((v == null ? null : q(v)) !== (row.days[d] ?? null)) setHours(row, d, v); } }
+  const f = document.querySelector('.fillbar'); if (f) f.remove(); renderAll(true);
+}
+// Ctrl+방향키: 엑셀처럼 데이터 끝까지 이동
+function jumpPos(i, k, dir) {
+  const ks = navKeys(), rows = S.tables.all.rows, has = (ii, kk) => { const key = ks[kk]; return /^d\d{4}-/.test(key) ? rows[ii].days[key.slice(1)] != null : true; };
+  const [di, dk] = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[dir];
+  let ki = ks.indexOf(k); const ok = (ii, kk) => ii >= 0 && ii < rows.length && kk >= 0 && kk < ks.length;
+  if (!ok(i + di, ki + dk)) return { i, k };
+  if (has(i, ki) && has(i + di, ki + dk)) { while (ok(i + di, ki + dk) && has(i + di, ki + dk)) { i += di; ki += dk; } }
+  else { i += di; ki += dk; while (!has(i, ki) && ok(i + di, ki + dk)) { i += di; ki += dk; } }
+  return { i, k: ks[ki] };
+}
+function selTsv() {
+  const keys = selKeys(), rows = S.tables.all.rows, cols = S.tables.all.cols;
+  if (S.sel) { const b = selBox(S.sel), out = [];
+    for (let i = b.i0; i <= b.i1; i++) { const a = []; for (let k = b.k0; k <= b.k1; k++) { const v = rows[i].days[keys[k].slice(1)]; a.push(v == null ? '' : v / Q); } out.push(a.join('\t')); }
+    return out.join('\r\n'); }
+  const c = cols.find(x => x.key === S.cur.k), row = rows[S.cur.i]; if (!c || !row) return '';
+  if (c.date) { const v = row.days[c.key.slice(1)]; return v == null ? '' : String(v / Q); }
+  return String(c.get(row) ?? '');
+}
+function pasteTsv(txt) {
+  const keys = selKeys(), rows = S.tables.all.rows;
+  const g = txt.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+  if (!g.length) return;
+  const one = g.length === 1 && g[0].length === 1;
+  const b = S.sel ? selBox(S.sel) : { i0: S.cur.i, k0: keys.indexOf(S.cur.k) };
+  if (b.k0 < 0) { alert('붙여넣기는 날짜 칸에만 할 수 있습니다.'); return; }
+  let bad = 0;
+  const put = (i, k, t) => { const row = rows[i]; if (!row || k >= keys.length) return; const p = parseIn(String(t).trim()); if (p.bad) { bad++; return; }
+    const d = keys[k].slice(1); if ((p.v == null ? null : q(p.v)) !== (row.days[d] ?? null)) setHours(row, d, p.v); };
+  if (one && S.sel) { for (let i = b.i0; i <= b.i1; i++) for (let k = b.k0; k <= b.k1; k++) put(i, k, g[0][0]); }
+  else g.forEach((a, di) => a.forEach((t, dk) => put(b.i0 + di, b.k0 + dk, t)));
+  renderAll(true);
+  if (bad) alert(`숫자가 아닌 값 ${bad}칸은 건너뛰었습니다. (0~24 숫자만 입력)`);
+}
+document.addEventListener('copy', e => {
+  if (!S.R || S.tab !== 'all' || !S.cur || document.querySelector('.modal-bg') || (e.target.matches && e.target.matches('input,textarea,select'))) return;
+  if (String(getSelection() || '').trim()) return;   // 화면 글자를 드래그해 고른 경우는 기본 복사
+  e.preventDefault(); e.clipboardData.setData('text/plain', selTsv());
+  const t = document.querySelectorAll('#body_all td.selc, #body_all td.curc'); t.forEach(x => x.classList.add('copyc')); setTimeout(() => t.forEach(x => x.classList.remove('copyc')), 600);
+});
+document.addEventListener('paste', e => {
+  if (!S.R || S.tab !== 'all' || !S.cur || document.querySelector('.modal-bg') || (e.target.matches && e.target.matches('input,textarea,select'))) return;
+  e.preventDefault(); pasteTsv(e.clipboardData.getData('text/plain') || '');
+});
 function openFill(x, y) {
   const D = S.sel, keys = selKeys();
   const k0 = Math.min(D.k0, D.k1), k1 = Math.max(D.k0, D.k1), i0 = Math.min(D.i0, D.i1), i1 = Math.max(D.i0, D.i1);
@@ -647,6 +709,8 @@ document.addEventListener('mousedown', e => {
   if (!td || e.button !== 0 || td.querySelector('input')) { if (!e.target.closest('.fillbar')) { const f = document.querySelector('.fillbar'); if (f && !td) closeFill(); } return; }
   const f = document.querySelector('.fillbar'); if (f) f.remove();
   const k = selKeys().indexOf(td.dataset.k), i = +td.parentNode.dataset.i;
+  if (e.shiftKey && S.anc && selKeys().indexOf(S.anc.k) >= 0) { e.preventDefault(); const a = S.anc; S.sel = { i0: a.i, k0: selKeys().indexOf(a.k), i1: i, k1: k }; S.cur = { ...a }; markSel(); markCur(); return; }
+  S.anc = { i, k: td.dataset.k };
   S.sel = { i0: i, k0: k, i1: i, k1: k, drag: true }; markSel();
 });
 document.addEventListener('mouseover', e => {
@@ -808,6 +872,7 @@ function addLine(anchor, info) {
   const R = S.R, person = info.grade + '|' + info.name;
   const nl = { row: 'N' + (S.newSeq = (S.newSeq || 0) + 1), isNew: true, wbs: anchor.wbs, proj: anchor.proj, amt: anchor.amt,
     dept: info.dept, grade: info.grade, name: info.name, person, days: {} };
+  for (const k of Object.keys(anchor)) if (!['row', 'isNew', 'newWbs', 'dept', 'grade', 'name', 'person', 'days'].includes(k) && !(k in nl)) nl[k] = anchor[k];   // 위 업무 정보 모두 이어받음
   if (info.job) Object.assign(nl, info.job, { newWbs: true });   // 새 WBS
   R.lines.splice(R.lines.indexOf(anchor) + 1, 0, nl);
   if (!R.byWbs.has(nl.wbs)) R.byWbs.set(nl.wbs, []); R.byWbs.get(nl.wbs).push(nl);
@@ -823,6 +888,14 @@ function delLine(l) {
   { const bw = S.R.byWbs.get(l.wbs); if (bw) bw.splice(bw.indexOf(l), 1); }
   const bp = S.R.byPerson.get(l.person); bp.splice(bp.indexOf(l), 1);
   if (!bp.length) { S.R.byPerson.delete(l.person); S.R.personDay.delete(l.person); }
+}
+// ＋: 바로 아래에 업무 정보를 이어받은 빈 행 추가 → 성명·직급 칸에 바로 입력
+function addRowInline(anchor) {
+  const nl = addLine(anchor, { dept: anchor.dept, grade: '', name: '' });
+  renderAll(true);
+  const i = S.tables.all.rows.indexOf(nl);
+  if (i < 0) { delLine(nl); renderAll(true); openAddLine(anchor); return; }   // 필터로 안 보이면 입력 창
+  S.cur = { i, k: 'name' }; ensureCurVisible(); editCur();
 }
 function openAddLine(anchor, newJob) {
   const people = [...S.R.byPerson.keys()];
@@ -910,7 +983,7 @@ function buildPatchedXlsx() {
   }
   // 추가한 행: 바로 위 원본 행(anchor) 아래에 삽입하고 아래 행 번호를 밀어냄
   const ins = []; let anchor = null;
-  for (const l of S.R.lines) { if (!l.isNew) anchor = l.row; else if (anchor) ins.push({ after: anchor, l }); }
+  for (const l of S.R.lines) { if (!l.isNew) anchor = l.row; else if (anchor && l.name) ins.push({ after: anchor, l }); }
   if (ins.length) {
     const shift = r => r + ins.filter(x => x.after < r).length;
     const shRef = str => String(str).replace(/(\$?[A-Z]{1,3}\$?)(\d+)(?![\d(])/g, (m0, a, n) => a + shift(+n));
@@ -2283,17 +2356,16 @@ function openHolEdit() {
 // ── 인원 설정: 휴직(기간)·퇴사(일자) → 해당 기간 업무 배정 삭제 ──
 // 휴직·퇴사 설정 저장 (이 PC 브라우저에만 저장, 서버 전송 없음)
 const STAFF_KEY = 'scheduleV.staff';
-// 휴직은 저장하지 않음(이번 화면에만 적용) · 퇴사만 이 PC에 저장해 다음 파일에 자동 적용
-function saveStaff() { try { const o = {}; for (const [p, x] of S.staff) if (x.quit) o[p] = { quit: true, qd: x.qd }; localStorage.setItem(STAFF_KEY, JSON.stringify(o)); return true; } catch (e) { alert('브라우저 저장소에 저장하지 못했습니다: ' + e.message); return false; } }
+// 휴직·퇴사 모두 이 PC에 저장해 다음 파일에 자동 적용 · 체크 해제 시 엑셀 원래 일정 복원
+function saveStaff() { try { const o = {}; for (const [p, x] of S.staff) if (x.quit || x.leave) o[p] = { quit: !!x.quit, qd: x.qd, leave: !!x.leave, lf: x.lf, lt: x.lt }; localStorage.setItem(STAFF_KEY, JSON.stringify(o)); return true; } catch (e) { alert('브라우저 저장소에 저장하지 못했습니다: ' + e.message); return false; } }
 function loadStaff() {
   S.staff = new Map(); let o = {};
   try { o = JSON.parse(localStorage.getItem(STAFF_KEY) || '{}') || {}; } catch (e) {}
   let n = 0, cells = 0;
   let dirty = false;
   for (const [p, x0] of Object.entries(o)) {
-    if (x0.leave) dirty = true;   // 예전에 저장된 휴직 설정은 무시하고 지움
-    if (!x0.quit) continue;
-    const x = { quit: true, qd: x0.qd };
+    if (!x0.quit && !x0.leave) continue;
+    const x = { quit: !!x0.quit, qd: x0.qd, leave: !!x0.leave, lf: x0.lf, lt: x0.lt };
     S.staff.set(p, x);
     if (!S.R.byPerson.has(p)) continue;
     let c = 0; for (const l of S.R.byPerson.get(p)) for (const d of Object.keys(l.days)) if (unav(p, d)) { setHours(l, d, null); c++; }
@@ -2308,7 +2380,7 @@ function renderStaff(lines) {
     .sort((a, b) => (a.dept || '').localeCompare(b.dept || '', 'ko') || gRank(GBASE(a.g)) - gRank(GBASE(b.g)) || a.n.localeCompare(b.n, 'ko'));
   const mn = R.dates[0], mx = R.dates[R.dates.length - 1];
   const q0 = (S.staffQ || '').trim();
-  let h = `<div class="tool"><b>인원 설정</b> <span class="muted">${S.dept ? esc(S.dept) : '전체 부서'} ${ppl.length}명 · 퇴사 설정만 이 PC 브라우저에 저장되어 다음 파일에 자동 적용(휴직은 저장 안 함) · 체크 해제 후 [적용] → 엑셀 원래 값으로 복원 · 휴직은 기간, 퇴사는 일자를 입력하고 체크한 뒤 [적용] → 해당 기간 스케줄 배정이 삭제됩니다 (수정 내역에 기록, [수정 모두 취소]로 되돌림 가능)</span>
+  let h = `<div class="tool"><b>인원 설정</b> <span class="muted">${S.dept ? esc(S.dept) : '전체 부서'} ${ppl.length}명 · 휴직·퇴사 설정은 이 PC 브라우저에 저장되어 다음 파일에 자동 적용 · 체크 해제 후 [적용] → 엑셀 원래 값으로 복원 · 휴직은 기간, 퇴사는 일자를 입력하고 체크한 뒤 [적용] → 해당 기간 스케줄 배정이 삭제됩니다 (수정 내역에 기록, [수정 모두 취소]로 되돌림 가능)</span>
     <input id="stQ" placeholder="성명 검색" value="${esc(q0)}" style="width:120px"><button id="stApply">적용</button></div>
     <div class="card" style="padding:0"><table class="rec"><thead><tr><th>부서</th><th>직급</th><th>성명</th><th>휴직</th><th>휴직 기간</th><th>퇴사</th><th>퇴사 일자</th><th>상태</th></tr></thead><tbody>
     ${ppl.filter(x => !q0 || x.n.includes(q0)).map(x => { const st = S.staff.get(x.p) || {};
@@ -2352,7 +2424,7 @@ function bindStaff() {
       st.applied = true; st.cleared = n; cells += n;
     }
     saveStaff();
-    alert(`${todo.length}명 적용 · 배정 ${cells}셀 삭제 (수정 내역에 기록)\n퇴사 설정만 이 PC 브라우저에 저장되어 다음 파일에 자동 적용됩니다. 휴직은 저장하지 않습니다.`); renderAll(true);
+    alert(`${todo.length}명 적용 · 배정 ${cells}셀 삭제 (수정 내역에 기록)\n휴직·퇴사 설정은 이 PC 브라우저에 저장되어 다음 파일에 자동 적용됩니다. 체크를 해제하고 [적용]하면 엑셀 원래 일정이 다시 보입니다.`); renderAll(true);
   };
 }
 // ── 인원별 업무 배정: 업무 수, 인차지 수, 함께 일하는 인원의 다양성(일관성) ──
@@ -2606,7 +2678,7 @@ document.addEventListener('click', e => {
   const fb = e.target.closest('.fb');
   if (fb) { e.stopPropagation(); const th = fb.closest('th'); openFilter(th.dataset.t, fb.dataset.fb, fb); return; }
   if (!e.target.closest('.pop')) closePop();
-  const ad = e.target.closest('[data-add]'); if (ad) { openAddLine(S.R.lines.find(l => String(l.row) === ad.dataset.add)); return; }
+  const ad = e.target.closest('[data-add]'); if (ad) { addRowInline(S.R.lines.find(l => String(l.row) === ad.dataset.add)); return; }
   const dl = e.target.closest('[data-del]'); if (dl) { const l = S.R.lines.find(x => x.row === dl.dataset.del); if (confirm(`추가한 행(${l.name})을 삭제할까요?`)) { delLine(l); renderAll(true); } return; }
   if (S.tab === 'w52') { const c = e.target.closest('#body_w52 td[data-k^="d"]'); if (c && c.dataset.tip) { const r = S.tables.w52.rows[+c.parentNode.dataset.i]; openDupDetail(r.person, addDays(r.w, +c.dataset.k.slice(1))); return; } }
   if (S.tab === 'idle') { const c = e.target.closest('#body_idle td.idle, #body_idle td.idle0'); if (c) { const r = S.tables.idle.rows[+c.parentNode.dataset.i]; openAssign(r.person, c.dataset.k.slice(1)); return; } }
@@ -2691,12 +2763,30 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; cons
 document.addEventListener('keydown', e => {
   if (!S.R) return;
   if (e.altKey && (e.key === 'j' || e.key === 'J' || e.code === 'KeyJ')) { e.preventDefault(); S.tab = 'all'; S.djOn = !S.djOn; renderAll(); return; }
-  if (S.tab !== 'all' || !S.cur || document.querySelector('.modal-bg') || e.target.matches('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (S.tab !== 'all' || !S.cur || document.querySelector('.modal-bg') || e.target.matches('input,textarea,select') || e.altKey) return;
+  const ctl = e.ctrlKey || e.metaKey;
   const mv = { ArrowRight: 'right', ArrowLeft: 'left', ArrowDown: 'down', ArrowUp: 'up' }[e.key];
-  if (mv) { e.preventDefault(); curMove(mv); return; }
+  if (mv) { e.preventDefault();
+    if (e.shiftKey) {   // Shift(+Ctrl)+방향키: 여러 칸 선택
+      const keys = selKeys(); if (keys.indexOf(S.cur.k) < 0) return;
+      const D = S.sel && !S.sel.drag ? S.sel : { i0: S.cur.i, k0: keys.indexOf(S.cur.k), i1: S.cur.i, k1: keys.indexOf(S.cur.k) };
+      let i = D.i1, k = D.k1;
+      if (ctl) { const p = jumpPos(i, keys[k], mv); i = p.i; k = keys.indexOf(p.k); if (k < 0) k = mv === 'left' ? 0 : keys.length - 1; }
+      else { if (mv === 'up') i--; else if (mv === 'down') i++; else if (mv === 'left') k--; else k++; }
+      D.i1 = Math.max(0, Math.min(S.tables.all.rows.length - 1, i)); D.k1 = Math.max(0, Math.min(keys.length - 1, k));
+      const f = document.querySelector('.fillbar'); if (f) f.remove(); S.sel = D; markSel();
+      const sv = S.cur; S.cur = { i: D.i1, k: keys[D.k1] }; ensureCurVisible(); S.cur = sv; markCur(); return; }
+    closeFill();
+    if (ctl) { S.cur = jumpPos(S.cur.i, S.cur.k, mv); ensureCurVisible(); } else curMove(mv);
+    S.anc = { ...S.cur }; return; }
+  if (ctl && e.key === 'Enter') { e.preventDefault(); const r0 = S.tables.all.rows[S.cur.i], k0 = S.cur.k;   // Ctrl+Enter: 커서 칸 값을 선택 칸 전체에
+    if (S.sel && /^d\d{4}-/.test(k0)) { const v = r0.days[k0.slice(1)]; fillSel(v == null ? null : v / Q); } return; }
+  if (ctl) return;
+  if (e.key === 'Escape' && S.sel) { closeFill(); return; }
   if (e.key === 'Tab') { e.preventDefault(); curMove(e.shiftKey ? 'left' : 'right'); return; }
   if (e.key === 'Enter') { e.preventDefault(); curMove(e.shiftKey ? 'up' : 'down'); return; }
   if (e.key === 'F2') { e.preventDefault(); editCur(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel) { e.preventDefault(); fillSel(null); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); const r = S.tables.all.rows[S.cur.i], k = S.cur.k;
     if (/^d\d{4}-/.test(k) && r.days[k.slice(1)] != null) { setHours(r, k.slice(1), null); renderAll(true); } else if (k === 'inch') { setInch(r.wbs, ''); renderAll(true); } return; }
   if (e.key === 'Process' || e.isComposing || e.keyCode === 229) { editCur(''); return; }   // 한글 입력(IME): 편집칸을 열고 조합은 그 칸으로
