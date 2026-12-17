@@ -163,6 +163,12 @@
   .wk td.c.sel input { background: #e3f1cc; }
   .wk td.c.cur, .wk th.cur { box-shadow: inset 0 0 0 2px #86BC25; }
   .wk td.c.chg input { background: #c9e59a; }
+  .wk td.qb { white-space: nowrap; padding: 3px 6px; text-align: center; }
+  .wk td.qb button { min-width: 48px; height: 26px; margin: 0 2px; padding: 0 10px; border-radius: 13px; border: 1px solid #26890D; background: #fff; color: #26890D; font-weight: 700; font-size: 12px; cursor: pointer; transition: background .12s, color .12s; }
+  .wk td.qb button:hover { background: #26890D; color: #fff; }
+  .wk td.qb button.z { border-color: #8c8c8c; color: #595959; }
+  .wk td.qb button.z:hover { background: #595959; color: #fff; }
+  .wk td.c.curk input { outline: 2px solid #26890D; outline-offset: -1px; }
   .wk .tot.over { color: #c4232b; }
   .wk .tot.okd { color: #26890D; }
   tr.wbsEnd td { border-bottom: 2px solid #000 !important; }
@@ -736,31 +742,13 @@ function openDupDetail(person, d) {
   const m = document.createElement('div'); m.className = 'modal-bg';
   m.innerHTML = `<div class="modal wk" style="max-width:1100px"><header>중복 어사인 — ${esc(name)} (${esc(grade)}) · ${days[0]} ~ ${days[4].slice(5)} (월~금)</header>
     <div class="body"><p style="margin:0 0 8px">선택 칸 일괄 입력 <input class="h" id="wkAll" placeholder="시간"> <button class="ghost" id="wkApply">선택 칸에 적용</button> <button class="ghost" id="wkClr">선택 칸 비우기</button>
-      <span class="muted">· 칸을 드래그해 여러 칸 선택 · 숫자 수정 후 [저장]</span></p>
-    <table><thead><tr><th>WBS Code</th><th>Client</th><th style="text-align:right">계약금액</th>${days.map(x => `<th class="${x === d ? 'cur' : ''}" style="text-align:right">${x.slice(5).replace('-', '/')} (${WD[wdi(x)]})</th>`).join('')}<th style="text-align:right">주 합계</th></tr></thead><tbody>
+      <span class="muted">· 엑셀처럼: 방향키 이동 · Shift+방향키 여러 칸 선택 · Ctrl+C/V · Ctrl+Enter 선택 칸 모두 입력 · Delete 비우기 · 숫자 수정 후 [저장]</span></p>
+    <table><thead><tr><th>WBS Code</th><th>Client</th><th style="text-align:right">계약금액</th>${days.map(x => `<th class="${x === d ? 'cur' : ''}" style="text-align:right">${x.slice(5).replace('-', '/')} (${WD[wdi(x)]})</th>`).join('')}<th style="text-align:right">주 합계</th><th style="text-align:center">주 시간 일괄 입력</th></tr></thead><tbody>
     ${ls.map((l, r) => `<tr><td>${dupWbs.has(l.wbs) ? '<b>' + esc(l.wbs) + '</b>' : esc(l.wbs)}</td><td>${esc(l.client || l.proj)}</td><td class="n">${won(l.amt)}</td>
       ${days.map((x, c) => `<td class="c n${x === d ? ' cur' : ''}" data-r="${r}" data-c="${c}">${inR(x) ? `<input class="h" data-r="${r}" data-c="${c}" value="${l.days[x] == null ? '' : l.days[x] / Q}">` : '<span class="muted">-</span>'}</td>`).join('')}
-      <td class="n" id="wkR${r}"></td></tr>`).join('')}
-    <tr><td colspan="3"><b>일 합계</b></td>${days.map((x, c) => `<td class="n tot" id="wkC${c}"></td>`).join('')}<td class="n tot" id="wkT"></td></tr></tbody></table>
-    ${(() => { // 3-1 잡별 앞뒤 4주 막대 (본인 / 잡 전체 인원) · 이번 주 노랑 · 자료 없는 주는 빈칸
-      const W9 = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map(k => addDays(ws, k * 7)), has = w => [0, 1, 2, 3, 4, 5, 6].some(i => inR(addDays(w, i)));
-      const wsum = (ls2, w) => ls2.reduce((a, l) => a + [0, 1, 2, 3, 4, 5, 6].reduce((b, i) => b + (l.days[addDays(w, i)] || 0), 0), 0);
-      const rowsB = ls.map(l => { const mem = S.R.byWbs.get(l.wbs) || [], me = mem.filter(z => z.person === person);
-        return { l, v: W9.map(w => has(w) ? { me: wsum(me, w), all: wsum(mem, w) } : null) }; });
-      const mx = Math.max(1, ...rowsB.flatMap(r => r.v.filter(Boolean).map(x => x.all)));
-      return `<h4 style="margin:12px 0 4px;font-size:12px">잡별 주간 추이 (앞뒤 4주) <span class="muted" style="font-weight:normal"><b style="color:#0076A8">■ 본인</b> · <b style="color:#a6a6a6">■ 잡 전체</b> · 노란 칸: 이번 주 · 빈칸: 자료 없는 주</span></h4>
-        <table><thead><tr><th>WBS Code</th>${W9.map(w => `<th style="text-align:center;${w === ws ? 'background:#FFE699' : ''}">${+w.slice(5, 7)}/${+w.slice(8)}</th>`).join('')}</tr></thead><tbody>
-        ${rowsB.map(r => `<tr><td>${esc(r.l.wbs)}</td>${r.v.map((x, k) => `<td style="text-align:center;vertical-align:bottom;height:46px;${W9[k] === ws ? 'background:#FFF2CC' : ''}">${x ? `<div style="display:flex;gap:2px;justify-content:center;align-items:flex-end;height:32px" title="본인 ${fmt(x.me) || 0}h · 전체 ${fmt(x.all) || 0}h"><i style="display:block;width:8px;height:${Math.round(x.me / mx * 32)}px;background:#0076A8"></i><i style="display:block;width:8px;height:${Math.round(x.all / mx * 32)}px;background:#a6a6a6"></i></div><small>${fmt(x.me) || 0}/${fmt(x.all) || 0}</small>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`; })()}
-    ${(() => { const dd = days.filter(x => isDup(person, x)); if (!dd.length) return '';
-      return `<h4 style="margin:12px 0 4px;font-size:12px">추천 변경안 <span class="muted" style="font-weight:normal">1인 1일 한 업무 8시간 전담 · 제외 업무는 그날 비어 있는 같은 부서·직급(M·SN·SF) 인원이 8시간 대체</span></h4>
-      ${(() => { const G = new Map();   // 같은 안(유지 업무·제외 업무·대체 인원)은 날짜를 묶어서 한 줄로
-        for (const x of dd) { const pl = planOneDay(person, x); const k = pl.keep.wbs + '|' + pl.drops.map(z => z.l.wbs + ':' + (z.rep || '')).sort().join(',');
-          if (!G.has(k)) G.set(k, { pl, days: [] }); G.get(k).days.push(x); }
-        const noRep = z => `<span class="muted">${isInternal(z.l.wbs) ? '내부 업무(대체 불필요)' : recOK(person) ? '종일 비어 있는 같은 부서·직급 인원 없음' : '추천 대상 직급 아님'}</span>`;
-        return `<table><thead><tr><th>날짜</th><th>유지 (하루 8h 전담)</th><th>그날 제외</th><th>대체 추천 인원 (8h)</th><th></th></tr></thead><tbody>${[...G.values()].map(g => `<tr><td><b>${dayRanges(g.days)}</b></td>
-          <td><b>${esc(g.pl.keep.wbs)}</b> <span class="muted">${esc(g.pl.keep.client || g.pl.keep.proj || '')}</span></td><td>${g.pl.drops.map(z => `${esc(z.l.wbs)} <span class="muted">${esc(z.l.client || z.l.proj || '')}</span>`).join('<br>')}</td>
-          <td>${g.pl.drops.map(z => z.rep ? `<b>${esc(z.rep.split('|')[1])}</b> ${gTag(z.rep.split('|')[0])} → ${esc(z.l.wbs)}` : noRep(z)).join('<br>')}</td>
-          <td><button class="ghost" data-dplan="${g.days.join(',')}">이 안 적용${g.days.length > 1 ? ` (${g.days.length}일)` : ''}</button></td></tr>`).join('')}</tbody></table>`; })()}`; })()}</div>
+      <td class="n" id="wkR${r}"></td><td class="qb"><button data-qf="${r}|8">8h</button><button data-qf="${r}|10">10h</button><button data-qf="${r}|0" class="z">비우기</button></td></tr>`).join('')}
+    <tr><td colspan="3"><b>일 합계</b></td>${days.map((x, c) => `<td class="n tot" id="wkC${c}"></td>`).join('')}<td class="n tot" id="wkT"></td><td></td></tr></tbody></table>
+</div>
     <div class="ft"><button class="ghost" data-a="ackD">확인함 (이 날)</button><button class="ghost" data-a="ackW">확인함 (이 주)</button><span style="flex:1"></span><button class="ghost" data-a="close">닫기</button><button class="ghost" data-a="me">중복 업무 보기</button><button class="ghost" data-a="all">중복 업무 전체 인원 보기</button><button data-a="save">저장</button></div></div>`;
   document.body.appendChild(m);
   const inputs = [...m.querySelectorAll('input.h[data-r]')];
@@ -785,6 +773,37 @@ function openDupDetail(person, d) {
   m.addEventListener('mouseover', e => { if (!dragging) return; const td = e.target.closest('td.c'); if (!td) return; sel.r1 = +td.dataset.r; sel.c1 = +td.dataset.c; mark(); });
   m.addEventListener('mouseup', () => { if (!dragging) return; dragging = false; if (sel && (sel.r0 !== sel.r1 || sel.c0 !== sel.c1)) { $('wkAll').focus(); } });
   const selected = () => [...m.querySelectorAll('td.c.sel input')];
+  // 행 오른쪽 버튼: 그 업무의 이번 주(월~금) 칸을 모두 8h / 10h / 비우기 (저장 전 초안)
+  m.querySelectorAll('[data-qf]').forEach(b => b.onclick = () => { const [rr, v] = b.dataset.qf.split('|');
+    m.querySelectorAll(`input.h[data-r="${rr}"]`).forEach(i => { i.value = v === '0' ? '' : v; }); upd(); });
+  // 엑셀식 키보드: 이동 · Shift 선택 · Ctrl 끝까지 · Ctrl+Enter · Delete · 복사/붙여넣기
+  const NR = ls.length, inp = (r, c) => m.querySelector(`input.h[data-r="${r}"][data-c="${c}"]`);
+  const focusRC = (r, c) => { const i = inp(r, c); if (i) { i.focus(); i.select(); } };
+  m.addEventListener('focusin', e => { const i = e.target; if (!i.matches('input.h[data-r]')) return; m.querySelectorAll('td.curk').forEach(x => x.classList.remove('curk')); i.parentNode.classList.add('curk'); setTimeout(() => i.select(), 0); });
+  const bx = () => sel && { r0: Math.min(sel.r0, sel.r1), r1: Math.max(sel.r0, sel.r1), c0: Math.min(sel.c0, sel.c1), c1: Math.max(sel.c0, sel.c1) };
+  m.addEventListener('keydown', e => { const t = e.target; if (!t.matches || !t.matches('input.h[data-r]')) return;
+    const r0 = +t.dataset.r, c0 = +t.dataset.c, ctl = e.ctrlKey || e.metaKey;
+    const mv = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
+    if (mv) { e.preventDefault();
+      const step = (r, c) => { if (!ctl) return [r + mv[0], c + mv[1]]; return [mv[0] ? (mv[0] > 0 ? NR - 1 : 0) : r, mv[1] ? (mv[1] > 0 ? 4 : 0) : c]; };
+      if (e.shiftKey) { if (!sel) sel = { r0, c0, r1: r0, c1: c0 }; const [r, c] = step(sel.r1, sel.c1); sel.r1 = Math.max(0, Math.min(NR - 1, r)); sel.c1 = Math.max(0, Math.min(4, c)); mark(); return; }
+      sel = null; mark(); let [r, c] = step(r0, c0); r = Math.max(0, Math.min(NR - 1, r)); c = Math.max(0, Math.min(4, c)); focusRC(r, c); return; }
+    if (e.key === 'Enter' && ctl) { e.preventDefault(); const b = bx(); if (b) for (let r = b.r0; r <= b.r1; r++) for (let c = b.c0; c <= b.c1; c++) { const i = inp(r, c); if (i) i.value = t.value; } upd(); return; }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); sel = null; mark(); const back = e.shiftKey;
+      if (e.key === 'Enter') focusRC(Math.max(0, Math.min(NR - 1, r0 + (back ? -1 : 1))), c0); else focusRC(r0, Math.max(0, Math.min(4, c0 + (back ? -1 : 1)))); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && sel && (sel.r0 !== sel.r1 || sel.c0 !== sel.c1)) { e.preventDefault(); selected().forEach(i => i.value = ''); upd(); return; }
+    if (e.key === 'Delete') { e.preventDefault(); t.value = ''; upd(); return; }
+    if (e.key === 'Escape') { if (sel) { e.preventDefault(); e.stopPropagation(); sel = null; mark(); } }
+  }, true);
+  m.addEventListener('copy', e => { const b = bx(); if (!b || (b.r0 === b.r1 && b.c0 === b.c1)) return; e.preventDefault();
+    const out = []; for (let r = b.r0; r <= b.r1; r++) { const a = []; for (let c = b.c0; c <= b.c1; c++) { const i = inp(r, c); a.push(i ? i.value : ''); } out.push(a.join('\t')); } e.clipboardData.setData('text/plain', out.join('\r\n')); });
+  m.addEventListener('paste', e => { const t = e.target; if (!t.matches || !t.matches('input.h[data-r]')) return;
+    const g = (e.clipboardData.getData('text/plain') || '').replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+    if (g.length === 1 && g[0].length === 1 && !sel) return;   // 한 값: 기본 붙여넣기
+    e.preventDefault(); const b = bx();
+    if (g.length === 1 && g[0].length === 1 && b) { for (let r = b.r0; r <= b.r1; r++) for (let c = b.c0; c <= b.c1; c++) { const i = inp(r, c); if (i) i.value = g[0][0].trim(); } }
+    else { const R0 = b ? b.r0 : +t.dataset.r, C0 = b ? b.c0 : +t.dataset.c; g.forEach((a, dr) => a.forEach((v, dc) => { const i = inp(R0 + dr, C0 + dc); if (i) i.value = v.trim(); })); }
+    upd(); });
   $('wkApply').onclick = () => { const p = parseIn($('wkAll').value); if (p.bad) { alert('0~24 사이 숫자를 입력하세요.'); return; } selected().forEach(i => i.value = $('wkAll').value.trim()); upd(); };
   $('wkClr').onclick = () => { selected().forEach(i => i.value = ''); upd(); };
   $('wkAll').onkeydown = e => { if (e.key === 'Enter') $('wkApply').click(); };
