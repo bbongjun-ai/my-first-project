@@ -1250,10 +1250,10 @@ function renderAll(keep) {
   } else if (S.tab === 'wbsTab') {
     // 본부 업무 분석: 일자별 어사인 밀집도(그래프 + 업무별 일자 표) + 계약금액 대비 인원 배정 순위 (GAS* 내부 업무 제외)
     let wl0 = S.R.lines.filter(l => !isInternal(l.wbs)), pnote = '';
-    if (S.dept) {   // 부서 선택 시: 그 부서 소속 Partner가 Partner인 WBS만 (참여 인원은 부서와 무관하게 전체)
-      const { ptrs, okW } = deptPartnerJobs();
+    if (S.dept) {   // 부서 선택 시: 그 부서 인원이 배정된 WBS (참여 인원은 부서와 무관하게 전체)
+      const okW = deptJobs();
       wl0 = wl0.filter(l => okW.has(l.wbs));
-      pnote = ` · ${esc(S.dept)} 소속 Partner ${ptrs.size}명(${[...ptrs].slice(0, 4).map(esc).join(', ')}${ptrs.size > 4 ? ' 외' : ''})이 Partner인 업무`;
+      pnote = ` · ${esc(S.dept)} 인원이 배정된 업무 (스케줄 현황과 같음)`;
     }
     const map = new Map();
     for (const l of wl0) {
@@ -1262,7 +1262,7 @@ function renderAll(keep) {
       if (x.amt == null && l.amt != null) x.amt = l.amt;
       for (const d of dates) if (l.days[d]) { x.h += l.days[d]; (x.day[d] = x.day[d] || []).push(l); x.ppl.add(l.person); }
     }
-    const rows = [...map.values()].filter(x => x.ppl.size);
+    const rows = [...map.values()];   // 기간 중 배정 0인 업무도 표시
     // 주차별 어사인 밀집도 (월~일)
     const wks = [...new Set(dates.map(weekStart))];
     rows.forEach(x => { x.wn = {}; x.wl = {}; let pk = 0, pw0 = ''; for (const d in x.day) { const w = weekStart(d); (x.wl[w] = x.wl[w] || []).push(...x.day[d].map(l => [l, d])); }
@@ -1698,6 +1698,8 @@ const bandName = b => b.hi == null ? `${wonLabel(b.lo)} 이상` : b === S.capRow
 const inBand = (rows, b, amt) => amt >= b.lo && (b.hi == null || amt < b.hi || (b === rows[rows.length - 1] && amt <= b.hi));
 const capRowOf = r => { const amt = r.amt || 0; const b = S.capRows.find(b => inBand(S.capRows, b, amt)); return b ? { ...b, label: bandName(b) } : null; };
 const capOf = r => { const b = capRowOf(r); if (!b) return null; const v = isAudit(r) ? b.a : b.n; return v == null || isNaN(v) ? null : v; };
+// 부서 선택 시 업무: 그 부서 인원이 한 명이라도 배정된 업무 (스케줄 현황과 같은 기준)
+const deptJobs = () => new Set(S.R.lines.filter(l => l.dept === S.dept).map(l => l.wbs));
 function deptPartnerJobs() {
   const ptrs = new Set(S.R.lines.filter(l => l.dept === S.dept && (GBASE(l.grade) === 'PTR' || /파트너|partner/i.test(l.grade))).map(l => l.name));
   const wp = new Map(); for (const l of S.R.lines) if (!isInternal(l.wbs) && l.partner && !wp.has(l.wbs)) wp.set(l.wbs, l.partner);
@@ -1746,7 +1748,7 @@ function jobWin(w, dates) {
   return new Set(wd.slice(i, i + blockOf(w).n));
 }
 function capJobs(dates0) {
-  const okW = S.dept ? deptPartnerJobs().okW : null, dates = dates0 || periodDates(), J = new Map();
+  const okW = S.dept ? deptJobs() : null, dates = dates0 || periodDates(), J = new Map();
   for (const l of S.R.lines) { if (isInternal(l.wbs) || (okW && !okW.has(l.wbs))) continue;
     let x = J.get(l.wbs); if (!x) J.set(l.wbs, x = { wbs: l.wbs, proj: l.proj, client: '', amt: 0, ppl: new Set() });
     if (!x.amt && l.amt) x.amt = l.amt; if (!x.client && l.client) x.client = l.client; if (!x.proj && l.proj) x.proj = l.proj;
@@ -1800,7 +1802,7 @@ function openCaps(host) {
   };
   const capHead = panel ? `<h3 style="margin:0 0 4px">기간 인원 기준 <span class="muted" style="font-weight:normal">(바꾸면 바로 적용)</span></h3><div>` : `<div class="modal" style="max-width:860px"><header>기간 인원 기준 — 업무별 분석 기간 동안의 배정 인원 합계(일별 M·SN·SF 인원의 합, 인·일) 최대치</header><div class="body">`;
   m.innerHTML = capHead + `
-    <p class="muted" style="margin:0 0 6px">대상: ${S.dept ? `${esc(S.dept)} 소속 Partner 담당 업무` : '전체 업무'} ${all.length}개 · 분석 기간 ${S.from} ~ ${S.to} (기간을 바꿔도 이 기준은 유지)<br>
+    <p class="muted" style="margin:0 0 6px">대상: ${S.dept ? `${esc(S.dept)} 인원이 배정된 업무` : '전체 업무'} ${all.length}개 · 분석 기간 ${S.from} ~ ${S.to} (기간을 바꿔도 이 기준은 유지)<br>
     기준·추천 단위 = 인·일(일별 배정 인원의 합, 예: 2명×5일 = 10) · 추천 = 이 기간 인원 합계(전체 업무) ${totP}인·일을 업무별 가중치(√보수: 작은 업무에 더 많이 · 해당 시즌 업무 2배)로 나눈 값의 구간 평균<br>
     시즌: <label><input type="checkbox" id="seasonA" ${S.capSeason === 'audit' ? 'checked' : ''}> 감사시즌 (감사 업무 +100%)</label> <label><input type="checkbox" id="seasonN" ${S.capSeason === 'non' ? 'checked' : ''}> 비감사시즌 (비감사 업무 +100%)</label> · 빈칸이면 경고 없음 · 구간 끝을 비우면 "이상"<br>
     감사 판정: 프로젝트명·WBS·Eng. Code에 <input id="capAud" value="${esc(S.auditRx)}" style="width:120px"> (정규식) 포함 ('비감사' 제외)</p>
