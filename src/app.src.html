@@ -1385,26 +1385,6 @@ function renderAll(keep) {
     h += `<div class="tool"><b>기간</b> <input type="date" id="idFrom" value="${S.from}" min="${R.dates[0]}" max="${R.dates[R.dates.length - 1]}"> ~ <input type="date" id="idTo" value="${S.to}" min="${R.dates[0]}" max="${R.dates[R.dates.length - 1]}">
       <b>유휴 시간</b> <select id="idMode"><option value="sum" ${S.idleMode !== 'day' ? 'selected' : ''}>기간 합계</option><option value="day" ${S.idleMode === 'day' ? 'selected' : ''}>하루 기준</option></select>
       <input type="number" id="idMin" min="0" step="1" value="${S.idleMin || 0}" style="width:70px"> 시간 이상 <button id="idGo">적용</button></div>
-      ${(() => {
-        const wdd = dates.filter(d => !isWE(d));
-        let d0 = 0, dp = 0; const dc = new Map();
-        for (const r of rows) { for (const d of wdd) { const v = r.pd[d] || 0; if (v === 0) d0++; else if (v < q(IDLE)) dp++; } const k = r.dept || '-'; dc.set(k, (dc.get(k) || 0) + 1); }
-        const gap = rows.reduce((a, r) => a + r.gap, 0);
-        // 유휴 조건이 같은 인원 묶기: 같은 부서 + 하루 종일 비어 있는(0h) 평일이 같은 인원
-        const G = new Map();
-        // 주 단위로 비교: 같은 부서 + 같은 주에 하루 종일 비어 있는 평일이 같은 인원
-        for (const r of rows) for (const w of [...new Set(wdd.map(weekStart))]) { const fd = wdd.filter(d => weekStart(d) === w && !(r.pd[d] || 0) && !unav(r.person, d)); if (!fd.length) continue; const k = (r.dept || '') + '|' + fd.join(','); if (!G.has(k)) G.set(k, { dept: r.dept, days: fd, ppl: [] }); G.get(k).ppl.push(r.person); }
-        const groups = [...G.values()].sort((a, b) => (b.ppl.length - a.ppl.length) || (b.days.length - a.days.length) || a.days[0].localeCompare(b.days[0])).slice(0, 40);
-        const W = wbsNeed(dates); S.idleGroups = groups;
-        const dl = ds => ds.length > 4 ? `${ds[0].slice(5)} ~ ${ds[ds.length - 1].slice(5)} 중 ${ds.length}일` : ds.map(d => d.slice(5) + '(' + WD[wdi(d)] + ')').join(', ');
-        return `<div class="kp sm"><div><small>유휴 인원</small><b class="r">${rows.length}</b><i>명</i></div><div><small>미배정(0h) 인원·일</small><b class="r">${d0}</b></div>
-          <div><small>8h 미만 인원·일</small><b>${dp}</b></div><div><small>총 부족 시간</small><b>${fmt(gap) || 0}</b><i>h</i></div>
-          <div style="flex:2"><small>부서별 유휴 인원</small>${[...dc].sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="deptc">${esc(k)} <b>${v}</b></span>`).join('') || '<span class="muted">없음</span>'}</div></div>
-          <div class="card grp"><h3>유휴 조건이 같은 인원별 WBS 추천 <span class="muted" style="font-weight:normal">같은 부서 · 같은 주에 하루 종일 비어 있는 평일이 같은 인원끼리 묶음 (인원 많은 순) · 추천 WBS 클릭 시 묶음 전체를 그 날들에 8h씩 배정 (1인 1일 8h 한 업무)</span></h3>
-          <table class="rank"><tr><th>부서</th><th>유휴일 (0h)</th><th>인원</th><th>추천 WBS (계약금액 대비 시간 부족 · 같은 부서 참여 · 소속 Partner 우선)</th></tr>
-          ${groups.map((gq, gi) => `<tr><td>${esc(gq.dept)}</td><td>${dl(gq.days)}</td><td>${gq.ppl.map(p => `${gChip(GBASE(p.split('|')[0]), '').replace(' </span>', '</span>')}${esc(p.split('|')[1])}`).join(' ')}</td>
-            <td>${recWbsFor(gq.dept, gq.ppl, gq.days, W).map(x => wbsBtn(x, `data-gw="${gi}|${esc(x.wbs)}"`)).join('') || '<span class="muted">추천할 업무 없음</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">하루 종일 비어 있는 평일이 있는 인원이 없습니다.</td></tr>'}</table></div>`;
-      })()}
       <p class="legend">유휴 인원: 평일 하루 합계가 ${IDLE}시간 미만인 인원 (모든 업무 합산) · ${rows.length.toLocaleString()}명 · <b>노란 칸 클릭: 바로 업무 배정</b> · 칸에 커서: 현재 어사인 정보<i style="background:#ffd966"></i>어사인 없음(0h)<i style="background:#fff1c2"></i>${IDLE}시간 미만</p>` + tableHtml('idle');
   } else if (S.tab === 'edit') {
     makeTable('edit', [
