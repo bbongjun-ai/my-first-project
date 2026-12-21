@@ -205,6 +205,10 @@
   .modal td, .modal th { height: 28px; padding: 0 8px; }
   .modal th { background: #f2f2f2; position: static; }
   .modal .ft { padding: 10px 16px; border-top: 1px solid #d9d9d9; display: flex; justify-content: flex-end; gap: 8px; }
+  thead tr.qrow th { top: 32px; height: 24px; padding: 2px 3px; background: #fafafa; z-index: 2; }
+  thead tr.qrow th.fix { z-index: 4; }
+  thead tr.qrow input { width: 100%; box-sizing: border-box; height: 19px; font-size: 11px; padding: 0 4px; border: 1px solid #ccc; border-radius: 3px; }
+  thead tr.qrow input:not(:placeholder-shown) { border-color: #26890D; background: #f1f8e6; }
   thead th .wd { display: block; font-size: 9.5px; font-weight: normal; color: #666666; }
   thead th.we { background: #e6e6e6; color: #b33; }
   td.we { background: #f6f7f9; }
@@ -408,6 +412,10 @@ function applyTable(t) {
     const set = t.f[k]; const c = t.cols.find(x => x.key === k); if (!c || !set) continue;
     rows = rows.filter(r => set.has(valText(c, r)));
   }
+  for (const k in (t.q || {})) {   // 머리글 아래 검색칸: 글자 포함 (대소문자 무시)
+    const v = String(t.q[k] || '').trim().toLowerCase(); const c = t.cols.find(x => x.key === k); if (!v || !c) continue;
+    rows = rows.filter(r => { const x = c.text ? c.text(r) : c.get(r); return x != null && String(x).toLowerCase().includes(v); });
+  }
   if (t.sort) {
     const c = t.cols.find(x => x.key === t.sort.key), dir = t.sort.dir;
     if (c) rows = rows.slice().sort((a, b) => {
@@ -428,7 +436,11 @@ function tableHtml(id) {
   const st = c => `style="width:${c.w}px;min-width:${c.w}px;max-width:${c.w}px${c.fix ? `;left:${c.left}px` : ''}"`;
   let h = `<div class="wrap" id="wrap_${id}"><table><thead><tr>`;
   for (const c of t.cols) h += `<th class="${c.fix ? 'fix ' : ''}${c.date && isWE(c.date) ? 'we' : ''}" data-t="${id}" data-k="${c.key}" ${st(c)}>${thInner(t, c)}</th>`;
-  h += `</tr></thead><tbody id="body_${id}"></tbody></table></div>`;
+  h += `</tr>`;
+  if (t.qrow) { h += `<tr class="qrow">`;   // 빠른 검색 줄
+    for (const c of t.cols) h += `<th class="${c.fix ? 'fix ' : ''}qth" ${st(c)}>${c.date || ['add', 'sum'].includes(c.key) ? '' : `<input data-qt="${id}" data-qk="${c.key}" placeholder="검색" value="${esc((t.q || {})[c.key] || '')}">`}</th>`;
+    h += `</tr>`; }
+  h += `</thead><tbody id="body_${id}"></tbody></table></div>`;
   return h;
 }
 function drawBody(id) {
@@ -539,7 +551,7 @@ function curTd() { if (!S.cur) return null; return document.querySelector(`#body
 function markCur() { document.querySelectorAll('#body_all td.curc').forEach(x => x.classList.remove('curc')); const t = curTd(); if (t) t.classList.add('curc'); }
 function ensureCurVisible() {
   const w = $('wrap_all'); if (!w || !S.cur) return;
-  const top = S.cur.i * ROW_H, head = 34;
+  const top = S.cur.i * ROW_H, head = S.tables.all.qrow ? 60 : 34;
   if (top < w.scrollTop) w.scrollTop = top; else if (top + ROW_H > w.scrollTop + w.clientHeight - head) w.scrollTop = top + ROW_H - w.clientHeight + head;
   S.tables.all.drawn = null; drawBody('all');
   const td = curTd(); if (!td) return;
@@ -1220,6 +1232,7 @@ function renderAll(keep) {
       for (const [k, ws] of cnt) if (ws.length >= 2) { const [n, d] = k.split('|'); if (!icaDays.has(n)) icaDays.set(n, {}); icaDays.get(n)[d] = ws; } }
     S.icaDays = icaDays;
     const edCls = (r, d) => { const e = S.edits.get(r.row + '|' + d); if (!e) return ''; return (r.days[d] || 0) > (e.orig || 0) ? ' edtUp' : ' edtDn'; };
+    if (S.tables.all) S.tables.all.qrow = true; else S.tables.all = { sort: null, f: {}, qrow: true };
     makeTable('all', [
       { key: 'wbs', label: 'WBS Code', w: 100, fix: 1, get: r => r.wbs, cls: () => 'lnk', attr: r => `data-wbs="${esc(r.wbs)}"` },
       { key: 'sub', label: '서브', w: 38, fix: 1, get: r => (subM.get(engOf(r)) || new Set()).size >= 2 ? '✔' : '', attr: r => (subM.get(engOf(r)) || new Set()).size >= 2 ? `data-tip="${esc('같은 엔게이지먼트(' + engOf(r) + ')의 WBS: ' + [...subM.get(engOf(r))].join(', '))}"` : '' },
@@ -2738,6 +2751,14 @@ function unfocus() { const b = S.focusBack; S.focus = null; S.focusBack = null;
   if (b) { S.tab = b.tab; S.cur = b.cur; } renderAll();
   if (b) { const w = $('wrap_' + S.tab); if (w && b.w) { w.scrollTop = b.w[0]; w.scrollLeft = b.w[1]; w.dispatchEvent(new Event('scroll')); } $('main').scrollTop = b.m; } }
 $('unfocusTop').onclick = unfocus;
+// 검색칸 입력 → 잠시 후 표 다시 그림 (입력 칸 포커스 유지)
+let qTimer = null;
+document.addEventListener('input', e => { const i = e.target; if (!i.dataset || !i.dataset.qk) return;
+  const t = S.tables[i.dataset.qt]; if (!t) return; (t.q = t.q || {})[i.dataset.qk] = i.value;
+  clearTimeout(qTimer); qTimer = setTimeout(() => { const pos = i.selectionStart, k = i.dataset.qk, id = i.dataset.qt; S.cur = null; renderAll(true);
+    const ni = document.querySelector(`input[data-qt="${id}"][data-qk="${k}"]`); if (ni) { ni.focus(); ni.setSelectionRange(pos, pos); } }, 200); });
+document.addEventListener('keydown', e => { const i = e.target; if (!i.dataset || !i.dataset.qk || e.key !== 'Escape') return;
+  e.stopPropagation(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }, true);
 $('reset').onclick = () => { S.dept = ''; S.focus = null; S.dupOnly = false; S.from = S.R.dates[0]; S.to = S.R.dates[S.R.dates.length - 1]; S.tables = {};
   $('dept').value = ''; $('from').value = S.from; $('to').value = S.to; renderAll(); };
 $('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (!b) return; S.tab = b.dataset.tab; renderAll(); };
