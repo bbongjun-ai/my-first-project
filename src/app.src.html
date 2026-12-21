@@ -168,6 +168,8 @@
   .wk td.qb button:hover { background: #26890D; color: #fff; }
   .wk td.qb button.z { border-color: #8c8c8c; color: #595959; }
   .wk td.qb button.z:hover { background: #595959; color: #fff; }
+  .wk td.qb button.rp { border-color: #0076A8; color: #0076A8; }
+  .wk td.qb button.rp:hover { background: #0076A8; color: #fff; }
   .wk td.c.curk input { outline: 2px solid #26890D; outline-offset: -1px; }
   .wk .tot.over { color: #c4232b; }
   .wk .tot.okd { color: #26890D; }
@@ -746,7 +748,7 @@ function openDupDetail(person, d) {
     <table><thead><tr><th>WBS Code</th><th>Client</th><th style="text-align:right">계약금액</th>${days.map(x => `<th class="${x === d ? 'cur' : ''}" style="text-align:right">${x.slice(5).replace('-', '/')} (${WD[wdi(x)]})</th>`).join('')}<th style="text-align:right">주 합계</th><th style="text-align:center">주 시간 일괄 입력</th></tr></thead><tbody>
     ${ls.map((l, r) => `<tr><td>${dupWbs.has(l.wbs) ? '<b>' + esc(l.wbs) + '</b>' : esc(l.wbs)}</td><td>${esc(l.client || l.proj)}</td><td class="n">${won(l.amt)}</td>
       ${days.map((x, c) => `<td class="c n${x === d ? ' cur' : ''}" data-r="${r}" data-c="${c}">${inR(x) ? `<input class="h" data-r="${r}" data-c="${c}" value="${l.days[x] == null ? '' : l.days[x] / Q}">` : '<span class="muted">-</span>'}</td>`).join('')}
-      <td class="n" id="wkR${r}"></td><td class="qb"><button data-qf="${r}|8">8h</button><button data-qf="${r}|10">10h</button><button data-qf="${r}|0" class="z">비우기</button></td></tr>`).join('')}
+      <td class="n" id="wkR${r}"></td><td class="qb"><button data-qf="${r}|8">8h</button><button data-qf="${r}|10">10h</button><button data-qf="${r}|0" class="z">비우기</button><button data-rep="${r}" class="rp" title="이 업무의 이번 주 시간을 0으로 하고, 같은 직급 대체 인원(이름 미정) 행을 추가해 8시간씩 넣습니다">인원 대체</button></td></tr>`).join('')}
     <tr><td colspan="3"><b>일 합계</b></td>${days.map((x, c) => `<td class="n tot" id="wkC${c}"></td>`).join('')}<td class="n tot" id="wkT"></td><td></td></tr></tbody></table>
 </div>
     <div class="ft"><button class="ghost" data-a="ackD">확인함 (이 날)</button><button class="ghost" data-a="ackW">확인함 (이 주)</button><span style="flex:1"></span><button class="ghost" data-a="close">닫기</button><button class="ghost" data-a="me">중복 업무 보기</button><button class="ghost" data-a="all">중복 업무 전체 인원 보기</button><button data-a="save">저장</button></div></div>`;
@@ -776,6 +778,19 @@ function openDupDetail(person, d) {
   // 행 오른쪽 버튼: 그 업무의 이번 주(월~금) 칸을 모두 8h / 10h / 비우기 (저장 전 초안)
   m.querySelectorAll('[data-qf]').forEach(b => b.onclick = () => { const [rr, v] = b.dataset.qf.split('|');
     m.querySelectorAll(`input.h[data-r="${rr}"]`).forEach(i => { i.value = v === '0' ? '' : v; }); upd(); });
+  // 인원 대체: 이 업무의 이번 주 시간 → 0, 같은 직급 이름 미정 인원 행 추가 후 같은 날 8h (다른 칸의 입력도 함께 저장)
+  m.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => { const rr = +b.dataset.rep, l = ls[rr];
+    const bad = inputs.find(i => parseIn(i.value).bad); if (bad) { alert('0~24 사이 숫자를 입력하세요.'); bad.focus(); return; }
+    let ds = days.filter((x, c) => inR(x) && !isWE(x) && (() => { const p0 = parseIn((inp(rr, c) || {}).value || ''); return p0.v != null && p0.v > 0; })());
+    if (!ds.length) ds = days.filter(x => inR(x) && !isWE(x));
+    if (!confirm(`${l.wbs} ${l.client || l.proj || ''}\n${name} (${grade})의 이번 주 시간을 0으로 하고,\n같은 직급(${grade}) 대체 인원(이름 미정) 행을 추가해 ${dayRanges(ds)} 8시간씩 넣을까요?`)) return;
+    inputs.forEach(i => { const ll = ls[+i.dataset.r], x = days[+i.dataset.c], p = parseIn(i.value); if (ll === l) return;
+      if ((p.v == null ? null : q(p.v)) !== (ll.days[x] ?? null)) setHours(ll, x, p.v); });
+    for (const x of days) if (inR(x) && l.days[x] != null) setHours(l, x, null);
+    let k = 1; while (S.R.byPerson.has(grade + '|' + '\u200b'.repeat(k))) k++;
+    const nl = addLine(l, { dept: l.dept, grade, name: '' }); renameLine(nl, { name: '\u200b'.repeat(k) }); nl.name = ''; nl.repOf = person;
+    for (const x of ds) setHours(nl, x, 8);
+    S.flash = nl; m.remove(); renderAll(true); });
   // 엑셀식 키보드: 이동 · Shift 선택 · Ctrl 끝까지 · Ctrl+Enter · Delete · 복사/붙여넣기
   const NR = ls.length, inp = (r, c) => m.querySelector(`input.h[data-r="${r}"][data-c="${c}"]`);
   const focusRC = (r, c) => { const i = inp(r, c); if (i) { i.focus(); i.select(); } };
@@ -1003,7 +1018,7 @@ function buildPatchedXlsx() {
   }
   // 추가한 행: 바로 위 원본 행(anchor) 아래에 삽입하고 아래 행 번호를 밀어냄
   const ins = []; let anchor = null;
-  for (const l of S.R.lines) { if (!l.isNew) anchor = l.row; else if (anchor && (l.name || l.newWbs)) ins.push({ after: anchor, l }); }
+  for (const l of S.R.lines) { if (!l.isNew) anchor = l.row; else if (anchor && (l.name || l.newWbs || Object.keys(l.days).length)) ins.push({ after: anchor, l }); }
   if (ins.length) {
     const shift = r => r + ins.filter(x => x.after < r).length;
     const shRef = str => String(str).replace(/(\$?[A-Z]{1,3}\$?)(\d+)(?![\d(])/g, (m0, a, n) => a + shift(+n));
@@ -1215,7 +1230,7 @@ function renderAll(keep) {
       { key: 'dept', label: '부서', w: 90, fix: 1, get: r => r.dept, cls: r => r.isNew ? 'edtUp' : '' },
       { key: 'grade', label: '직급', w: 60, fix: 1, get: r => r.grade, html: r => gTag(r.grade), cls: r => r.isNew ? 'edtUp' : '' },
       { key: 'name', label: '성명', w: 80, fix: 1, get: r => r.name, cls: r => (r.isNew ? 'edtUp' : '') + (icaDays.has(r.name) ? ' icad' : ''),
-        attr: r => `draggable="true"${icaDays.has(r.name) ? ` data-tip="${esc('ICA 중복 (같은 날 2개 이상 잡의 인차지)\n' + Object.entries(icaDays.get(r.name)).sort().map(([d, ws]) => d + ': ' + ws.join(', ')).join('\n'))}"` : ''}`, html: r => { const st = S.staff && S.staff.get(r.person); return esc(r.name) + (r.isNew ? '<span class="newb">추가</span>' : '') + (st && (st.leave || st.quit) ? `<span class="newb" style="background:#fde2e2;color:#c4232b" title="${st.quit ? '퇴사 ' + st.qd : '휴직 ' + st.lf + '~' + (st.lt || '')}">${st.quit ? '퇴사' : '휴직'}</span>` : ''); } },
+        attr: r => `draggable="true"${icaDays.has(r.name) ? ` data-tip="${esc('ICA 중복 (같은 날 2개 이상 잡의 인차지)\n' + Object.entries(icaDays.get(r.name)).sort().map(([d, ws]) => d + ': ' + ws.join(', ')).join('\n'))}"` : ''}`, html: r => { const st = S.staff && S.staff.get(r.person); return (esc(r.name) || (r.isNew ? '<span class="muted">(이름 미정)</span>' : '')) + (r.isNew ? '<span class="newb">' + (r.repOf ? '대체' : '추가') + '</span>' : '') + (st && (st.leave || st.quit) ? `<span class="newb" style="background:#fde2e2;color:#c4232b" title="${st.quit ? '퇴사 ' + st.qd : '휴직 ' + st.lf + '~' + (st.lt || '')}">${st.quit ? '퇴사' : '휴직'}</span>` : ''); } },
       { key: 'sum', label: '기간 합계', w: 84, fix: 1, num: 1, get: r => sumIn(r.days, dates), text: r => fmt(sumIn(r.days, dates)), html: r => fmt(sumIn(r.days, dates)), cls: () => 'b' },
       { key: 'add', label: '', w: 30, fix: 1, nofilter: 1, get: () => '', cls: () => 'addc lastfix', html: r => r.isNew ? `<button class="del" data-del="${r.row}" title="추가한 행 삭제">×</button>` : `<button data-add="${r.row}" title="아래에 행 추가">＋</button>` },
       ...dates.map(d => ({ key: 'd' + d, date: d, w: 44, num: 1, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
