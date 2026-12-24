@@ -1397,15 +1397,16 @@ function renderAll(keep) {
       { key: 'd', label: '일자', w: 105, get: r => r.d, html: r => `${r.d} (${WD[wdi(r.d)]})` },
       { key: 'dept', label: '부서', w: 110, get: r => r.dept },
       { key: 'grade', label: '직급', w: 65, get: r => r.grade, html: r => gTag(r.grade) },
-      { key: 'name', label: '성명', w: 75, get: r => r.name },
-      { key: 'bw', label: '변경 전 업무', w: 330, get: r => r.bw },
-      { key: 'bh', label: '변경 전 시간', w: 95, num: 1, get: r => r.bh, text: r => fmt(r.bh), html: r => fmt(r.bh) },
-      { key: 'aw', label: '변경 후 업무', w: 330, get: r => r.aw },
-      { key: 'ah', label: '변경 후 시간', w: 95, num: 1, get: r => r.ah, text: r => fmt(r.ah), html: r => fmt(r.ah), cls: () => 'b' },
-    ], editRows());
+      { key: 'name', label: '성명', w: 85, get: r => r.name || '(이름 미정)' },
+      { key: 'bw', label: '변경 전 WBS Code', w: 130, get: r => r.bw },
+      { key: 'bc', label: '변경 전 Client', w: 170, get: r => r.bc },
+      { key: 'aw', label: '변경 후 WBS Code', w: 130, get: r => r.aw },
+      { key: 'ac', label: '변경 후 Client', w: 170, get: r => r.ac },
+      { key: 'h', label: '시간', w: 70, num: 1, get: r => r.h, text: r => fmt(r.h), html: r => fmt(r.h), cls: () => 'b' },
+    ], editPairs());
     if (S.inch.size) h += `<div class="card" style="margin-bottom:8px;flex:none"><h3>인차지 변경 (${S.inch.size}건)</h3><table class="rank"><tr><th>WBS Code</th><th>프로젝트명</th><th>변경 전</th><th></th><th>변경 후</th></tr>
       ${[...S.inch].map(([w, v]) => `<tr><td class="lnk" data-wbs="${esc(w)}">${esc(w)}</td><td>${esc(((R.byWbs.get(w) || [])[0] || {}).proj)}</td><td>${esc(S.inchOrig.get(w) || '(없음)')}</td><td>→</td><td><b style="color:#26890D">${esc(v || '(비움)')}</b></td></tr>`).join('')}</table></div>`;
-    h += `<div class="tool"><button id="dlEdits">수정 내역 다운로드 (.xlsx)</button><p class="legend">인원·일자별로 직접 수정한 업무만 표시 · ${S.tables.edit.all.length}건 (수정 셀 ${S.edits.size}개)</p></div>` + tableHtml('edit');
+    h += `<div class="tool"><button id="dlEdits">수정 내역 다운로드 (.xlsx)</button><p class="legend">인원·일자별 변경을 WBS Code별 한 행으로 표시 (줄어든 업무 → 늘어난 업무, 시간 = 옮겨진 시간) · ${S.tables.edit.all.length}건 (수정 셀 ${S.edits.size}개)</p></div>` + tableHtml('edit');
   } else if (S.tab === 'roles') {
     h += renderRoles(lines, dates);
   } else if (S.tab === 'staff') {
@@ -1516,26 +1517,29 @@ function editRows() {   // 인원·일자별, 직접 수정한 업무만
     return { kind, d: x.d, grade, name, dept: [...new Set(x.es.map(e => e.line.dept))].join(', '), bw: desc(b), bh: b.reduce((s, [, v]) => s + (v || 0), 0), aw: desc(a), ah: a.reduce((s, [, v]) => s + (v || 0), 0) };
   });
 }
-function downloadEdits() {
-  const rows = editRows().sort((a, b) => a.d.localeCompare(b.d) || a.name.localeCompare(b.name, 'ko'));
-  if (!rows.length && !S.inch.size) { alert('수정 내역이 없습니다.'); return; }
-  // 인원·일자별로 줄어든 업무(변경 전)와 늘어난 업무(변경 후)를 시간 기준으로 짝지음
+// 인원·일자별로 줄어든 업무(변경 전)와 늘어난 업무(변경 후)를 시간 기준으로 짝지어 WBS Code별 한 행씩
+function editPairs() {
   const g = new Map();
   for (const e of S.edits.values()) { const k = e.line.person + '|' + e.d; if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
   const cl = l => l.client || ((S.R.byWbs.get(l.wbs) || []).find(x => x.client) || {}).client || '';
-  const out = [];
   const kindOf = new Map(editRows().map(x => [x.grade + '|' + x.name + '|' + x.d, x.kind]));
+  const out = [];
   for (const es of g.values()) {
     const dn = [], up = [];
     for (const e of es) { const dv = (e.line.days[e.d] || 0) - (e.orig || 0); if (dv < 0) dn.push({ l: e.line, h: -dv }); else if (dv > 0) up.push({ l: e.line, h: dv }); }
-    const [grade, name] = es[0].line.person.split('|'), d = es[0].d;
+    const [grade, name] = es[0].line.person.split('|'), d = es[0].d, dept = es[0].line.dept || '';
     while (dn.length || up.length) {
       const x = dn[0], y = up[0], h = x && y ? Math.min(x.h, y.h) : (x || y).h;
-      out.push([kindOf.get(grade + '|' + name + '|' + d) || '스케쥴 변경', d, name, grade, x ? x.l.wbs : '', x ? cl(x.l) : '', y ? y.l.wbs : '', y ? cl(y.l) : '', h / Q]);
+      out.push({ kind: kindOf.get(grade + '|' + name + '|' + d) || '스케쥴 변경', d, dept, name, grade, bw: x ? x.l.wbs : '', bc: x ? cl(x.l) : '', aw: y ? y.l.wbs : '', ac: y ? cl(y.l) : '', h });
       if (x) { x.h -= h; if (!x.h) dn.shift(); } if (y) { y.h -= h; if (!y.h) up.shift(); }
     }
   }
-  out.sort((a, b) => a[1].localeCompare(b[1]) || a[2].localeCompare(b[2], 'ko'));
+  return out.sort((a, b) => a.d.localeCompare(b.d) || a.name.localeCompare(b.name, 'ko') || a.bw.localeCompare(b.bw) || a.aw.localeCompare(b.aw));
+}
+function downloadEdits() {
+  const rows = editRows().sort((a, b) => a.d.localeCompare(b.d) || a.name.localeCompare(b.name, 'ko'));
+  if (!rows.length && !S.inch.size) { alert('수정 내역이 없습니다.'); return; }
+  const out = editPairs().map(x => [x.kind, x.d, x.name, x.grade, x.bw, x.bc, x.aw, x.ac, x.h / Q]);
   const aoa = [['구분', '변경일자', '이름', '직급', '변경전 WBS Code', '변경전 Client', '변경후 WBS Code', '변경후 Client', '시간']].concat(out);
   const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [11, 11, 9, 8, 16, 24, 16, 24, 7].map(w => ({ wch: w }));
   ws['!autofilter'] = { ref: 'A1:I' + aoa.length };
