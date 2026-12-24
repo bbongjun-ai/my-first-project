@@ -123,6 +123,10 @@
   .check small { display: block; opacity: .85; }
   .legend { margin: 0 0 4px; font-size: 11px; color: #666666; }
   .legend i { display: inline-block; width: 14px; height: 11px; vertical-align: -1px; margin: 0 4px 0 10px; border: 1px solid #ddd; }
+  .vacbox { flex: none; margin-top: 6px; padding: 6px 10px; }
+  .vacbox.open { height: 30vh; display: flex; flex-direction: column; }
+  .vacbox .wrap { min-height: 0; margin-top: 4px; }
+  td.vacd { background: #dbeaf5 !important; color: #0076A8; font-weight: bold; cursor: pointer; }
   .wrap { overflow: auto; flex: 1 1 auto; min-height: 200px; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; }
   table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 11px; table-layout: fixed; }
   th, td { border-right: 1px solid #eef1f5; border-bottom: 1px solid #eef1f5; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 21px; padding: 0 4px; }
@@ -1391,6 +1395,20 @@ function renderAll(keep) {
       <b>유휴 시간</b> <select id="idMode"><option value="sum" ${S.idleMode !== 'day' ? 'selected' : ''}>기간 합계</option><option value="day" ${S.idleMode === 'day' ? 'selected' : ''}>하루 기준</option></select>
       <input type="number" id="idMin" min="0" step="1" value="${S.idleMin || 0}" style="width:70px"> 시간 이상 <button id="idGo">적용</button></div>
       <p class="legend">유휴 인원: 평일 하루 합계가 ${IDLE}시간 미만인 인원 (모든 업무 합산) · ${rows.length.toLocaleString()}명 · <b>노란 칸 클릭: 바로 업무 배정</b> · 칸에 커서: 현재 어사인 정보<i style="background:#ffd966"></i>어사인 없음(0h)<i style="background:#fff1c2"></i>${IDLE}시간 미만</p>` + tableHtml('idle');
+    { const vr = [...(S.vac || new Map())].filter(([p, o]) => (!S.dept || deptOf(p) === S.dept) && dates.some(d => o[d] != null)).map(([p, o]) => { const [g, n] = p.split('|'), ds = dates.filter(d => o[d] != null);
+        return { person: p, dept: deptOf(p), grade: g, name: n, o, n: ds.length, h: ds.reduce((a, d) => a + o[d], 0) }; });
+      makeTable('vac', [
+        { key: 'dept', label: '부서', w: 100, fix: 1, get: r => r.dept },
+        { key: 'grade', label: '직급', w: 65, fix: 1, get: r => r.grade, html: r => gTag(r.grade) },
+        { key: 'name', label: '성명', w: 75, fix: 1, get: r => r.name },
+        { key: 'n', label: '일수', w: 70, fix: 1, num: 1, get: r => r.n, cls: () => 'b' },
+        { key: 'h', label: '시간', w: 75, fix: 1, num: 1, get: r => r.h, text: r => fmt(r.h), html: r => fmt(r.h), cls: () => 'lastfix b' },
+        ...dates.map(d => ({ key: 'd' + d, date: d, w: 48, num: 1, label: `${+d.slice(5, 7)}/${+d.slice(8)}<span class="wd">${WD[wdi(d)]}</span>`,
+          get: r => r.o[d] != null ? r.o[d] : null, text: r => r.o[d] != null ? fmt(r.o[d]) : '', html: r => r.o[d] != null ? (fmt(r.o[d]) || '0') : '',
+          cls: r => r.o[d] != null ? 'vacd' : isWE(d) ? 'we' : '', attr: r => r.o[d] != null ? `data-tip="클릭: 업무 복귀"` : '' })),
+      ], vr);
+      const tot = vr.reduce((a, x) => a + x.h, 0);
+      h += `<div class="card vacbox${S.vacOpen ? ' open' : ''}"><h3 id="vacTog" style="cursor:pointer;margin:0">${S.vacOpen ? '▼' : '▶'} 휴가 / Unassigned <span class="muted" style="font-weight:normal">${vr.length}명 · ${fmt(tot) || 0}h · 칸 클릭: 업무 복귀</span></h3>${S.vacOpen ? tableHtml('vac') : ''}</div>`; }
   } else if (S.tab === 'edit') {
     makeTable('edit', [
       { key: 'kind', label: '구분', w: 90, get: r => r.kind, html: r => r.kind === '스케쥴 변경' ? esc(r.kind) : `<span class="flag" style="background:#fde2e2;color:#c4232b">${r.kind}</span>` },
@@ -1491,6 +1509,7 @@ function renderAll(keep) {
     if ($('wrap_asgList')) { $('wrap_asgList').onscroll = () => drawBody('asgList'); drawBody('asgList');
       $('body_asgList').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; S.asgP = S.tables.asgList.rows[+tr.dataset.i].p; renderAll(true); }; }
     m.scrollTop = mainTop; return; }
+  if ($('wrap_vac')) { $('wrap_vac').onscroll = () => drawBody('vac'); S.tables.vac.drawn = null; drawBody('vac'); }
   const id = S.tab, w = $('wrap_' + id);
   if (!w) return;
   w.onscroll = () => drawBody(id);
@@ -1705,7 +1724,15 @@ const REC_GRADES = ['M', 'SN', 'SF'];   // 스케줄 추천 대상 직급 (이�
 const recOK = p => REC_GRADES.includes(GBASE(p.split('|')[0]));
 const deptOf = p => ((S.R.byPerson.get(p) || [])[0] || {}).dept;
 // 휴직·퇴사 설정에 따른 근무 불가일
-const unav = (p, d) => { const x = S.staff && S.staff.get(p); if (!x) return false;
+// 휴가/Unassigned: 인원별 날짜 → 그날 비어 있던 시간 (이 PC 브라우저에 저장)
+const VAC_KEY = 'scheduleV.vac';
+const isVac = (p, d) => !!(S.vac && S.vac.has(p) && S.vac.get(p)[d] != null);
+function saveVac() { try { localStorage.setItem(VAC_KEY, JSON.stringify(Object.fromEntries([...(S.vac || new Map())].filter(([, o]) => Object.keys(o).length)))); } catch (e) {} }
+function loadVac() { S.vac = new Map(); try { const o = JSON.parse(localStorage.getItem(VAC_KEY) || '{}') || {}; for (const [p, v] of Object.entries(o)) if (v && typeof v === 'object') S.vac.set(p, v); } catch (e) {} }
+function setVac(p, d, on) { if (!S.vac) S.vac = new Map(); const o = S.vac.get(p) || {};
+  if (on) o[d] = Math.max(0, q(IDLE) - ((S.R.personDay.get(p) || {})[d] || 0)); else delete o[d];
+  if (Object.keys(o).length) S.vac.set(p, o); else S.vac.delete(p); saveVac(); }
+const unav = (p, d) => { if (isVac(p, d)) return true; const x = S.staff && S.staff.get(p); if (!x) return false;
   if (x.leave && x.lf && d >= x.lf && (!x.lt || d <= x.lt)) return true; if (x.quit && x.qd && d >= x.qd) return true; return false; };
 // 하루 계획(중복 해소): 1인 1일 한 업무만 8h 전담, 나머지 업무는 그날 제외 → 제외 업무는 그날 하루 종일 비어 있는 같은 부서·직급 인원이 8h 대체
 const expOn = (p, w) => (S.R.byPerson.get(p) || []).filter(l => l.wbs === w).reduce((a, l) => a + Object.values(l.days).reduce((x, y) => x + y, 0), 0);
@@ -2242,7 +2269,9 @@ function openAssign(person, d) {
     <h4 style="margin:10px 0 4px;font-size:12px">추천 WBS <span class="muted" style="font-weight:normal">계약금액 대비 시간 부족 · 같은 부서 참여 · 같은 부서 Partner 업무 우선</span></h4>
     <div>${recs.map(x => wbsBtn(x, `data-aw="${esc(x.wbs)}"`)).join('') || '<span class="muted">추천할 업무가 없습니다.</span>'}</div>
     <h4 style="margin:10px 0 4px;font-size:12px">직접 선택</h4>
-    <span class="sugw"><input id="asW" autocomplete="off" placeholder="WBS Code 또는 프로젝트명" style="width:300px"></span> 시간 <input id="asH" class="h" value="${(q(IDLE) - cur) / Q}" style="width:60px"></div>
+    <span class="sugw"><input id="asW" autocomplete="off" placeholder="WBS Code 또는 프로젝트명" style="width:300px"></span> 시간 <input id="asH" class="h" value="${(q(IDLE) - cur) / Q}" style="width:60px">
+    <h4 style="margin:12px 0 4px;font-size:12px">배정 안 함</h4>
+    <button class="ghost" data-a="vac" style="border-color:#0076A8;color:#0076A8;font-weight:bold">휴가 / Unassigned</button> <span class="muted">이 날은 업무 배정 불가로 두고, 아래 '휴가/Unassigned' 표로 옮깁니다</span></div>
     <div class="ft"><button class="ghost" data-a="close">닫기</button><button data-a="ok">배정</button></div></div>`;
   document.body.appendChild(m);
   let pick = null;
@@ -2252,7 +2281,19 @@ function openAssign(person, d) {
     const rl = (R.byPerson.get(person) || []).find(l => l.wbs === w);
     assignDays(person, w, [d], ((rl && rl.days[d]) || 0) / Q + p.v); m.remove(); renderAll(true); };
   m.querySelectorAll('[data-aw]').forEach(b => b.onclick = () => go(b.dataset.aw));
-  m.onclick = e => { const a = e.target.dataset.a; if (e.target === m || a === 'close') m.remove(); if (a === 'ok') { if (!pick) { alert('WBS를 선택하세요.'); return; } go(pick); } };
+  m.onclick = e => { const a = e.target.dataset.a; if (e.target === m || a === 'close') m.remove();
+    if (a === 'vac') { setVac(person, d, true); m.remove(); renderAll(true); return; }
+    if (a === 'ok') { if (!pick) { alert('WBS를 선택하세요.'); return; } go(pick); } };
+}
+// 휴가/Unassigned 해제
+function openVacBack(person, d) {
+  const old = document.querySelector('.modal-bg'); if (old) old.remove(); const [g, n] = person.split('|');
+  const m = document.createElement('div'); m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal" style="min-width:380px"><header>휴가 / Unassigned — ${esc(n)} (${esc(g)}) · ${d} (${WD[wdi(d)]})</header><div class="body">
+    <p style="margin:0">이 날은 휴가/Unassigned로 두어 업무 배정에서 빠져 있습니다 (${fmt(S.vac.get(person)[d]) || 0}h).</p></div>
+    <div class="ft"><button class="ghost" data-a="close">닫기</button><button data-a="back">업무 복귀</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { const a = e.target.dataset.a; if (e.target === m || a === 'close') m.remove(); if (a === 'back') { setVac(person, d, false); m.remove(); renderAll(true); } };
 }
 // ── 기타 기능 1: 유틸리티 현황 ──
 const UCATS = [['lo', '70% 미만 (여력)', r => r.u < 0.7, ''], ['hi', '110% 초과 (과부하)', r => r.u > 1.1, 'r'], ['mid', '70~110% (적정)', r => r.u >= 0.7 && r.u <= 1.1, 'g'], ['int', '내부 업무 30% 이상', r => r.h && r.hi / r.h >= 0.3, ''], ['we', '주말 투입 있음', r => r.hw > 0, '']];
@@ -2716,7 +2757,7 @@ function openWb(wb, fileName, buf) {
   for (const id of ['from', 'to']) { $(id).min = R.dates[0]; $(id).max = R.dates[R.dates.length - 1]; }
   $('from').value = S.from; $('to').value = S.to; $('dept').value = S.dept;
   $('bar').hidden = $('tabs').hidden = $('dl').hidden = false; $('dupYelL').hidden = false;
-  loadStaff(); if (!S.capRows.length) loadCaps();
+  loadStaff(); loadVac(); if (!S.capRows.length) loadCaps();
   renderAll();
 }
 $('open').onclick = () => $('file').click();
@@ -2764,6 +2805,8 @@ document.addEventListener('click', e => {
   const ad = e.target.closest('[data-add]'); if (ad) { addRowInline(S.R.lines.find(l => String(l.row) === ad.dataset.add)); return; }
   const dl = e.target.closest('[data-del]'); if (dl) { const l = S.R.lines.find(x => x.row === dl.dataset.del); if (confirm(`추가한 행(${l.name})을 삭제할까요?`)) { delLine(l); renderAll(true); } return; }
   if (S.tab === 'w52') { const c = e.target.closest('#body_w52 td[data-k^="d"]'); if (c && c.dataset.tip) { const r = S.tables.w52.rows[+c.parentNode.dataset.i]; openDupDetail(r.person, addDays(r.w, +c.dataset.k.slice(1))); return; } }
+  if (S.tab === 'idle' && e.target.closest('#vacTog')) { S.vacOpen = !S.vacOpen; renderAll(true); return; }
+  if (S.tab === 'idle') { const v = e.target.closest('#body_vac td.vacd'); if (v) { const r = S.tables.vac.rows[+v.parentNode.dataset.i]; openVacBack(r.person, v.dataset.k.slice(1)); return; } }
   if (S.tab === 'idle') { const c = e.target.closest('#body_idle td.idle, #body_idle td.idle0'); if (c) { const r = S.tables.idle.rows[+c.parentNode.dataset.i]; openAssign(r.person, c.dataset.k.slice(1)); return; } }
   const td = e.target.closest('td.dup');
   if (td && S.tab === 'all') { const r = S.tables.all.rows[+td.parentNode.dataset.i]; openDupDetail(r.person, td.dataset.k.slice(1)); return; }
